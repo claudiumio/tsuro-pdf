@@ -1967,6 +1967,34 @@ pub fn sheet_row_style(tokens: Tokens) -> impl Fn(&iced::Theme, button::Status) 
         }
     }
 }
+/// Campo de busca da vista de Configurações: uma pílula só, com fio
+/// `hairline` em repouso e `label_2` no foco. O anel de foco do `text_input`
+/// do iced não é usado aqui: ele desenhava em acento e a 1 px da borda, e o
+/// primeiro glifo caía em cima do traço. Sem acento e com 10 de respiro
+/// interno, o texto nasce longe da curva.
+pub fn settings_search_style(
+    tokens: Tokens,
+) -> impl Fn(&iced::Theme, text_input::Status) -> text_input::Style {
+    move |_theme, status| text_input::Style {
+        background: Background::Color(tokens.surface),
+        border: Border {
+            color: if matches!(status, text_input::Status::Focused) {
+                tokens.muted
+            } else {
+                tokens.hairline
+            },
+            width: 1.0,
+            radius: radius(Radius::Pill).into(),
+        },
+        icon: tokens.muted,
+        placeholder: tokens.muted,
+        value: tokens.ink,
+        selection: Color {
+            a: 0.4,
+            ..tokens.accent
+        },
+    }
+}
 
 /// Barra de rolagem da folha (spec §5): trilho invisível e polegar de 6 px em
 /// `label_3`, subindo para `label_2` no ponteiro. O padrão do iced pinta o

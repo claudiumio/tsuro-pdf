@@ -2697,9 +2697,16 @@ const SETTINGS_ROW_HINT_H: f32 = 2.0 * SETTINGS_ROW_V_PAD + 33.0;
 /// Segmentado da linha: o conteúdo de 24 da spec §5 (`ControlHeight::Regular`),
 /// o mesmo nas três plataformas — a altura de barra pesaria dentro da linha.
 const SETTINGS_SEG_H: f32 = kiri::control_height(kiri::ControlHeight::Regular);
-/// Campo de busca do cabeçalho: 24 da spec §5, a mesma altura do campo da
-/// barra da janela.
-const SETTINGS_SEARCH_H: f32 = kiri::control_height(kiri::ControlHeight::Regular);
+/// Campo de busca do cabeçalho: 24 da spec §5, o mesmo do campo da barra da
+/// janela. O `text_input` do iced não aceita altura fixa, então a altura sai
+/// do respiro vertical (4) mais a linha do texto (16) mais os dois fios.
+const SETTINGS_SEARCH_V_PAD: f32 = kiri::spacing(kiri::Spacing::S4);
+/// Respiro horizontal do campo: 10 de cada lado, para o primeiro glifo nunca
+/// nascer sobre a curva do fio.
+const SETTINGS_SEARCH_H_PAD: f32 = 10.0;
+/// Largura do campo de busca: 208, o mesmo espaço da pílula anterior, para o
+/// cabeçalho não mudar de ritmo.
+const SETTINGS_SEARCH_W: f32 = 208.0;
 /// Barra de rolagem da coluna (spec §5): trilho de 12, polegar de 6.
 const SETTINGS_SCROLL_W: f32 = 12.0;
 const SETTINGS_SCROLL_THUMB: f32 = 6.0;
@@ -2868,29 +2875,21 @@ fn settings_hairline(t: Tokens) -> Element<'static, Message> {
 
 /// Cabeçalho da vista: título à esquerda, busca e fechar à direita.
 fn settings_header<'a>(settings: &'a SettingsPanel, t: Tokens) -> Element<'a, Message> {
-    let field = container(
-        row![
-            tip(
-                t,
-                kiri::ori_small!("search", t.muted),
-                t.lang.pick("Buscar ajustes", "Search settings"),
-            ),
-            text_input(
-                t.lang.pick("Buscar ajuste…", "Search setting…"),
-                &settings.query
-            )
-            .on_input(Message::SettingsQuery)
-            .style(kiri::bar_input_style(t))
-            .padding([4, 0])
-            .size(13)
-            .width(Length::Fixed(168.0)),
-        ]
-        .spacing(6)
-        .align_y(Alignment::Center),
+    let field = text_input(
+        t.lang.pick("Buscar ajuste…", "Search setting…"),
+        &settings.query,
     )
-    .height(Length::Fixed(SETTINGS_SEARCH_H))
-    .padding(Padding::from([0, 10]))
-    .style(kiri::search_field_style(t));
+    .on_input(Message::SettingsQuery)
+    .style(kiri::settings_search_style(t))
+    .padding(Padding {
+        top: SETTINGS_SEARCH_V_PAD,
+        right: SETTINGS_SEARCH_H_PAD,
+        bottom: SETTINGS_SEARCH_V_PAD,
+        left: SETTINGS_SEARCH_H_PAD,
+    })
+    .size(13)
+    .width(Length::Fixed(SETTINGS_SEARCH_W));
+
     let bar = row![
         styled(
             t.lang.pick("Ajustes", "Settings"),
