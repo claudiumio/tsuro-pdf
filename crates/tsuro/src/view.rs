@@ -186,7 +186,7 @@ pub fn chrome(session: &Session, theme: Theme, lang: Lang) -> Element<'_, Messag
             Some(palette) => palette_layer(palette, t),
             None if home.about_open => about_layer(t),
             None if session.settings().open => {
-                settings_layer(session.settings(), None, settings_top, t)
+                settings_layer(session.settings(), None, None, settings_top, t)
             }
             None => empty(),
         };
@@ -240,6 +240,7 @@ pub fn chrome(session: &Session, theme: Theme, lang: Lang) -> Element<'_, Messag
         settings_layer(
             &tabs.settings,
             Some(tabs.active().view_mode),
+            Some(tabs.viewport()),
             settings_top,
             t,
         )
@@ -2641,35 +2642,60 @@ fn about_card(t: Tokens) -> Element<'static, Message> {
 // poço `fill_3` com as linhas, fio recuado entre elas, rótulo à esquerda e
 // controle à direita —, mas dentro da vista em vez de num cartão.
 
-/// Alturas, larguras e goteiras da vista (spec §4, grade de 4). As alturas de
-/// linha são fixas porque o trilho calcula a posição de cada seção a partir
-/// delas: quem forçar uma linha a outra altura quebra a rolagem do trilho.
+/// Medidas da vista. Cada valor diz de onde vem: token de `kiri` quando o §4
+/// ou o §5 do documento de fundação dão um, e medida nossa (múltiplo de 4)
+/// quando é dimensão de layout. As alturas de linha são fixas porque o trilho
+/// calcula a posição de cada seção a partir delas: quem forçar uma linha a
+/// outra altura quebra a rolagem do trilho.
 const SETTINGS_NAV_W: f32 = 200.0;
-const SETTINGS_NAV_PAD: f32 = 12.0;
-const SETTINGS_NAV_ITEM_H: f32 = 28.0;
-const SETTINGS_BAR_H: f32 = 52.0;
+/// Respiro do trilho em volta dos itens: `spacing(S12)`.
+const SETTINGS_NAV_PAD: f32 = kiri::spacing(kiri::Spacing::S12);
+/// Item do trilho: 32 da sidebar (spec §5), o mesmo alvo do item do painel.
+const SETTINGS_NAV_ITEM_H: f32 = 32.0;
+/// Recuo do rótulo dentro do item: 14 da sidebar (spec §5).
+const SETTINGS_NAV_ITEM_PAD: f32 = 14.0;
+/// Cabeçalho e rodapé: o botão de alerta (28) mais `spacing(S12)` em cima e
+/// embaixo.
+const SETTINGS_BAR_H: f32 =
+    kiri::control_height(kiri::ControlHeight::Alert) + 2.0 * kiri::spacing(kiri::Spacing::S12);
 /// Teto da coluna de leitura: mais larga que isso, o rótulo e o controle à
 /// direita ficam longe demais um do outro para ler como a mesma linha.
 const SETTINGS_CONTENT_W: f32 = 600.0;
-const SETTINGS_PAD: f32 = 20.0;
-const SETTINGS_GROUP_GAP: f32 = 14.0;
-const SETTINGS_SEC_GAP: f32 = 4.0;
+/// Piso da coluna: abaixo disso o rótulo e o segmentado não cabem na mesma
+/// linha e a janela já não tem largura útil para a vista.
+const SETTINGS_CONTENT_MIN_W: f32 = 320.0;
+/// Respiro entre a coluna e o trilho, e entre a coluna e a borda: `spacing(S20)`.
+const SETTINGS_PAD: f32 = kiri::spacing(kiri::Spacing::S20);
+/// Goteira entre dois grupos: `spacing(S16)`. Era 14, número solto fora da
+/// grade de 4 do §4.
+const SETTINGS_GROUP_GAP: f32 = kiri::spacing(kiri::Spacing::S16);
+/// Do cabeçalho da seção ao poço: `spacing(S4)`.
+const SETTINGS_SEC_GAP: f32 = kiri::spacing(kiri::Spacing::S4);
 /// Altura do cabeçalho de seção: `TextKind::Section` é 11/14.
 const SETTINGS_SEC_H: f32 = 14.0;
 /// Poço do grupo: 2 de respiro para a linha de raio 6 ficar concêntrica com o
-/// poço de raio 8 (spec §4).
+/// poço de raio 8 (spec §4, regra do raio concêntrico).
 const SETTINGS_WELL_PAD: f32 = 2.0;
-/// Recuo horizontal da linha e do fio: o fio começa onde o rótulo começa.
-const SETTINGS_ROW_PAD: f32 = 12.0;
+/// Recuo horizontal da linha e do fio: `spacing(S12)`.
+const SETTINGS_ROW_PAD: f32 = kiri::spacing(kiri::Spacing::S12);
+/// Respiro vertical da linha: `spacing(S8)` em cima e embaixo.
+const SETTINGS_ROW_V_PAD: f32 = kiri::spacing(kiri::Spacing::S8);
 /// Linha sem controle (32), com interruptor (38), com segmentado ou botões
-/// (44) e com dica (49, a mesma altura do item de sidebar com duas linhas).
-const SETTINGS_ROW_H: f32 = 32.0;
-const SETTINGS_ROW_SWITCH_H: f32 = 38.0;
-const SETTINGS_ROW_TALL_H: f32 = 44.0;
-const SETTINGS_ROW_HINT_H: f32 = 49.0;
-/// Segmentado da linha: o conteúdo de 24 da spec §5, o mesmo nas três
-/// plataformas — a altura de barra pesaria dentro da linha.
-const SETTINGS_SEG_H: f32 = 24.0;
+/// (44) e com dica (49). Todas são `2 * SETTINGS_ROW_V_PAD` mais a altura do
+/// conteúdo: 16 do corpo, 22 do interruptor com o respiro da pista (18 e 2+2),
+/// 28 do segmentado com o trilho (24 e 2+2) e 33 do rótulo com a dica (16, 2
+/// de entrelinha e 15). As três últimas são soma dos controles, não da grade:
+/// quem manda é a altura do controle que a linha segura.
+const SETTINGS_ROW_H: f32 = 2.0 * SETTINGS_ROW_V_PAD + 16.0;
+const SETTINGS_ROW_SWITCH_H: f32 = 2.0 * SETTINGS_ROW_V_PAD + 22.0;
+const SETTINGS_ROW_TALL_H: f32 = 2.0 * SETTINGS_ROW_V_PAD + 28.0;
+const SETTINGS_ROW_HINT_H: f32 = 2.0 * SETTINGS_ROW_V_PAD + 33.0;
+/// Segmentado da linha: o conteúdo de 24 da spec §5 (`ControlHeight::Regular`),
+/// o mesmo nas três plataformas — a altura de barra pesaria dentro da linha.
+const SETTINGS_SEG_H: f32 = kiri::control_height(kiri::ControlHeight::Regular);
+/// Campo de busca do cabeçalho: 24 da spec §5, a mesma altura do campo da
+/// barra da janela.
+const SETTINGS_SEARCH_H: f32 = kiri::control_height(kiri::ControlHeight::Regular);
 /// Barra de rolagem da coluna (spec §5): trilho de 12, polegar de 6.
 const SETTINGS_SCROLL_W: f32 = 12.0;
 const SETTINGS_SCROLL_THUMB: f32 = 6.0;
@@ -2798,6 +2824,7 @@ pub(crate) fn settings_anchor(
 fn settings_layer<'a>(
     settings: &'a SettingsPanel,
     view_mode: Option<ViewMode>,
+    viewport: Option<Viewport>,
     top: f32,
     t: Tokens,
 ) -> Element<'a, Message> {
@@ -2805,7 +2832,7 @@ fn settings_layer<'a>(
         settings_header(settings, t),
         row![
             settings_rail(settings, t),
-            settings_column(settings, view_mode, t)
+            settings_column(settings, view_mode, viewport, t)
         ]
         .width(Length::Fill)
         .height(Length::Fill),
@@ -2857,9 +2884,7 @@ fn settings_header<'a>(settings: &'a SettingsPanel, t: Tokens) -> Element<'a, Me
         .spacing(6)
         .align_y(Alignment::Center),
     )
-    .height(Length::Fixed(kiri::control_height(
-        kiri::ControlHeight::Alert,
-    )))
+    .height(Length::Fixed(SETTINGS_SEARCH_H))
     .padding(Padding::from([0, 10]))
     .style(kiri::search_field_style(t));
     let bar = row![
@@ -2906,9 +2931,15 @@ fn settings_rail<'a>(settings: &'a SettingsPanel, t: Tokens) -> Element<'a, Mess
                 ))
                 .height(Length::Fixed(SETTINGS_NAV_ITEM_H))
                 .align_y(Alignment::Center)
-                .padding(Padding::from([0, 10])),
+                .padding(Padding {
+                    top: 0.0,
+                    right: SETTINGS_NAV_ITEM_PAD,
+                    bottom: 0.0,
+                    left: SETTINGS_NAV_ITEM_PAD,
+                }),
             )
             .width(Length::Fill)
+            .padding(Padding::from(0))
             .style(kiri::settings_nav_style(t, active))
             .on_press(Message::SettingsSection(section)),
         );
@@ -2920,14 +2951,28 @@ fn settings_rail<'a>(settings: &'a SettingsPanel, t: Tokens) -> Element<'a, Mess
         .into()
 }
 
+/// Largura da coluna de leitura: o que sobra da janela depois do trilho, dos
+/// dois respiros e do trilho da barra de rolagem, presa ao teto de 600 e ao
+/// piso de 320. Sem viewport conhecido (o Início não rastreia a janela) vale o
+/// teto — o mesmo que a folha antiga fazia.
+fn settings_column_width(viewport: Option<Viewport>) -> f32 {
+    let Some(viewport) = viewport else {
+        return SETTINGS_CONTENT_W;
+    };
+    (viewport.width - SETTINGS_NAV_W - 2.0 * SETTINGS_PAD - SETTINGS_SCROLL_W)
+        .clamp(SETTINGS_CONTENT_MIN_W, SETTINGS_CONTENT_W)
+}
+
 /// Coluna de leitura: todas as seções empilhadas. Com busca, só as linhas que
 /// casam aparecem, de qualquer seção — o filtro é da vista, não da seção, e é
 /// isso que faz a busca ser mais rápida que o trilho.
 fn settings_column<'a>(
     settings: &'a SettingsPanel,
     view_mode: Option<ViewMode>,
+    viewport: Option<Viewport>,
     t: Tokens,
 ) -> Element<'a, Message> {
+    let width = settings_column_width(viewport);
     let query = settings.query.trim().to_lowercase();
     let mut col = column![].spacing(SETTINGS_GROUP_GAP).width(Length::Fill);
     let mut shown = 0usize;
@@ -2948,7 +2993,6 @@ fn settings_column<'a>(
     }
     let inner = container(col)
         .width(Length::Fill)
-        .max_width(SETTINGS_CONTENT_W)
         .padding(Padding::from(SETTINGS_PAD));
     scrollable(inner)
         .id(settings_scroll_id())
@@ -2959,7 +3003,7 @@ fn settings_column<'a>(
                 .margin(2.0),
         ))
         .style(kiri::scroll_style(t))
-        .width(Length::Fill)
+        .width(Length::Fixed(width))
         .height(Length::Fill)
         .into()
 }
@@ -3052,6 +3096,7 @@ fn settings_row(spec: &SettingsRowSpec, t: Tokens) -> Element<'static, Message> 
     match &spec.press {
         Some(message) => button(inner)
             .width(Length::Fill)
+            .padding(Padding::from(0))
             .style(kiri::sheet_row_style(t))
             .on_press(message.clone())
             .into(),
@@ -5915,12 +5960,12 @@ fn pager_widths(pages: u32) -> (f32, f32) {
 mod tests {
     use super::{
         dot_alpha, outline_title, pager_widths, print_layout, settings_anchor,
-        settings_group_height, settings_groups, sweep_x, sweep_x_eased, LOADING_BAR_W,
-        LOADING_SEG_W, LOADING_STEPS, PRINT_CARD_MIN_W, PRINT_CARD_PAD, PRINT_CARD_W,
-        PRINT_CHROME_H, PRINT_CONTROLS_H, PRINT_CONTROLS_MIN_W, PRINT_GAP, PRINT_MARGIN,
-        PRINT_PAGER_H, PRINT_PAGE_MAX_H, PRINT_PREVIEW_INSET, PRINT_PREVIEW_MIN_W,
-        SENDING_DOT_CYCLE, SETTINGS_GROUP_GAP, SETTINGS_PAD, SETTINGS_ROW_H, SETTINGS_ROW_HINT_H,
-        SETTINGS_ROW_TALL_H,
+        settings_column_width, settings_group_height, settings_groups, sweep_x, sweep_x_eased,
+        LOADING_BAR_W, LOADING_SEG_W, LOADING_STEPS, PRINT_CARD_MIN_W, PRINT_CARD_PAD,
+        PRINT_CARD_W, PRINT_CHROME_H, PRINT_CONTROLS_H, PRINT_CONTROLS_MIN_W, PRINT_GAP,
+        PRINT_MARGIN, PRINT_PAGER_H, PRINT_PAGE_MAX_H, PRINT_PREVIEW_INSET, PRINT_PREVIEW_MIN_W,
+        SENDING_DOT_CYCLE, SETTINGS_CONTENT_MIN_W, SETTINGS_CONTENT_W, SETTINGS_GROUP_GAP,
+        SETTINGS_PAD, SETTINGS_ROW_H, SETTINGS_ROW_HINT_H, SETTINGS_ROW_TALL_H,
     };
     use crate::i18n::Lang;
     use crate::kiri::{Theme, Tokens};
@@ -5929,6 +5974,22 @@ mod tests {
 
     fn settings_tokens() -> Tokens {
         Tokens::for_theme(Theme::Dark, Lang::Pt)
+    }
+
+    /// A coluna de leitura encolhe com a janela e para no piso: sem isso ela
+    /// esticava até a borda e a linha ficava larga demais para ler.
+    #[test]
+    fn settings_column_stops_at_the_ceiling() {
+        let w = |width: f32| {
+            settings_column_width(Some(Viewport {
+                width,
+                height: 768.0,
+            }))
+        };
+        assert_eq!(w(1008.0), SETTINGS_CONTENT_W);
+        assert_eq!(w(700.0), 448.0);
+        assert_eq!(w(400.0), SETTINGS_CONTENT_MIN_W);
+        assert_eq!(settings_column_width(None), SETTINGS_CONTENT_W);
     }
 
     /// O trilho alcança toda seção: cada âncora sai do mesmo modelo que desenha

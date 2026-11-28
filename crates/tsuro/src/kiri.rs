@@ -323,7 +323,7 @@ pub enum Spacing {
 }
 
 /// Spacing step -> px.
-pub fn spacing(step: Spacing) -> f32 {
+pub const fn spacing(step: Spacing) -> f32 {
     match step {
         Spacing::S4 => 4.0,
         Spacing::S8 => 8.0,
@@ -345,7 +345,7 @@ pub enum ControlHeight {
 }
 
 /// Control height -> px.
-pub fn control_height(height: ControlHeight) -> f32 {
+pub const fn control_height(height: ControlHeight) -> f32 {
     match height {
         ControlHeight::Mini => 20.0,
         ControlHeight::Regular => 24.0,
