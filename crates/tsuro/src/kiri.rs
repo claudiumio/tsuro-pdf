@@ -1968,10 +1968,11 @@ pub fn sheet_row_style(tokens: Tokens) -> impl Fn(&iced::Theme, button::Status) 
     }
 }
 /// Campo de busca da vista de Configurações: uma pílula só, com fio
-/// `hairline` em repouso e `label_2` no foco. O anel de foco do `text_input`
-/// do iced não é usado aqui: ele desenhava em acento e a 1 px da borda, e o
-/// primeiro glifo caía em cima do traço. Sem acento e com 10 de respiro
-/// interno, o texto nasce longe da curva.
+/// `hairline` de 1 px em repouso e 2 px em `label_2` no foco. O anel é do
+/// próprio campo porque só ele sabe que está em foco — o iced 0.13 não
+/// expõe foco para um contêiner em volta. A lupa entra por cima, dentro
+/// destes limites, então o anel fica na borda de fora da pílula e o ícone
+/// não encosta no traço.
 pub fn settings_search_style(
     tokens: Tokens,
 ) -> impl Fn(&iced::Theme, text_input::Status) -> text_input::Style {
@@ -1983,7 +1984,11 @@ pub fn settings_search_style(
             } else {
                 tokens.hairline
             },
-            width: 1.0,
+            width: if matches!(status, text_input::Status::Focused) {
+                2.0
+            } else {
+                1.0
+            },
             radius: radius(Radius::Pill).into(),
         },
         icon: tokens.muted,

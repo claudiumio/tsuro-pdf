@@ -2704,6 +2704,11 @@ const SETTINGS_SEARCH_V_PAD: f32 = kiri::spacing(kiri::Spacing::S4);
 /// Respiro horizontal do campo: 10 de cada lado, para o primeiro glifo nunca
 /// nascer sobre a curva do fio.
 const SETTINGS_SEARCH_H_PAD: f32 = 10.0;
+/// Lupa do campo: 15, o mesmo ícone da pílula de busca da barra da janela.
+const SETTINGS_SEARCH_ICON: f32 = 15.0;
+/// Vão entre a lupa e o primeiro glifo: 8, o respiro da grade para um ícone
+/// que não deve encostar no texto.
+const SETTINGS_SEARCH_ICON_GAP: f32 = kiri::spacing(kiri::Spacing::S8);
 /// Largura do campo de busca: 208, o mesmo espaço da pílula anterior, para o
 /// cabeçalho não mudar de ritmo.
 const SETTINGS_SEARCH_W: f32 = 208.0;
@@ -2885,10 +2890,28 @@ fn settings_header<'a>(settings: &'a SettingsPanel, t: Tokens) -> Element<'a, Me
         top: SETTINGS_SEARCH_V_PAD,
         right: SETTINGS_SEARCH_H_PAD,
         bottom: SETTINGS_SEARCH_V_PAD,
-        left: SETTINGS_SEARCH_H_PAD,
+        left: SETTINGS_SEARCH_H_PAD + SETTINGS_SEARCH_ICON + SETTINGS_SEARCH_ICON_GAP,
     })
     .size(13)
     .width(Length::Fixed(SETTINGS_SEARCH_W));
+
+    // A lupa entra sobreposta ao campo, dentro dos limites dele: quem desenha a
+    // pílula é o campo, porque só ele sabe que está em foco, e o ícone pousa
+    // sobre o fundo em vez de disputar a borda — é o que mantém a lupa dentro
+    // do anel sem que nada encoste no traço. O contêiner não captura ponteiro,
+    // então o clique na lupa cai no campo.
+    let magnifier = container(kiri::ori_icon("search", SETTINGS_SEARCH_ICON, t.muted))
+        .width(Length::Fixed(SETTINGS_SEARCH_W))
+        .height(Length::Fill)
+        .align_y(Alignment::Center)
+        .padding(Padding {
+            top: 0.0,
+            right: 0.0,
+            bottom: 0.0,
+            left: SETTINGS_SEARCH_H_PAD,
+        });
+
+    let field = stack![field, magnifier];
 
     let bar = row![
         styled(
