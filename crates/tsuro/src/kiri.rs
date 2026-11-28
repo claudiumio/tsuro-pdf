@@ -1879,6 +1879,95 @@ mod tests {
     }
 }
 
+/// Poço do grupo da folha (spec §5, lista agrupada): `fill_3` com raio 8. É a
+/// superfície que agrupa as linhas, no lugar do fio que separava grupos no
+/// desenho antigo — a linha de raio 6 fica concêntrica dentro dela.
+pub fn sheet_group_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(Background::Color(tokens.track)),
+        border: Border {
+            color: tokens.hairline_soft,
+            width: 1.0,
+            radius: radius(Radius::Item).into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+/// Superfície da vista de Configurações: a mesma `window_bg` da janela. A vista
+/// cobre o painel do documento, então ela não desenha folha nem borda — o que
+/// a separa do resto é o trilho e os dois fios de cabeçalho e rodapé.
+pub fn settings_view_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(Background::Color(tokens.chrome)),
+        text_color: Some(tokens.ink),
+        ..container::Style::default()
+    }
+}
+
+/// Trilho de seções da vista (spec §3 `rail`): superfície rebaixada à esquerda,
+/// com fio à direita, como o trilho de páginas do documento.
+pub fn settings_rail_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(Background::Color(tokens.rail)),
+        border: Border {
+            color: tokens.hairline_soft,
+            width: 1.0,
+            radius: 0.0.into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+/// Item do trilho: transparente em repouso, `hover` no ponteiro e `fill_1` no
+/// ativo — o mesmo degrau do item de sidebar, para o trilho não introduzir um
+/// terceiro tom de seleção.
+pub fn settings_nav_style(
+    tokens: Tokens,
+    active: bool,
+) -> impl Fn(&iced::Theme, button::Status) -> button::Style {
+    move |_theme, status| {
+        let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        button::Style {
+            background: Some(Background::Color(if active {
+                tokens.surface
+            } else if hovered {
+                tokens.hover
+            } else {
+                Color::TRANSPARENT
+            })),
+            text_color: tokens.ink,
+            border: Border {
+                radius: radius(Radius::Item).into(),
+                ..Border::default()
+            },
+            shadow: Shadow::default(),
+        }
+    }
+}
+
+/// Linha do grupo: transparente em repouso, `surface` no ponteiro e no clique.
+/// A superfície de controle acende a linha inteira porque a linha inteira é o
+/// alvo; em `fill_3` o degrau para `fill_1` lê nos dois temas.
+pub fn sheet_row_style(tokens: Tokens) -> impl Fn(&iced::Theme, button::Status) -> button::Style {
+    move |_theme, status| {
+        let interactive = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        button::Style {
+            background: Some(Background::Color(if interactive {
+                tokens.surface
+            } else {
+                Color::TRANSPARENT
+            })),
+            text_color: tokens.ink,
+            border: Border {
+                radius: radius(Radius::Button).into(),
+                ..Border::default()
+            },
+            shadow: Shadow::default(),
+        }
+    }
+}
+
 /// Barra de rolagem da folha (spec §5): trilho invisível e polegar de 6 px em
 /// `label_3`, subindo para `label_2` no ponteiro. O padrão do iced pinta o
 /// polegar com o cinza do tema dele, que vira uma tarja clara sobre a folha
@@ -1887,10 +1976,19 @@ pub fn scroll_style(
     tokens: Tokens,
 ) -> impl Fn(&iced::Theme, scrollable::Status) -> scrollable::Style {
     move |_theme, status| {
-        let active = matches!(
-            status,
-            scrollable::Status::Hovered { .. } | scrollable::Status::Dragged { .. }
-        );
+        // O polegar só acende quando o ponteiro está sobre ele ou arrastando:
+        // `Hovered` chega também quando o ponteiro só está dentro do corpo.
+        let active = match status {
+            scrollable::Status::Hovered {
+                is_vertical_scrollbar_hovered,
+                ..
+            } => is_vertical_scrollbar_hovered,
+            scrollable::Status::Dragged {
+                is_vertical_scrollbar_dragged,
+                ..
+            } => is_vertical_scrollbar_dragged,
+            scrollable::Status::Active => false,
+        };
         let rail = scrollable::Rail {
             background: None,
             border: Border::default(),

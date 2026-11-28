@@ -23,9 +23,9 @@ use crate::session::PermissionsState;
 use crate::session::{
     display_pt, display_rect, marker_side, page_pt_at, AnnotColor, AnnotKind, AnnotationRow,
     Message, NavCmd, NoteDraft, OpenSource, PaletteItem, PaletteState, PanelKey, PanelTab,
-    PrintDialog, RangeMode, Ready, RecoveryState, Session, SettingsPanel, Signatures, Tabs,
-    UpdateState, ViewMode, Zoom, ZoomFactor, ANNOT_ROW, DOC_PAD_BOTTOM, DOC_PAD_TOP, DOC_PAD_X,
-    PAGES_PANEL_W, SIG_PANEL_W, THUMB_ROW,
+    PrintDialog, RangeMode, Ready, RecoveryState, Session, SettingsPanel, SettingsSection,
+    Signatures, Tabs, UpdateState, ViewMode, Zoom, ZoomFactor, ANNOT_ROW, DOC_PAD_BOTTOM,
+    DOC_PAD_TOP, DOC_PAD_X, PAGES_PANEL_W, SIG_PANEL_W, THUMB_ROW,
 };
 
 /// Altura da faixa de ferramentas (spec §5). No macOS é a barra unificada,
@@ -173,13 +173,21 @@ pub fn chrome(session: &Session, theme: Theme, lang: Lang) -> Element<'_, Messag
     })
     .into();
     let empty = || -> Element<'_, Message> { Space::new(Length::Shrink, Length::Shrink).into() };
+    // A vista de Configurações cobre o painel e deixa a barra no lugar: ela
+    // começa onde o painel começa, então o chrome acima dela não remonta.
+    let settings_top = match session {
+        Session::Ready(tabs) => panel_top(tabs.home().is_none(), tabs.strip_visible()),
+        _ => panel_top(false, false),
+    };
     // Tela vazia: `stack![janela, camada]` sempre, pelo mesmo motivo abaixo
     // (abrir a paleta não pode zerar a rolagem da grade).
     if let Session::Empty(home) = session {
         let overlay = match home.palette.as_ref() {
             Some(palette) => palette_layer(palette, t),
             None if home.about_open => about_layer(t),
-            None if session.settings().open => settings_layer(session.settings(), None, None, t),
+            None if session.settings().open => {
+                settings_layer(session.settings(), None, settings_top, t)
+            }
             None => empty(),
         };
         return stack![main, overlay].into();
@@ -232,7 +240,7 @@ pub fn chrome(session: &Session, theme: Theme, lang: Lang) -> Element<'_, Messag
         settings_layer(
             &tabs.settings,
             Some(tabs.active().view_mode),
-            Some(tabs.viewport()),
+            settings_top,
             t,
         )
     } else if tabs.overflow_open {
@@ -2546,81 +2554,6 @@ fn recovery_failed_row(t: Tokens) -> Element<'static, Message> {
     .into()
 }
 
-/// Configurações → Recuperação: esquecer diários sem dono. Pede confirmação,
-/// porque apaga marcações não salvas que ainda não voltaram — a confirmação
-/// fica num bloco próprio, para não parecer uma linha comum do grupo.
-fn forget_recovery_block(settings: &SettingsPanel, t: Tokens) -> Element<'static, Message> {
-    let mut block = column![].spacing(SETTINGS_ROW_GAP);
-    if settings.forget_ask {
-        let buttons = row![
-            Space::with_width(Length::Fill),
-            button(text(t.lang.pick("Cancelar", "Cancel")).size(13))
-                .height(Length::Fixed(kiri::control_height(
-                    kiri::ControlHeight::Alert
-                )))
-                .padding(Padding::from([0, 12]))
-                .style(kiri::hud_ghost_style(t))
-                .on_press(Message::ForgetRecoveryAsk(false)),
-            button(text(t.lang.pick("Esquecer", "Forget")).size(13))
-                .height(Length::Fixed(kiri::control_height(
-                    kiri::ControlHeight::Alert
-                )))
-                .padding(Padding::from([0, 14]))
-                .style(kiri::panel_primary_style(t, false))
-                .on_press(Message::ForgetRecoveryConfirm),
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center);
-        block = block.push(
-            container(
-                column![
-                    styled(
-                        t.lang.pick(
-                            "Apaga os diários sem sessão aberta. As marcações não salvas neles somem.",
-                            "Deletes journals with no open session. Their unsaved marks are lost.",
-                        ),
-                        kiri::TextKind::Callout,
-                        false,
-                        t.muted,
-                    ),
-                    buttons,
-                ]
-                .spacing(SETTINGS_LABEL_GAP),
-            )
-            .width(Length::Fill)
-            .padding(Padding::from([10, 12]))
-            .style(move |_| container::Style {
-                background: Some(Background::Color(t.track)),
-                border: Border {
-                    color: t.hairline,
-                    width: 1.0,
-                    radius: 8.0.into(),
-                },
-                ..container::Style::default()
-            }),
-        );
-    } else {
-        block = block.push(settings_action(
-            t,
-            "x",
-            t.lang.pick(
-                "Esquecer diários de recuperação…",
-                "Forget recovery journals…",
-            ),
-            Message::ForgetRecoveryAsk(true),
-        ));
-    }
-    if let Some(status) = &settings.forget_status {
-        block = block.push(styled(
-            status.clone(),
-            kiri::TextKind::Callout,
-            false,
-            t.muted,
-        ));
-    }
-    block.into()
-}
-
 /// Aviso de documento assinado antes de salvar a cópia (⋯ → Salvar cópia):
 /// mesmo padrão do popover de nota — fundo escurece e cancela no clique,
 /// cartão engole o clique (`PrintNop` é no-op).
@@ -2698,284 +2631,327 @@ fn about_card(t: Tokens) -> Element<'static, Message> {
         .into()
 }
 
-/// Configurações (Ajuda → Configurações): tema, leitura, permissões,
-/// recuperação, idioma e atualização — mesmo padrão do Sobre (fundo fecha,
-/// cartão engole). O viewport entra só para dimensionar a folha: é o único
-/// jeito de ela caber numa janela baixa sem cortar o rodapé.
-fn settings_layer(
-    settings: &SettingsPanel,
-    view_mode: Option<ViewMode>,
-    viewport: Option<Viewport>,
-    t: Tokens,
-) -> Element<'static, Message> {
-    let dim = container(Space::with_width(Length::Fill))
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .style(|_| container::Style {
-            background: Some(Background::Color(kiri::scrim())),
-            ..container::Style::default()
-        });
-    let layout = settings_layout(viewport);
-    let card = container(
-        mouse_area(settings_card(settings, view_mode, layout, t)).on_press(Message::PrintNop),
-    )
-    .width(Length::Fill)
-    .height(Length::Fill)
-    .align_x(Alignment::Center)
-    .align_y(Alignment::Center);
-    stack![mouse_area(dim).on_press(Message::ToggleSettings), card,].into()
-}
+// ── Configurações (Ajuda → Configurações) ─────────────────────────────────
+//
+// Vista de janela inteira: trilho de seções à esquerda, coluna de leitura à
+// direita e a busca do cabeçalho filtrando as linhas de todas as seções. O
+// estado (seção em foco e busca) mora em `SettingsPanel`; aqui só composição.
+//
+// A coluna mantém a lista agrupada aprovada — seção em `label_3` caixa-alta,
+// poço `fill_3` com as linhas, fio recuado entre elas, rótulo à esquerda e
+// controle à direita —, mas dentro da vista em vez de num cartão.
 
-/// Medidas da folha de Configurações: largura (encolhe com a janela) e teto do
-/// corpo (o que sobra acima do rodapé). Sem teto, numa janela baixa a folha
-/// passa da borda e o rodapé some; com ele, o corpo rola e o rodapé fica na
-/// tela em qualquer tamanho.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct SettingsLayout {
-    card_w: f32,
-    body_h: f32,
-}
-
-const SETTINGS_CARD_W: f32 = 440.0;
-const SETTINGS_CARD_MIN_W: f32 = 320.0;
-const SETTINGS_CARD_PAD: f32 = 20.0;
-/// Respiro entre a folha e a borda da janela.
-const SETTINGS_MARGIN: f32 = 24.0;
-/// Altura da folha fora do corpo: padding 20 em cima e embaixo, título 20 mais
-/// 2 mais a dica 15, 16 até o corpo, 12 e 1 do fio, 12 e 28 do rodapé.
-const SETTINGS_CHROME_H: f32 = 146.0;
-/// Piso do corpo: a folha não encolhe a ponto de mostrar uma seção só.
-const SETTINGS_BODY_MIN_H: f32 = 220.0;
-/// Teto do corpo quando a janela não é conhecida (o Início não rastreia).
-const SETTINGS_BODY_MAX_H: f32 = 560.0;
-/// Ritmo do grupo (grade de 4, spec §4): entre grupos (o mesmo 16 do painel de
-/// impressão), entre linhas do grupo, do título para o conteúdo e o rodapé.
-const SETTINGS_GAP: f32 = 16.0;
-const SETTINGS_ROW_GAP: f32 = 4.0;
-const SETTINGS_LABEL_GAP: f32 = 8.0;
-const SETTINGS_FOOTER_GAP: f32 = 12.0;
-/// Barra de rolagem do corpo (spec §5): trilho de 12, polegar de 6.
+/// Alturas, larguras e goteiras da vista (spec §4, grade de 4). As alturas de
+/// linha são fixas porque o trilho calcula a posição de cada seção a partir
+/// delas: quem forçar uma linha a outra altura quebra a rolagem do trilho.
+const SETTINGS_NAV_W: f32 = 200.0;
+const SETTINGS_NAV_PAD: f32 = 12.0;
+const SETTINGS_NAV_ITEM_H: f32 = 28.0;
+const SETTINGS_BAR_H: f32 = 52.0;
+/// Teto da coluna de leitura: mais larga que isso, o rótulo e o controle à
+/// direita ficam longe demais um do outro para ler como a mesma linha.
+const SETTINGS_CONTENT_W: f32 = 600.0;
+const SETTINGS_PAD: f32 = 20.0;
+const SETTINGS_GROUP_GAP: f32 = 14.0;
+const SETTINGS_SEC_GAP: f32 = 4.0;
+/// Altura do cabeçalho de seção: `TextKind::Section` é 11/14.
+const SETTINGS_SEC_H: f32 = 14.0;
+/// Poço do grupo: 2 de respiro para a linha de raio 6 ficar concêntrica com o
+/// poço de raio 8 (spec §4).
+const SETTINGS_WELL_PAD: f32 = 2.0;
+/// Recuo horizontal da linha e do fio: o fio começa onde o rótulo começa.
+const SETTINGS_ROW_PAD: f32 = 12.0;
+/// Linha sem controle (32), com interruptor (38), com segmentado ou botões
+/// (44) e com dica (49, a mesma altura do item de sidebar com duas linhas).
+const SETTINGS_ROW_H: f32 = 32.0;
+const SETTINGS_ROW_SWITCH_H: f32 = 38.0;
+const SETTINGS_ROW_TALL_H: f32 = 44.0;
+const SETTINGS_ROW_HINT_H: f32 = 49.0;
+/// Segmentado da linha: o conteúdo de 24 da spec §5, o mesmo nas três
+/// plataformas — a altura de barra pesaria dentro da linha.
+const SETTINGS_SEG_H: f32 = 24.0;
+/// Barra de rolagem da coluna (spec §5): trilho de 12, polegar de 6.
 const SETTINGS_SCROLL_W: f32 = 12.0;
 const SETTINGS_SCROLL_THUMB: f32 = 6.0;
-/// Altura da linha de ação, a mesma do item de sidebar.
-const SETTINGS_ROW_H: f32 = 32.0;
 
-fn settings_layout(viewport: Option<Viewport>) -> SettingsLayout {
-    let Some(viewport) = viewport else {
-        return SettingsLayout {
-            card_w: SETTINGS_CARD_W,
-            body_h: SETTINGS_BODY_MAX_H,
-        };
-    };
-    let card_w =
-        (viewport.width - 2.0 * SETTINGS_MARGIN).clamp(SETTINGS_CARD_MIN_W, SETTINGS_CARD_W);
-    let body_h =
-        (viewport.height - 2.0 * SETTINGS_MARGIN - SETTINGS_CHROME_H).max(SETTINGS_BODY_MIN_H);
-    SettingsLayout { card_w, body_h }
+/// Id da coluna rolável: o trilho pede a rolagem até a seção e a mensagem de
+/// volta precisa de um id estável.
+pub(crate) fn settings_scroll_id() -> scrollable::Id {
+    scrollable::Id::new("settings-column")
 }
 
-/// Configurações (Ajuda → Configurações): seis grupos na ordem em que se mexe
-/// no app, cada um com título e conteúdo. O estado vem de `SettingsPanel`;
-/// aqui só a composição.
-#[allow(clippy::too_many_lines)]
-fn settings_card(
+/// Nome da seção no trilho e no cabeçalho do grupo.
+fn settings_section_label(section: SettingsSection, lang: Lang) -> &'static str {
+    match section {
+        SettingsSection::Appearance => lang.pick("Aparência", "Appearance"),
+        SettingsSection::Reading => lang.pick("Leitura", "Reading"),
+        #[cfg(target_os = "macos")]
+        SettingsSection::Permissions => lang.pick("Permissões", "Permissions"),
+        SettingsSection::Language => lang.pick("Idioma", "Language"),
+        SettingsSection::Recovery => lang.pick("Recuperação", "Recovery"),
+        SettingsSection::Updates => lang.pick("Atualização", "Updates"),
+    }
+}
+
+/// Controle da linha. Cada variante sabe sua altura, o que deixa o cálculo do
+/// trilho valer para qualquer estado — inclusive os que só existem no macOS.
+#[derive(Debug, Clone)]
+enum SettingsControl {
+    Segments(Vec<(String, bool, Message)>),
+    Switch(bool),
+    #[cfg(target_os = "macos")]
+    Dot(Color),
+    /// Valor em `label_2` à direita, como a versão instalada.
+    Value(String),
+    /// Par de botões na linha: (rótulo, mensagem, é o primário).
+    Buttons(Vec<(String, Message, bool)>),
+}
+
+/// Uma linha da coluna, antes de virar widget: rótulo, dica opcional, controle
+/// e, quando a linha inteira é o alvo, a mensagem do clique.
+#[derive(Debug, Clone)]
+struct SettingsRowSpec {
+    label: String,
+    hint: Option<&'static str>,
+    control: Option<SettingsControl>,
+    press: Option<Message>,
+}
+
+impl SettingsRowSpec {
+    fn new(label: impl Into<String>, control: Option<SettingsControl>) -> Self {
+        Self {
+            label: label.into(),
+            hint: None,
+            control,
+            press: None,
+        }
+    }
+
+    fn hint(mut self, hint: &'static str) -> Self {
+        self.hint = Some(hint);
+        self
+    }
+
+    fn press(mut self, message: Message) -> Self {
+        self.press = Some(message);
+        self
+    }
+
+    fn height(&self) -> f32 {
+        if self.hint.is_some() {
+            return SETTINGS_ROW_HINT_H;
+        }
+        match self.control {
+            Some(SettingsControl::Segments(_) | SettingsControl::Buttons(_)) => SETTINGS_ROW_TALL_H,
+            Some(SettingsControl::Switch(_)) => SETTINGS_ROW_SWITCH_H,
+            _ => SETTINGS_ROW_H,
+        }
+    }
+
+    /// A busca casa no rótulo e na dica, sem diferenciar maiúsculas — quem
+    /// digita "rolagem" não precisa saber que a linha diz "Rolagem contínua".
+    fn matches(&self, query: &str) -> bool {
+        self.label.to_lowercase().contains(query)
+            || self
+                .hint
+                .is_some_and(|hint| hint.to_lowercase().contains(query))
+    }
+}
+
+/// Uma seção da coluna: o nome que o trilho mostra e as linhas na ordem.
+#[derive(Debug, Clone)]
+struct SettingsGroupSpec {
+    section: SettingsSection,
+    rows: Vec<SettingsRowSpec>,
+}
+
+/// Altura de uma seção: cabeçalho, poço (dois respiros de 2) e as linhas com
+/// um fio entre cada duas.
+fn settings_group_height(group: &SettingsGroupSpec) -> f32 {
+    let rows: f32 = group.rows.iter().map(SettingsRowSpec::height).sum::<f32>()
+        + group.rows.len().saturating_sub(1) as f32;
+    SETTINGS_SEC_H + SETTINGS_SEC_GAP + 2.0 * SETTINGS_WELL_PAD + rows
+}
+
+/// Onde a seção começa dentro da coluna: o trilho rola até aqui. Sai do mesmo
+/// modelo que desenha a coluna, então os dois nunca divergem — e é por isso
+/// que as alturas de linha são fixas.
+pub(crate) fn settings_anchor(
     settings: &SettingsPanel,
     view_mode: Option<ViewMode>,
-    layout: SettingsLayout,
     t: Tokens,
-) -> Element<'static, Message> {
-    let header = column![
+    section: SettingsSection,
+) -> f32 {
+    let mut y = SETTINGS_PAD;
+    for group in settings_groups(settings, view_mode, t) {
+        if group.section == section {
+            break;
+        }
+        y += settings_group_height(&group) + SETTINGS_GROUP_GAP;
+    }
+    y
+}
+
+/// Configurações (Ajuda → Configurações): a vista cobre o painel do documento
+/// e deixa a barra da janela no lugar — o respiro de `top` é a altura do chrome
+/// acima do painel, então abrir a vista não remonta a barra nem a faixa de abas.
+fn settings_layer<'a>(
+    settings: &'a SettingsPanel,
+    view_mode: Option<ViewMode>,
+    top: f32,
+    t: Tokens,
+) -> Element<'a, Message> {
+    let view = column![
+        settings_header(settings, t),
+        row![
+            settings_rail(settings, t),
+            settings_column(settings, view_mode, t)
+        ]
+        .width(Length::Fill)
+        .height(Length::Fill),
+        settings_footer(t),
+    ]
+    .width(Length::Fill)
+    .height(Length::Fill);
+    let surface = container(mouse_area(view).on_press(Message::PrintNop))
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .style(kiri::settings_view_style(t));
+    column![Space::with_height(Length::Fixed(top)), surface]
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into()
+}
+
+/// Fio de 1 px entre duas faixas da vista.
+fn settings_hairline(t: Tokens) -> Element<'static, Message> {
+    container(Space::with_width(Length::Fill))
+        .width(Length::Fill)
+        .height(Length::Fixed(1.0))
+        .style(move |_| container::Style {
+            background: Some(Background::Color(t.hairline_soft)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// Cabeçalho da vista: título à esquerda, busca e fechar à direita.
+fn settings_header<'a>(settings: &'a SettingsPanel, t: Tokens) -> Element<'a, Message> {
+    let field = container(
+        row![
+            tip(
+                t,
+                kiri::ori_small!("search", t.muted),
+                t.lang.pick("Buscar ajustes", "Search settings"),
+            ),
+            text_input(
+                t.lang.pick("Buscar ajuste…", "Search setting…"),
+                &settings.query
+            )
+            .on_input(Message::SettingsQuery)
+            .style(kiri::bar_input_style(t))
+            .padding([4, 0])
+            .size(13)
+            .width(Length::Fixed(168.0)),
+        ]
+        .spacing(6)
+        .align_y(Alignment::Center),
+    )
+    .height(Length::Fixed(kiri::control_height(
+        kiri::ControlHeight::Alert,
+    )))
+    .padding(Padding::from([0, 10]))
+    .style(kiri::search_field_style(t));
+    let bar = row![
         styled(
             t.lang.pick("Ajustes", "Settings"),
             kiri::TextKind::Title3,
             true,
             t.ink
         ),
-        styled(
-            t.lang.pick(
-                "Aparência, leitura e recuperação.",
-                "Look, reading and recovery."
-            ),
-            kiri::TextKind::Callout,
-            false,
-            t.muted
-        ),
+        Space::with_width(Length::Fill),
+        field,
+        button(kiri::ori_icon("x", bar_icon(), t.muted))
+            .padding(6)
+            .style(kiri::bar_btn_style(t, false))
+            .on_press(Message::ToggleSettings),
     ]
-    .spacing(2);
+    .spacing(8)
+    .align_y(Alignment::Center)
+    .width(Length::Fill)
+    .height(Length::Fixed(SETTINGS_BAR_H))
+    .padding(Padding {
+        top: 0.0,
+        right: SETTINGS_PAD,
+        bottom: 0.0,
+        left: SETTINGS_PAD,
+    });
+    column![bar, settings_hairline(t)].into()
+}
 
-    let appearance = settings_section(
-        t.lang.pick("Aparência", "Appearance"),
-        t,
-        settings_segments(
-            t,
-            vec![
-                (
-                    t.lang.pick("Claro", "Light"),
-                    settings.theme_pref == ThemePref::Light,
-                    Message::SetTheme(ThemePref::Light),
-                ),
-                (
-                    t.lang.pick("Escuro", "Dark"),
-                    settings.theme_pref == ThemePref::Dark,
-                    Message::SetTheme(ThemePref::Dark),
-                ),
-                (
-                    t.lang.pick("Sistema", "System"),
-                    settings.theme_pref == ThemePref::System,
-                    Message::SetTheme(ThemePref::System),
-                ),
-            ],
-        ),
-    );
-
-    let mut reading = column![].spacing(SETTINGS_ROW_GAP);
-    if let Some(mode) = view_mode {
-        reading = reading.push(settings_switch(
-            t,
-            t.lang.pick("Rolagem contínua", "Continuous scroll"),
-            t.lang.pick(
-                "Páginas emendadas, uma após a outra.",
-                "Pages stitched one after another.",
-            ),
-            mode == ViewMode::Continuous,
-            Message::SetViewMode(if mode == ViewMode::Continuous {
-                ViewMode::Single
-            } else {
-                ViewMode::Continuous
-            }),
-        ));
+/// Trilho de seções: cada item leva a coluna até a seção e marca a última
+/// visitada. Só existe no macOS a seção de permissões, e o trilho segue a
+/// coluna em vez de listar um item vazio.
+fn settings_rail<'a>(settings: &'a SettingsPanel, t: Tokens) -> Element<'a, Message> {
+    let mut items = column![].spacing(2).width(Length::Fill);
+    for section in SettingsSection::all() {
+        let active = settings.section == section;
+        items = items.push(
+            button(
+                container(styled(
+                    settings_section_label(section, t.lang),
+                    kiri::TextKind::Body,
+                    false,
+                    if active { t.ink } else { t.muted },
+                ))
+                .height(Length::Fixed(SETTINGS_NAV_ITEM_H))
+                .align_y(Alignment::Center)
+                .padding(Padding::from([0, 10])),
+            )
+            .width(Length::Fill)
+            .style(kiri::settings_nav_style(t, active))
+            .on_press(Message::SettingsSection(section)),
+        );
     }
-    reading = reading.push(settings_action(
-        t,
-        "home",
-        t.lang
-            .pick("Definir como leitor padrão…", "Set as default reader…"),
-        Message::SetDefaultReader,
-    ));
-    let reading = settings_section(t.lang.pick("Leitura", "Reading"), t, reading);
+    container(container(items).padding(Padding::from(SETTINGS_NAV_PAD)))
+        .width(Length::Fixed(SETTINGS_NAV_W))
+        .height(Length::Fill)
+        .style(kiri::settings_rail_style(t))
+        .into()
+}
 
-    let recovery = settings_section(
-        t.lang.pick("Recuperação", "Recovery"),
-        t,
-        forget_recovery_block(settings, t),
-    );
-
-    let language = settings_section(
-        t.lang.pick("Idioma", "Language"),
-        t,
-        settings_segments(
-            t,
-            vec![
-                ("Português", t.lang == Lang::Pt, Message::SetLang(Lang::Pt)),
-                ("English", t.lang == Lang::En, Message::SetLang(Lang::En)),
-            ],
-        ),
-    );
-
-    let mut update = column![styled(
-        format!(
-            "{} {}",
-            t.lang.pick("Versão", "Version"),
-            env!("CARGO_PKG_VERSION")
-        ),
-        kiri::TextKind::Body,
-        false,
-        t.ink
-    )]
-    .spacing(SETTINGS_ROW_GAP);
-    update = match &settings.update {
-        UpdateState::Checking => update.push(styled(
-            t.lang
-                .pick("Verificando atualização…", "Checking for updates…"),
-            kiri::TextKind::Callout,
-            false,
-            t.muted,
-        )),
-        UpdateState::Current => update.push(styled(
-            t.lang.pick("Você está atualizado.", "You're up to date."),
-            kiri::TextKind::Callout,
-            false,
-            t.muted,
-        )),
-        UpdateState::Available(tag) => update
-            .push(styled(
-                format!(
-                    "{}: {tag}",
-                    t.lang
-                        .pick("Nova versão disponível", "New version available")
-                ),
-                kiri::TextKind::Callout,
-                false,
-                t.accent,
-            ))
-            .push(update_action(t, tag)),
-        UpdateState::Installing(tag) => update.push(styled(
-            format!(
-                "{} {tag}…",
-                t.lang
-                    .pick("Baixando e instalando", "Downloading and installing")
-            ),
-            kiri::TextKind::Callout,
-            false,
-            t.muted,
-        )),
-        UpdateState::Installed(tag) => update
-            .push(styled(
-                format!(
-                    "{tag} {}",
-                    t.lang.pick(
-                        "instalada. Reinicie para usar.",
-                        "installed. Restart to use it."
-                    )
-                ),
-                kiri::TextKind::Callout,
-                false,
-                t.accent,
-            ))
-            .push(settings_action(
-                t,
-                "rotate",
-                t.lang.pick("Reiniciar agora", "Restart now"),
-                Message::RestartToUpdate,
-            )),
-        UpdateState::InstallFailed(tag, error) => update
-            .push(styled(
-                error.message(t.lang),
-                kiri::TextKind::Callout,
-                false,
-                t.muted,
-            ))
-            .push(settings_action(
-                t,
-                "save",
-                t.lang.pick("Tentar de novo", "Try again"),
-                Message::InstallUpdate(tag.clone()),
-            ))
-            .push(settings_action(
-                t,
-                "file-text",
-                t.lang.pick("Abrir página da release", "Open release page"),
-                Message::OpenReleasePage(tag.clone()),
-            )),
-        UpdateState::Idle | UpdateState::Failed => update,
-    };
-    let update = settings_section(t.lang.pick("Atualização", "Updates"), t, update);
-
-    let sections = column![appearance, reading].spacing(SETTINGS_GAP);
-    #[cfg(target_os = "macos")]
-    let sections = sections.push(permissions_section(settings, t));
-    let sections = sections
-        .push(recovery)
-        .push(language)
-        .push(update)
-        .width(Length::Fill);
-
-    let body = container(
-        scrollable(
-            column![header, sections]
-                .spacing(SETTINGS_GAP)
-                .width(Length::Fill),
-        )
+/// Coluna de leitura: todas as seções empilhadas. Com busca, só as linhas que
+/// casam aparecem, de qualquer seção — o filtro é da vista, não da seção, e é
+/// isso que faz a busca ser mais rápida que o trilho.
+fn settings_column<'a>(
+    settings: &'a SettingsPanel,
+    view_mode: Option<ViewMode>,
+    t: Tokens,
+) -> Element<'a, Message> {
+    let query = settings.query.trim().to_lowercase();
+    let mut col = column![].spacing(SETTINGS_GROUP_GAP).width(Length::Fill);
+    let mut shown = 0usize;
+    for group in settings_groups(settings, view_mode, t) {
+        let rows: Vec<&SettingsRowSpec> = group
+            .rows
+            .iter()
+            .filter(|row| query.is_empty() || row.matches(&query))
+            .collect();
+        if rows.is_empty() {
+            continue;
+        }
+        shown += 1;
+        col = col.push(settings_group(&group, &rows, t));
+    }
+    if shown == 0 {
+        col = col.push(settings_empty(t));
+    }
+    let inner = container(col)
+        .width(Length::Fill)
+        .max_width(SETTINGS_CONTENT_W)
+        .padding(Padding::from(SETTINGS_PAD));
+    scrollable(inner)
+        .id(settings_scroll_id())
         .direction(scrollable::Direction::Vertical(
             scrollable::Scrollbar::new()
                 .width(SETTINGS_SCROLL_W)
@@ -2983,183 +2959,170 @@ fn settings_card(
                 .margin(2.0),
         ))
         .style(kiri::scroll_style(t))
-        .width(Length::Fill),
-    )
-    .max_height(layout.body_h)
-    .width(Length::Fill);
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into()
+}
 
-    let separator = container(Space::with_width(Length::Fill))
+/// Seção da coluna: cabeçalho em `Section` e as linhas num poço `fill_3`.
+fn settings_group(
+    group: &SettingsGroupSpec,
+    rows: &[&SettingsRowSpec],
+    t: Tokens,
+) -> Element<'static, Message> {
+    let mut well = column![].width(Length::Fill);
+    for (i, row) in rows.iter().enumerate() {
+        if i > 0 {
+            well = well.push(settings_rule(t));
+        }
+        well = well.push(settings_row(row, t));
+    }
+    let well = container(well)
+        .width(Length::Fill)
+        .padding(Padding::from(SETTINGS_WELL_PAD))
+        .style(kiri::sheet_group_style(t));
+    column![
+        styled(
+            settings_section_label(group.section, t.lang),
+            kiri::TextKind::Section,
+            false,
+            t.muted
+        ),
+        well
+    ]
+    .spacing(SETTINGS_SEC_GAP)
+    .width(Length::Fill)
+    .into()
+}
+
+/// Fio entre duas linhas do grupo: 1 px de `hairline_soft`, recuado para
+/// começar onde o rótulo começa.
+fn settings_rule(t: Tokens) -> Element<'static, Message> {
+    let line = container(Space::with_width(Length::Fill))
         .width(Length::Fill)
         .height(Length::Fixed(1.0))
         .style(move |_| container::Style {
             background: Some(Background::Color(t.hairline_soft)),
             ..container::Style::default()
         });
-    let footer = row![
-        Space::with_width(Length::Fill),
-        button(text(t.lang.pick("Concluído", "Done")).size(13))
-            .height(Length::Fixed(kiri::control_height(
-                kiri::ControlHeight::Alert
-            )))
-            .padding(Padding::from([0, 16]))
-            .style(kiri::panel_primary_style(t, false))
-            .on_press(Message::ToggleSettings),
-    ]
-    .align_y(Alignment::Center)
-    .width(Length::Fill);
-
-    container(column![body, separator, footer].spacing(SETTINGS_FOOTER_GAP))
-        .padding(SETTINGS_CARD_PAD)
-        .width(Length::Fixed(layout.card_w))
-        .style(kiri::sheet_style(t))
-        .into()
-}
-
-/// Grupo da folha: título de seção e conteúdo. O título é o do painel de
-/// impressão (`field_label`), com o fio até a borda no lugar da caixa alta.
-fn settings_section(
-    label: &'static str,
-    t: Tokens,
-    content: impl Into<Element<'static, Message>>,
-) -> Element<'static, Message> {
-    column![field_label(label, t), content.into()]
-        .spacing(SETTINGS_LABEL_GAP)
+    container(line)
         .width(Length::Fill)
+        .padding(Padding {
+            top: 0.0,
+            right: SETTINGS_ROW_PAD,
+            bottom: 0.0,
+            left: SETTINGS_ROW_PAD,
+        })
         .into()
 }
 
-/// Permissões (macOS): o acesso à pasta Downloads sai da checagem que o
-/// diálogo dispara ao abrir. Negado, a linha leva aos Ajustes do sistema.
-#[cfg(target_os = "macos")]
-fn permissions_section(settings: &SettingsPanel, t: Tokens) -> Element<'static, Message> {
-    let (label, color) = match settings.permissions {
-        PermissionsState::Checking => (
-            t.lang.pick(
-                "Downloads: verificando acesso…",
-                "Downloads: checking access…",
-            ),
-            t.muted,
-        ),
-        PermissionsState::Accessible => (
-            t.lang
-                .pick("Downloads: acesso liberado.", "Downloads: access granted."),
-            t.ok,
-        ),
-        PermissionsState::Denied => (
-            t.lang
-                .pick("Downloads: acesso negado.", "Downloads: access denied."),
-            t.danger,
-        ),
-        PermissionsState::Unavailable => (
-            t.lang.pick(
-                "Downloads: acesso não disponível.",
-                "Downloads: access unavailable.",
-            ),
-            t.muted,
-        ),
-    };
-    let mut block = column![settings_status(t, "shield", label, color)].spacing(SETTINGS_ROW_GAP);
-    if settings.permissions == PermissionsState::Denied {
-        block = block.push(settings_action(
-            t,
-            "settings",
-            t.lang.pick("Abrir Ajustes…", "Open Settings…"),
-            Message::OpenPrivacySettings,
-        ));
-    }
-    settings_section(t.lang.pick("Permissões", "Permissions"), t, block)
-}
-
-/// Linha de estado: o ícone leva a cor do estado e o texto fica em `label`.
-/// Cor nunca é a única informação (spec §1), e o verde do ok sobre a folha
-/// clara mede 2:1, então ele nunca vira cor de texto.
-#[cfg(target_os = "macos")]
-fn settings_status(
+/// Rótulo da linha: corpo 13 em Medium, um degrau acima da dica e um abaixo do
+/// título da vista — a hierarquia fica no peso, sem inventar mais um tamanho.
+fn settings_label<'a>(
+    label: impl iced::widget::text::IntoFragment<'a>,
     t: Tokens,
-    icon: &str,
-    label: &'static str,
-    color: Color,
-) -> Element<'static, Message> {
-    row![
-        kiri::ori_icon(icon, 16.0, color),
-        styled(label, kiri::TextKind::Body, false, t.ink),
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center)
-    .into()
+) -> Element<'a, Message> {
+    let style = kiri::text_style(kiri::TextKind::Body, false);
+    text(label)
+        .size(style.size)
+        .line_height(style.line_height)
+        .font(crate::font::inter(font::Weight::Medium))
+        .color(t.ink)
+        .into()
 }
 
-/// Segmentado da folha: trilho de 24 e segmentos iguais. O ativo é a pílula
-/// com anel de acento, o mesmo desenho do segmentado do painel de impressão.
+/// Linha da coluna: rótulo (e dica) à esquerda, valor ou controle à direita. A
+/// altura é fixa pelo mesmo motivo do trilho — a rolagem conta com ela.
+fn settings_row(spec: &SettingsRowSpec, t: Tokens) -> Element<'static, Message> {
+    let mut text_col = column![settings_label(spec.label.clone(), t)].spacing(2);
+    if let Some(hint) = spec.hint {
+        text_col = text_col.push(styled(hint, kiri::TextKind::Callout, false, t.muted));
+    }
+    let mut content = row![text_col, Space::with_width(Length::Fill)]
+        .align_y(Alignment::Center)
+        .width(Length::Fill);
+    if let Some(control) = spec.control.as_ref() {
+        content = content.push(settings_control(control, t));
+    }
+    let inner = container(content)
+        .width(Length::Fill)
+        .height(Length::Fixed(spec.height()))
+        .align_y(Alignment::Center)
+        .padding(Padding::from([0.0, SETTINGS_ROW_PAD]));
+    match &spec.press {
+        Some(message) => button(inner)
+            .width(Length::Fill)
+            .style(kiri::sheet_row_style(t))
+            .on_press(message.clone())
+            .into(),
+        None => inner.into(),
+    }
+}
+
+/// Controle à direita da linha.
+fn settings_control(control: &SettingsControl, t: Tokens) -> Element<'static, Message> {
+    match control {
+        SettingsControl::Segments(options) => settings_segments(t, options.clone()),
+        SettingsControl::Switch(on) => settings_switch(t, *on),
+        #[cfg(target_os = "macos")]
+        SettingsControl::Dot(color) => status_dot(*color),
+        SettingsControl::Value(value) => {
+            styled(value.clone(), kiri::TextKind::Body, false, t.muted)
+        }
+        SettingsControl::Buttons(buttons) => settings_buttons(buttons.clone(), t),
+    }
+}
+
+/// Par de botões da linha (confirmar/cancelar o esquecimento dos diários). O
+/// primário é o que age; o outro fica fantasma, como no cartão de recuperação.
+fn settings_buttons(buttons: Vec<(String, Message, bool)>, t: Tokens) -> Element<'static, Message> {
+    let mut row = row![].spacing(8).align_y(Alignment::Center);
+    for (label, message, primary) in buttons {
+        let btn = button(text(label).size(13))
+            .height(Length::Fixed(kiri::control_height(
+                kiri::ControlHeight::Alert,
+            )))
+            .padding(Padding::from([0, 12]))
+            .on_press(message);
+        row = row.push(if primary {
+            btn.style(kiri::panel_primary_style(t, false))
+        } else {
+            btn.style(kiri::hud_ghost_style(t))
+        });
+    }
+    row.into()
+}
+
+/// Segmentado do grupo: trilho `fill_1` do tamanho dos rótulos, porque um
+/// segmentado de largura cheia lê como barra de abas.
 fn settings_segments(
     t: Tokens,
-    segments: Vec<(&'static str, bool, Message)>,
+    options: Vec<(String, bool, Message)>,
 ) -> Element<'static, Message> {
-    let pills: Vec<Element<'static, Message>> = segments
+    let pills: Vec<Element<'static, Message>> = options
         .into_iter()
-        .map(|(label, active, message)| settings_segment(t, label, active, message))
+        .map(|(label, active, message)| {
+            button(
+                container(styled(label, kiri::TextKind::Body, active, t.ink))
+                    .height(Length::Fill)
+                    .align_y(Alignment::Center),
+            )
+            .height(Length::Fixed(SETTINGS_SEG_H))
+            .padding(Padding::from([0, 10]))
+            .style(kiri::sheet_seg_style(t, active))
+            .on_press(message)
+            .into()
+        })
         .collect();
     container(row(pills))
         .padding(Padding::from(2))
-        .width(Length::Fill)
         .style(kiri::sheet_seg_track_style(t))
         .into()
 }
 
-fn settings_segment(
-    t: Tokens,
-    label: &'static str,
-    active: bool,
-    message: Message,
-) -> Element<'static, Message> {
-    // O rótulo toma a altura da pílula e se centra nos dois eixos: sem o
-    // `Fill` de altura ele encosta no topo e o texto sobe em relação à pílula.
-    button(
-        container(styled(label, kiri::TextKind::Body, active, t.ink))
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .align_x(Alignment::Center)
-            .align_y(Alignment::Center),
-    )
-    .width(Length::Fill)
-    .height(Length::Fixed(kiri::Metrics::current().control))
-    .padding(Padding::from([0, 6]))
-    .style(kiri::sheet_seg_style(t, active))
-    .on_press(message)
-    .into()
-}
-
-/// Ação de uma linha: ícone, rótulo e a linha inteira como alvo.
-fn settings_action(
-    t: Tokens,
-    icon: &str,
-    label: &'static str,
-    message: Message,
-) -> Element<'static, Message> {
-    button(
-        row![
-            kiri::ori_icon(icon, 16.0, t.accent),
-            styled(label, kiri::TextKind::Body, false, t.ink),
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center),
-    )
-    .width(Length::Fill)
-    .height(Length::Fixed(SETTINGS_ROW_H))
-    .padding(Padding::from([0, 8]))
-    .style(kiri::menu_row_style(t, false))
-    .on_press(message)
-    .into()
-}
-
-/// Linha de interruptor: rótulo e dica à esquerda, pista de 32×18 à direita.
-fn settings_switch(
-    t: Tokens,
-    label: &'static str,
-    hint: &'static str,
-    on: bool,
-    message: Message,
-) -> Element<'static, Message> {
+/// Interruptor da linha: pista de 32×18, sem evento próprio — quem responde ao
+/// clique é a linha inteira.
+fn settings_switch(t: Tokens, on: bool) -> Element<'static, Message> {
     let knob = container(Space::new(Length::Fixed(14.0), Length::Fixed(14.0))).style(move |_| {
         container::Style {
             background: Some(Background::Color(if on { t.accent_contrast } else { t.bg })),
@@ -3170,7 +3133,7 @@ fn settings_switch(
             ..container::Style::default()
         }
     });
-    let track = container(
+    container(
         row![
             Space::with_width(Length::Fixed(if on { 12.0 } else { 2.0 })),
             knob
@@ -3180,25 +3143,319 @@ fn settings_switch(
     .padding(Padding::from([2, 2]))
     .width(Length::Fixed(32.0))
     .height(Length::Fixed(18.0))
-    .style(kiri::switch_style(t, on));
-    button(
-        row![
-            column![
-                styled(label, kiri::TextKind::Body, false, t.ink),
-                styled(hint, kiri::TextKind::Callout, false, t.muted),
-            ]
-            .spacing(2),
-            Space::with_width(Length::Fill),
-            track,
-        ]
-        .align_y(Alignment::Center)
-        .width(Length::Fill),
-    )
-    .padding(Padding::from([6, 8]))
-    .width(Length::Fill)
-    .style(kiri::menu_row_style(t, false))
-    .on_press(message)
+    .style(kiri::switch_style(t, on))
     .into()
+}
+
+/// Estado vazio da busca: a frase diz o que aconteceu, a dica diz o que fazer.
+fn settings_empty(t: Tokens) -> Element<'static, Message> {
+    column![
+        styled(
+            t.lang
+                .pick("Nenhum ajuste encontrado.", "No setting found."),
+            kiri::TextKind::Body,
+            false,
+            t.ink
+        ),
+        styled(
+            t.lang.pick("Tente outro termo.", "Try another word."),
+            kiri::TextKind::Callout,
+            false,
+            t.muted
+        ),
+    ]
+    .spacing(2)
+    .padding(Padding {
+        top: 8.0,
+        right: 0.0,
+        bottom: 8.0,
+        left: SETTINGS_ROW_PAD,
+    })
+    .into()
+}
+
+/// Rodapé da vista: o fechar primário à direita. Só ele — "restaurar padrões"
+/// exigiria desfazer o que não tem padrão (leitor definido no sistema, diários
+/// já apagados), e um botão que não devolve o estado anterior é pior que a
+/// ausência dele.
+fn settings_footer(t: Tokens) -> Element<'static, Message> {
+    let bar = row![
+        Space::with_width(Length::Fill),
+        button(text(t.lang.pick("Concluído", "Done")).size(13))
+            .height(Length::Fixed(kiri::control_height(
+                kiri::ControlHeight::Alert
+            )))
+            .padding(Padding::from([0, 16]))
+            .style(kiri::panel_primary_style(t, false))
+            .on_press(Message::ToggleSettings),
+    ]
+    .align_y(Alignment::Center)
+    .width(Length::Fill)
+    .height(Length::Fixed(SETTINGS_BAR_H))
+    .padding(Padding {
+        top: 0.0,
+        right: SETTINGS_PAD,
+        bottom: 0.0,
+        left: SETTINGS_PAD,
+    });
+    column![settings_hairline(t), bar].into()
+}
+
+/// As seções da vista, na ordem do trilho. Tudo o que é texto sai de
+/// `lang.pick` e todo controle entrega a mesma `Message` de antes: esta função
+/// troca o desenho, não o comportamento.
+#[allow(clippy::too_many_lines)]
+fn settings_groups(
+    settings: &SettingsPanel,
+    view_mode: Option<ViewMode>,
+    t: Tokens,
+) -> Vec<SettingsGroupSpec> {
+    let mut groups = Vec::new();
+
+    groups.push(SettingsGroupSpec {
+        section: SettingsSection::Appearance,
+        rows: vec![SettingsRowSpec::new(
+            t.lang.pick("Tema", "Theme"),
+            Some(SettingsControl::Segments(vec![
+                (
+                    t.lang.pick("Claro", "Light").to_string(),
+                    settings.theme_pref == ThemePref::Light,
+                    Message::SetTheme(ThemePref::Light),
+                ),
+                (
+                    t.lang.pick("Escuro", "Dark").to_string(),
+                    settings.theme_pref == ThemePref::Dark,
+                    Message::SetTheme(ThemePref::Dark),
+                ),
+                (
+                    t.lang.pick("Sistema", "System").to_string(),
+                    settings.theme_pref == ThemePref::System,
+                    Message::SetTheme(ThemePref::System),
+                ),
+            ])),
+        )],
+    });
+
+    let mut reading = Vec::new();
+    if let Some(mode) = view_mode {
+        let continuous = mode == ViewMode::Continuous;
+        reading.push(
+            SettingsRowSpec::new(
+                t.lang.pick("Rolagem contínua", "Continuous scroll"),
+                Some(SettingsControl::Switch(continuous)),
+            )
+            .hint(t.lang.pick(
+                "Páginas emendadas, uma após a outra.",
+                "Pages stitched one after another.",
+            ))
+            .press(Message::SetViewMode(if continuous {
+                ViewMode::Single
+            } else {
+                ViewMode::Continuous
+            })),
+        );
+    }
+    reading.push(
+        SettingsRowSpec::new(
+            t.lang
+                .pick("Definir como leitor padrão…", "Set as default reader…"),
+            None,
+        )
+        .press(Message::SetDefaultReader),
+    );
+    groups.push(SettingsGroupSpec {
+        section: SettingsSection::Reading,
+        rows: reading,
+    });
+
+    #[cfg(target_os = "macos")]
+    {
+        let (label, color) = match settings.permissions {
+            PermissionsState::Checking => (
+                t.lang.pick(
+                    "Downloads: verificando acesso…",
+                    "Downloads: checking access…",
+                ),
+                t.muted,
+            ),
+            PermissionsState::Accessible => (
+                t.lang
+                    .pick("Downloads: acesso liberado.", "Downloads: access granted."),
+                t.ok,
+            ),
+            PermissionsState::Denied => (
+                t.lang
+                    .pick("Downloads: acesso negado.", "Downloads: access denied."),
+                t.danger,
+            ),
+            PermissionsState::Unavailable => (
+                t.lang.pick(
+                    "Downloads: acesso não disponível.",
+                    "Downloads: access unavailable.",
+                ),
+                t.muted,
+            ),
+        };
+        let mut rows = vec![SettingsRowSpec::new(
+            label,
+            Some(SettingsControl::Dot(color)),
+        )];
+        if settings.permissions == PermissionsState::Denied {
+            rows.push(
+                SettingsRowSpec::new(t.lang.pick("Abrir Ajustes…", "Open Settings…"), None)
+                    .press(Message::OpenPrivacySettings),
+            );
+        }
+        groups.push(SettingsGroupSpec {
+            section: SettingsSection::Permissions,
+            rows,
+        });
+    }
+
+    groups.push(SettingsGroupSpec {
+        section: SettingsSection::Language,
+        rows: vec![SettingsRowSpec::new(
+            t.lang.pick("Interface", "Interface"),
+            Some(SettingsControl::Segments(vec![
+                (
+                    "Português".to_string(),
+                    t.lang == Lang::Pt,
+                    Message::SetLang(Lang::Pt),
+                ),
+                (
+                    "English".to_string(),
+                    t.lang == Lang::En,
+                    Message::SetLang(Lang::En),
+                ),
+            ])),
+        )],
+    });
+
+    let mut recovery = Vec::new();
+    if settings.forget_ask {
+        recovery.push(SettingsRowSpec::new(
+            t.lang.pick(
+                "Apaga os diários sem sessão aberta. As marcações não salvas neles somem.",
+                "Deletes journals with no open session. Their unsaved marks are lost.",
+            ),
+            Some(SettingsControl::Buttons(vec![
+                (
+                    t.lang.pick("Cancelar", "Cancel").to_string(),
+                    Message::ForgetRecoveryAsk(false),
+                    false,
+                ),
+                (
+                    t.lang.pick("Esquecer", "Forget").to_string(),
+                    Message::ForgetRecoveryConfirm,
+                    true,
+                ),
+            ])),
+        ));
+    } else {
+        recovery.push(
+            SettingsRowSpec::new(
+                t.lang.pick(
+                    "Esquecer diários de recuperação…",
+                    "Forget recovery journals…",
+                ),
+                None,
+            )
+            .press(Message::ForgetRecoveryAsk(true)),
+        );
+    }
+    if let Some(status) = &settings.forget_status {
+        recovery.push(SettingsRowSpec::new(status.clone(), None));
+    }
+    groups.push(SettingsGroupSpec {
+        section: SettingsSection::Recovery,
+        rows: recovery,
+    });
+
+    let mut updates = vec![SettingsRowSpec::new(
+        t.lang.pick("Versão", "Version"),
+        Some(SettingsControl::Value(
+            env!("CARGO_PKG_VERSION").to_string(),
+        )),
+    )];
+    match &settings.update {
+        UpdateState::Checking => updates.push(SettingsRowSpec::new(
+            t.lang
+                .pick("Verificando atualização…", "Checking for updates…"),
+            None,
+        )),
+        UpdateState::Current => updates.push(SettingsRowSpec::new(
+            t.lang.pick("Você está atualizado.", "You're up to date."),
+            None,
+        )),
+        UpdateState::Available(tag) => {
+            updates.push(SettingsRowSpec::new(
+                format!(
+                    "{}: {tag}",
+                    t.lang
+                        .pick("Nova versão disponível", "New version available")
+                ),
+                None,
+            ));
+            let (label, message) = if cfg!(any(target_os = "macos", target_os = "windows")) {
+                (
+                    t.lang.pick("Atualizar agora", "Update now"),
+                    Message::InstallUpdate(tag.clone()),
+                )
+            } else {
+                (
+                    t.lang
+                        .pick("Baixar na página da release", "Download from release page"),
+                    Message::OpenReleasePage(tag.clone()),
+                )
+            };
+            updates.push(SettingsRowSpec::new(label, None).press(message));
+        }
+        UpdateState::Installing(tag) => updates.push(SettingsRowSpec::new(
+            format!(
+                "{} {tag}…",
+                t.lang
+                    .pick("Baixando e instalando", "Downloading and installing")
+            ),
+            None,
+        )),
+        UpdateState::Installed(tag) => {
+            updates.push(SettingsRowSpec::new(
+                format!(
+                    "{tag} {}",
+                    t.lang.pick(
+                        "instalada. Reinicie para usar.",
+                        "installed. Restart to use it."
+                    )
+                ),
+                None,
+            ));
+            updates.push(
+                SettingsRowSpec::new(t.lang.pick("Reiniciar agora", "Restart now"), None)
+                    .press(Message::RestartToUpdate),
+            );
+        }
+        UpdateState::InstallFailed(tag, error) => {
+            updates.push(SettingsRowSpec::new(error.message(t.lang), None));
+            updates.push(
+                SettingsRowSpec::new(t.lang.pick("Tentar de novo", "Try again"), None)
+                    .press(Message::InstallUpdate(tag.clone())),
+            );
+            updates.push(
+                SettingsRowSpec::new(
+                    t.lang.pick("Abrir página da release", "Open release page"),
+                    None,
+                )
+                .press(Message::OpenReleasePage(tag.clone())),
+            );
+        }
+        UpdateState::Idle | UpdateState::Failed => {}
+    }
+    groups.push(SettingsGroupSpec {
+        section: SettingsSection::Updates,
+        rows: updates,
+    });
+
+    groups
 }
 
 /// Fechar aba, Home ou a janela com marcações não salvas.
@@ -5096,27 +5353,6 @@ fn signatures_panel(ready: &Ready, t: Tokens) -> Element<'_, Message> {
         .into()
 }
 
-/// Ação da versão nova: instalar pelo app no macOS e no Windows; nos demais,
-/// a página da release.
-fn update_action(t: Tokens, tag: &str) -> Element<'static, Message> {
-    if cfg!(any(target_os = "macos", target_os = "windows")) {
-        settings_action(
-            t,
-            "save",
-            t.lang.pick("Atualizar agora", "Update now"),
-            Message::InstallUpdate(tag.to_string()),
-        )
-    } else {
-        settings_action(
-            t,
-            "file-text",
-            t.lang
-                .pick("Baixar na página da release", "Download from release page"),
-            Message::OpenReleasePage(tag.to_string()),
-        )
-    }
-}
-
 /// Título de seção de painel: label-caps 10px, maiúsculas, `muted`.
 fn section_title(label: &'static str, t: Tokens) -> Element<'static, Message> {
     text(label.to_uppercase()).size(10).color(t.muted).into()
@@ -5678,48 +5914,82 @@ fn pager_widths(pages: u32) -> (f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::{
-        dot_alpha, outline_title, pager_widths, print_layout, settings_layout, sweep_x,
-        sweep_x_eased, LOADING_BAR_W, LOADING_SEG_W, LOADING_STEPS, PRINT_CARD_MIN_W,
-        PRINT_CARD_PAD, PRINT_CARD_W, PRINT_CHROME_H, PRINT_CONTROLS_H, PRINT_CONTROLS_MIN_W,
-        PRINT_GAP, PRINT_MARGIN, PRINT_PAGER_H, PRINT_PAGE_MAX_H, PRINT_PREVIEW_INSET,
-        PRINT_PREVIEW_MIN_W, SENDING_DOT_CYCLE, SETTINGS_BODY_MAX_H, SETTINGS_BODY_MIN_H,
-        SETTINGS_CARD_MIN_W, SETTINGS_CARD_W, SETTINGS_CHROME_H, SETTINGS_MARGIN,
+        dot_alpha, outline_title, pager_widths, print_layout, settings_anchor,
+        settings_group_height, settings_groups, sweep_x, sweep_x_eased, LOADING_BAR_W,
+        LOADING_SEG_W, LOADING_STEPS, PRINT_CARD_MIN_W, PRINT_CARD_PAD, PRINT_CARD_W,
+        PRINT_CHROME_H, PRINT_CONTROLS_H, PRINT_CONTROLS_MIN_W, PRINT_GAP, PRINT_MARGIN,
+        PRINT_PAGER_H, PRINT_PAGE_MAX_H, PRINT_PREVIEW_INSET, PRINT_PREVIEW_MIN_W,
+        SENDING_DOT_CYCLE, SETTINGS_GROUP_GAP, SETTINGS_PAD, SETTINGS_ROW_H, SETTINGS_ROW_HINT_H,
+        SETTINGS_ROW_TALL_H,
     };
     use crate::i18n::Lang;
+    use crate::kiri::{Theme, Tokens};
     use crate::page::Viewport;
+    use crate::session::{SettingsPanel, ViewMode};
 
-    /// A folha de Configurações cabe em qualquer janela: encolhe de largura
-    /// até o piso e limita a altura do corpo ao que sobra acima do rodapé.
+    fn settings_tokens() -> Tokens {
+        Tokens::for_theme(Theme::Dark, Lang::Pt)
+    }
+
+    /// O trilho alcança toda seção: cada âncora sai do mesmo modelo que desenha
+    /// a coluna, começa no primeiro respiro e cresce a cada seção.
     #[test]
-    fn settings_layout_fits_a_small_window() {
-        let small = settings_layout(Some(Viewport {
-            width: 420.0,
-            height: 360.0,
-        }));
-        assert!(
-            small.card_w <= 420.0 - 2.0 * SETTINGS_MARGIN + 0.01,
-            "{small:?}"
-        );
-        assert!(small.card_w >= SETTINGS_CARD_MIN_W, "{small:?}");
-        assert_eq!(
-            small.body_h,
-            (360.0 - 2.0 * SETTINGS_MARGIN - SETTINGS_CHROME_H).max(SETTINGS_BODY_MIN_H)
-        );
+    fn settings_anchor_walks_every_section() {
+        let t = settings_tokens();
+        let settings = SettingsPanel::default();
+        let mode = Some(ViewMode::Continuous);
+        let groups = settings_groups(&settings, mode, t);
+        let mut expected = SETTINGS_PAD;
+        for group in &groups {
+            assert_eq!(
+                settings_anchor(&settings, mode, t, group.section),
+                expected,
+                "{:?}",
+                group.section
+            );
+            expected += settings_group_height(group) + SETTINGS_GROUP_GAP;
+        }
+        assert!(groups.len() >= 5, "{}", groups.len());
+    }
 
-        let wide = settings_layout(Some(Viewport {
-            width: 1440.0,
-            height: 900.0,
-        }));
-        assert_eq!(wide.card_w, SETTINGS_CARD_W);
-        assert_eq!(
-            wide.body_h,
-            900.0 - 2.0 * SETTINGS_MARGIN - SETTINGS_CHROME_H
-        );
+    /// A busca casa no rótulo e na dica, sem diferenciar maiúsculas; termo sem
+    /// casamento não encontra linha nenhuma (o estado vazio da vista).
+    #[test]
+    fn settings_search_matches_label_and_hint() {
+        let t = settings_tokens();
+        let settings = SettingsPanel::default();
+        let groups = settings_groups(&settings, Some(ViewMode::Continuous), t);
+        let rows: Vec<_> = groups.iter().flat_map(|group| &group.rows).collect();
+        let hits = |query: &str| {
+            rows.iter()
+                .filter(|row| row.matches(query))
+                .map(|row| row.label.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(hits("rolagem"), vec!["Rolagem contínua"]);
+        // Dica: "Páginas emendadas, uma após a outra."
+        assert_eq!(hits("emendadas"), vec!["Rolagem contínua"]);
+        assert!(hits("nao existe").is_empty());
+    }
 
-        // O Início não rastreia a janela: a folha fica no teto do corpo.
-        let unknown = settings_layout(None);
-        assert_eq!(unknown.card_w, SETTINGS_CARD_W);
-        assert_eq!(unknown.body_h, SETTINGS_BODY_MAX_H);
+    /// A altura declarada de cada linha é a que a coluna desenha: com dica 49,
+    /// com interruptor 38, com segmentado 44, sem controle 32.
+    #[test]
+    fn settings_rows_keep_their_heights() {
+        let t = settings_tokens();
+        let settings = SettingsPanel::default();
+        let groups = settings_groups(&settings, Some(ViewMode::Continuous), t);
+        let rows: Vec<_> = groups.iter().flat_map(|group| &group.rows).collect();
+        let height = |label: &str| {
+            rows.iter()
+                .find(|row| row.label == label)
+                .map(|row| row.height())
+                .unwrap()
+        };
+        assert_eq!(height("Rolagem contínua"), SETTINGS_ROW_HINT_H);
+        assert_eq!(height("Definir como leitor padrão…"), SETTINGS_ROW_H);
+        assert_eq!(height("Tema"), SETTINGS_ROW_TALL_H);
+        assert_eq!(height("Interface"), SETTINGS_ROW_TALL_H);
     }
 
     /// O painel de impressão nunca cresce além da janela: o rodapé e o banner
