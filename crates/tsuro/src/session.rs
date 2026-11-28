@@ -2234,6 +2234,17 @@ impl SettingsPanel {
         Task::batch(tasks)
     }
 
+    /// Seção que o trilho marca como ativa. Durante uma busca a coluna mostra
+    /// as linhas que casam de todas as seções, então nenhuma delas é a posição
+    /// do trilho: realçar uma afirmaria um estado que a coluna não tem.
+    pub(crate) fn active_section(&self) -> Option<SettingsSection> {
+        if self.query.trim().is_empty() {
+            Some(self.section)
+        } else {
+            None
+        }
+    }
+
     /// Cópia fechada para a próxima variante da sessão.
     fn carried(&self) -> Self {
         Self {
@@ -10870,6 +10881,33 @@ mod tests {
             }
             _ => unreachable!(),
         }
+    }
+
+    #[test]
+    fn the_rail_only_marks_a_section_when_the_search_is_empty() {
+        let mut session = Session::empty();
+        apply(&mut session, Message::ToggleSettings);
+        let first = SettingsSection::all()[0];
+        assert_eq!(session.settings().active_section(), Some(first));
+
+        // A busca cruza todas as seções: a coluna não está numa seção, e
+        // realçar uma afirmaria uma posição que ela não tem.
+        apply(&mut session, Message::SettingsQuery("fonte".into()));
+        assert_eq!(session.settings().active_section(), None);
+
+        // O filtro trata espaço como busca vazia; o trilho segue o filtro.
+        apply(&mut session, Message::SettingsQuery("   ".into()));
+        assert_eq!(session.settings().active_section(), Some(first));
+
+        apply(&mut session, Message::SettingsQuery(String::new()));
+        apply(
+            &mut session,
+            Message::SettingsSection(SettingsSection::Reading),
+        );
+        assert_eq!(
+            session.settings().active_section(),
+            Some(SettingsSection::Reading)
+        );
     }
 
     #[test]

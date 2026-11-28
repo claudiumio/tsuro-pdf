@@ -2940,13 +2940,16 @@ fn settings_header<'a>(settings: &'a SettingsPanel, t: Tokens) -> Element<'a, Me
     column![bar, settings_hairline(t)].into()
 }
 
-/// Trilho de seções: cada item leva a coluna até a seção e marca a última
-/// visitada. Só existe no macOS a seção de permissões, e o trilho segue a
-/// coluna em vez de listar um item vazio.
+/// Trilho de seções: cada item leva a coluna até a seção. Sem busca ele marca
+/// a seção atual; durante uma busca, que cruza todas as seções, não marca
+/// nenhuma — o trilho é índice de posição, e numa busca não há posição. Só
+/// existe no macOS a seção de permissões, e o trilho segue a coluna em vez de
+/// listar um item vazio.
 fn settings_rail<'a>(settings: &'a SettingsPanel, t: Tokens) -> Element<'a, Message> {
     let mut items = column![].spacing(2).width(Length::Fill);
+    let current = settings.active_section();
     for section in SettingsSection::all() {
-        let active = settings.section == section;
+        let active = current == Some(section);
         items = items.push(
             button(
                 container(styled(
