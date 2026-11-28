@@ -2669,10 +2669,14 @@ const SETTINGS_PAD: f32 = kiri::spacing(kiri::Spacing::S20);
 /// Goteira entre dois grupos: `spacing(S16)`. Era 14, número solto fora da
 /// grade de 4 do §4.
 const SETTINGS_GROUP_GAP: f32 = kiri::spacing(kiri::Spacing::S16);
-/// Do cabeçalho da seção ao poço: `spacing(S4)`.
-const SETTINGS_SEC_GAP: f32 = kiri::spacing(kiri::Spacing::S4);
+/// Do cabeçalho da seção ao poço: `spacing(S8)`. Era 4, e o poço encostava
+/// no texto.
+const SETTINGS_SEC_GAP: f32 = kiri::spacing(kiri::Spacing::S8);
 /// Altura do cabeçalho de seção: `TextKind::Section` é 11/14.
 const SETTINGS_SEC_H: f32 = 14.0;
+/// Recuo do cabeçalho de seção: o poço mais o recuo da linha, para o
+/// cabeçalho e o rótulo da linha começarem no mesmo eixo vertical.
+const SETTINGS_SEC_INSET: f32 = SETTINGS_WELL_PAD + SETTINGS_ROW_PAD;
 /// Poço do grupo: 2 de respiro para a linha de raio 6 ficar concêntrica com o
 /// poço de raio 8 (spec §4, regra do raio concêntrico).
 const SETTINGS_WELL_PAD: f32 = 2.0;
@@ -3026,12 +3030,18 @@ fn settings_group(
         .padding(Padding::from(SETTINGS_WELL_PAD))
         .style(kiri::sheet_group_style(t));
     column![
-        styled(
+        container(styled(
             settings_section_label(group.section, t.lang),
             kiri::TextKind::Section,
             false,
             t.muted
-        ),
+        ))
+        .padding(Padding {
+            top: 0.0,
+            right: 0.0,
+            bottom: 0.0,
+            left: SETTINGS_SEC_INSET,
+        }),
         well
     ]
     .spacing(SETTINGS_SEC_GAP)
@@ -3170,7 +3180,7 @@ fn settings_segments(
 fn settings_switch(t: Tokens, on: bool) -> Element<'static, Message> {
     let knob = container(Space::new(Length::Fixed(14.0), Length::Fixed(14.0))).style(move |_| {
         container::Style {
-            background: Some(Background::Color(if on { t.accent_contrast } else { t.bg })),
+            background: Some(Background::Color(t.bg)),
             border: Border {
                 radius: 99.0.into(),
                 ..Border::default()

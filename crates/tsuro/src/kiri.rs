@@ -2025,9 +2025,11 @@ pub fn sheet_seg_track_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> contain
 }
 
 /// Segmento do segmentado da folha (spec §5): a pílula do selecionado é a
-/// superfície da folha, com anel de acento no peso 600 do `view.rs`. O anel
-/// não é decoração: `elevated` sobre `fill_1` mede ~1,1:1 no tema escuro, e
-/// sem ele não se lê qual segmento está ativo.
+/// superfície da folha com um fio em `label_3` no peso 600 do `view.rs`. Sem
+/// acento: a coluna de controle não usa a cor da marca para dizer "escolhido",
+/// porque isso transforma cada segmentado num ponto de acento e o estado ativo
+/// passa a competir com a ação primária da vista. O fio fica em `label_3`, não
+/// em `elevated`, porque `elevated` sobre `fill_1` mede ~1,1:1 no tema escuro.
 pub fn sheet_seg_style(
     tokens: Tokens,
     active: bool,
@@ -2045,7 +2047,7 @@ pub fn sheet_seg_style(
             text_color: tokens.ink,
             border: Border {
                 color: if active {
-                    tokens.accent
+                    tokens.faint
                 } else {
                     Color::TRANSPARENT
                 },
@@ -2057,13 +2059,15 @@ pub fn sheet_seg_style(
     }
 }
 
-/// v0.9: switch de 30x18 da folha (on = accent-kiri).
+/// Interruptor da folha: pista de 30×18, `fill_1` desligado e `label_2`
+/// ligado. O estado não usa acento — a coluna de controle fala por peso e
+/// degrau de superfície, e o acento fica para a ação primária da vista.
 pub fn switch_style(tokens: Tokens, on: bool) -> impl Fn(&iced::Theme) -> container::Style {
     move |_| container::Style {
         background: Some(Background::Color(if on {
-            tokens.accent
+            tokens.muted
         } else {
-            tokens.line
+            tokens.surface
         })),
         border: Border {
             radius: 99.0.into(),
