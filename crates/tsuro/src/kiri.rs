@@ -4,7 +4,7 @@
 //! Folha PDF é sempre branca (`Tokens::page`), independente do tema.
 //! Ícones Ori têm cor fixa no SVG — nunca aplique `svg::Style { color }`.
 
-use iced::widget::{button, container, svg, text_input, Space};
+use iced::widget::{button, container, scrollable, svg, text_input, Space};
 use iced::{Background, Border, Color, Length, Shadow, Vector};
 
 use crate::i18n::Lang;
@@ -1879,8 +1879,58 @@ mod tests {
     }
 }
 
-/// v0.9: tile de tema na folha de Ajustes — preview da superfície sob o nome.
-pub fn theme_tile_style(
+/// Barra de rolagem da folha (spec §5): trilho invisível e polegar de 6 px em
+/// `label_3`, subindo para `label_2` no ponteiro. O padrão do iced pinta o
+/// polegar com o cinza do tema dele, que vira uma tarja clara sobre a folha
+/// escura — o mesmo defeito que o painel de impressão tem quando rola.
+pub fn scroll_style(
+    tokens: Tokens,
+) -> impl Fn(&iced::Theme, scrollable::Status) -> scrollable::Style {
+    move |_theme, status| {
+        let active = matches!(
+            status,
+            scrollable::Status::Hovered { .. } | scrollable::Status::Dragged { .. }
+        );
+        let rail = scrollable::Rail {
+            background: None,
+            border: Border::default(),
+            scroller: scrollable::Scroller {
+                color: if active { tokens.muted } else { tokens.faint },
+                border: Border {
+                    radius: radius(Radius::Pill).into(),
+                    ..Border::default()
+                },
+            },
+        };
+        scrollable::Style {
+            container: container::Style::default(),
+            vertical_rail: rail,
+            horizontal_rail: rail,
+            gap: None,
+        }
+    }
+}
+
+/// Trilho do segmentado da folha (spec §5): superfície de controle `fill_1`,
+/// raio 6. O trilho do painel de impressão usa `chrome`; na folha isso daria
+/// branco sobre branco no tema claro, porque a folha já é `elevated`.
+pub fn sheet_seg_track_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(Background::Color(tokens.surface)),
+        border: Border {
+            color: tokens.hairline,
+            width: 1.0,
+            radius: 6.0.into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+/// Segmento do segmentado da folha (spec §5): a pílula do selecionado é a
+/// superfície da folha, com anel de acento no peso 600 do `view.rs`. O anel
+/// não é decoração: `elevated` sobre `fill_1` mede ~1,1:1 no tema escuro, e
+/// sem ele não se lê qual segmento está ativo.
+pub fn sheet_seg_style(
     tokens: Tokens,
     active: bool,
 ) -> impl Fn(&iced::Theme, button::Status) -> button::Style {
@@ -1888,21 +1938,21 @@ pub fn theme_tile_style(
         let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
         button::Style {
             background: Some(Background::Color(if active {
-                tokens.accent_bg
+                tokens.elevated
             } else if hovered {
                 tokens.hover
             } else {
-                tokens.surface
+                Color::TRANSPARENT
             })),
-            text_color: if active { tokens.accent } else { tokens.ink },
+            text_color: tokens.ink,
             border: Border {
-                radius: radius(Radius::Item).into(),
-                width: if active { 1.5 } else { 1.0 },
                 color: if active {
                     tokens.accent
                 } else {
-                    tokens.hairline
+                    Color::TRANSPARENT
                 },
+                width: 1.0,
+                radius: radius(Radius::Button).into(),
             },
             shadow: Shadow::default(),
         }
