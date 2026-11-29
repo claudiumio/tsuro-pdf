@@ -196,9 +196,9 @@ jobs:
           - **Paleta com marcações e idioma** (#212, #213): busca de marcações na paleta e idioma da sessão respeitado no Início.
           - **Abertura tolerante a xref** (#220): PDF com xref inválido abre e a assinatura degrada em vez de vetar a leitura.
 
-          ![Ajustes em vista de janela](docs/release-v0.8.0/ajustes-janela.png)
-          ![Painel de impressão](docs/release-v0.8.0/impressao-painel.png)
-          ![Impressão com marcas da sessão](docs/release-v0.8.0/marcas-incluir.png)
+          ![Ajustes em vista de janela](https://raw.githubusercontent.com/claudiumio/tsuro-pdf/${TAG}/docs/release-v0.8.0/ajustes-janela.png)
+          ![Painel de impressão](https://raw.githubusercontent.com/claudiumio/tsuro-pdf/${TAG}/docs/release-v0.8.0/impressao-painel.png)
+          ![Impressão com marcas da sessão](https://raw.githubusercontent.com/claudiumio/tsuro-pdf/${TAG}/docs/release-v0.8.0/marcas-incluir.png)
           EOF
           # PRs mergeadas com @autores (visibilidade open-source; rodapé Full
           # Changelog próprio do template, então filtra o gerado). Falha aqui

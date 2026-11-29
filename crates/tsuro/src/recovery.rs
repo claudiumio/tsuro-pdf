@@ -395,6 +395,7 @@ fn same_mark(a: &Annotation, b: &Annotation) -> bool {
         && a.page == b.page
         && a.range == b.range
         && a.kind == b.kind
+        && a.color == b.color
         && a.text == b.text
         && bits_marker(a.marker) == bits_marker(b.marker)
         && a.quads.len() == b.quads.len()
@@ -1155,6 +1156,23 @@ mod tests {
         retexted[0].text.push('!');
         assert!(!same_marks(&base, &retexted));
         assert!(!same_marks(&base, &[]));
+    }
+
+    /// A cor é estado persistido no diário desde #132: mudá-la sem tocar em
+    /// mais nada precisa contar como divergência, senão o checkpoint não é
+    /// regravado e a recuperação devolve a cor antiga.
+    #[test]
+    fn same_marks_sees_a_color_only_change() {
+        use crate::session::AnnotColor;
+        let base = checkpoint(&["a"]).annotations;
+        let mut recolored = base.clone();
+        recolored[0].color = AnnotColor::Green;
+        assert_ne!(
+            base[0].color,
+            AnnotColor::Green,
+            "o caso só vale se a cor mudar"
+        );
+        assert!(!same_marks(&base, &recolored), "cor é estado do diário");
     }
 
     #[cfg(unix)]

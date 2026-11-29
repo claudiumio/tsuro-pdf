@@ -651,7 +651,9 @@ fn format_pdf_date(raw: &str) -> String {
 }
 
 fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
-    if !s.len().is_multiple_of(2) {
+    // A fatia abaixo é por índice de byte: um caractere multibyte com
+    // comprimento par em bytes partiria a string no meio dele.
+    if !s.is_ascii() || !s.len().is_multiple_of(2) {
         return Err("hex inválido".into());
     }
     (0..s.len())
@@ -1841,6 +1843,16 @@ startxref
         assert_eq!(sig.bytes_after_signed_range, Some(false));
         assert_eq!(sig.status, SignatureStatus::IntactButUntrusted);
         assert_eq!(sig.status_detail, "intact_chain_unverified");
+    }
+
+    /// Hex não-ASCII tem comprimento par em bytes, mas fatiar por índice de
+    /// byte parte um caractere multibyte: recusar antes de fatiar.
+    #[test]
+    fn non_ascii_hex_is_rejected_instead_of_panicking() {
+        for hex in ["€€", "😀😀", "aa€€"] {
+            let err = verify_cms_b64("AA==", hex).expect_err("hex não-ASCII não decodifica");
+            assert!(matches!(err, SigError::Cms(_)), "{hex}: {err:?}");
+        }
     }
 
     /// End-to-end: the signature verifies but the file grew after signing.
