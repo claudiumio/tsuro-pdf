@@ -18,25 +18,33 @@
 
 TsuroPDF é um visor nativo escrito em Rust ([iced](https://iced.rs/) + [Pdfium](https://pdfium.googlesource.com/pdfium/)). O alvo é qualquer PDF: arquivo grande, tipografia exigente, documento com assinatura digital. Se um recurso não deixa ler, marcar ou imprimir mais rápido, mais leve ou mais claro, ele não entra aqui. Sem formulários, sem nuvem, sem colaboração, sem suíte.
 
+## Por que Tsuru
+
+Tsuro vem do tsuru, o grou de origami. Um quadrado de papel, dobras e nada mais: sem cola, sem corte, sem segunda folha. O grou só se sustenta quando cada dobra merece seu lugar, e o resultado é preciso e leve. Essa é a tarefa inteira deste app. Ler, marcar, imprimir. Nada além disso.
+
+História e fato, separados: o grou, as dobras e o que a ave representa são a história que o nome conta. O que o repositório mostra é o nome Tsuro, um conjunto de ícones chamado Ori (折, dobrar) desenhado como geometria plana de origami da mesma família do grou do logo (`docs/ui/kiri-spec.md`), e um ícone de app que é ele mesmo um grou dobrado (`public/tsuro-app-icon-1024.png`). A história define a régua; o código precisa passar por ela.
+
 ## Recursos
 
 - **Abrir** pela barra de ferramentas, arrastando o arquivo, ou pelo navegador vazio (pastas e arquivos recentes)
 - **Abas** — abra em uma aba nova com Ctrl+T, alterne com Ctrl+Tab
 - **Páginas** — painel de miniaturas com aba de sumário, anterior/próxima, contador Página N / total, ir para página com navegação por teclado
-- **Modos de vista** — página única ou rolagem contínua
-- **Retomar leitura** — reabre cada arquivo de onde você parou (página + zoom); histórico voltar/avançar
+- **Modos de vista** — página única ou rolagem contínua, mais rotação de 90° por sessão
+- **Retomar leitura** — cada arquivo reabre de onde você parou (página + zoom); histórico voltar/avançar
 - **Zoom** — ajustar à largura, encaixar a página, `+` / `-`
 - **Buscar** no texto extraído, com a conta de ocorrências e `F3` / `Shift+F3` para navegar
 - **Marcações** — destaque, sublinhado, riscado e notas ancoradas a um trecho (`H` / `U` / `S` / `N`)
+- **Cores nomeadas** — cinco cores com nome (Amarelo, Azul, Verde, Vermelho, Laranja), escolhidas com `1`–`5`; `0` volta ao padrão de cada tipo. O app lembra sua última escolha, e mudá-la nunca repinta marcações antigas
+- **Marcadores de página** — marque as páginas que importam em cada arquivo; eles persistem e aparecem na paleta de comandos
+- **Paleta de comandos** — `Cmd/Ctrl+K` para ações, resultados no documento, resultados em marcações e marcadores
 - **Exportar marcações** — copiar como Markdown (`M`) ou gravar um arquivo Markdown (`Cmd/Ctrl+E`)
 - **Salvar cópia** com as marcações aplicadas (`Cmd/Ctrl+S`)
 - **Diário de recuperação** — marcações não salvas sobrevivem a uma falha e são oferecidas na próxima abertura
-- **Imprimir** — diálogo próprio com spool direto (gera um PDF de impressão a 200 DPI, sem diálogo nativo)
-- **Assinaturas** — painel sob demanda, com o signatário e o estado criptográfico
-- **Paleta de comandos** — `Cmd/Ctrl+K` para ações e resultados no documento
-- **Configurações** — tema (sistema, escuro, claro), idioma (português, inglês), leitor padrão, permissões no macOS
+- **Imprimir** — diálogo próprio com spool direto (gera um PDF de impressão a 200 DPI, sem diálogo nativo); você escolhe se as marcações da sessão saem junto com as páginas
+- **Assinaturas** — painel sob demanda, com o signatário e o estado criptográfico. Honestas por desenho: o app não traz âncoras de confiança, então o melhor veredito que um arquivo alcança aqui é "íntegra (sem confiança pública)"
+- **Configurações** — vista de janela com trilho de seções e busca; tema (sistema, escuro, claro), idioma (português, inglês), leitor padrão, permissões no macOS
 - **Atualização pelo app** — verifica a última GitHub Release e instala por dentro do app
-- **Rotação de vista** — 90° por sessão, além de tema claro/escuro com Inter embutida
+- **Chrome quieto** — chrome Kiri com ícones Ori e Inter embutida; a página continua branca como papel em qualquer tema
 
 As marcações são estado da sessão e não são gravadas de volta no arquivo aberto. O que persiste é a posição de leitura, as cópias salvas que você gera e o diário de recuperação. O que fica de fora — de propósito — é todo o resto.
 
@@ -83,6 +91,7 @@ Ainda não há build para Mac Intel nem Linux.
 | `M` | Copiar marcações como Markdown |
 | `Cmd/Ctrl+Z` / `Cmd/Ctrl+Shift+Z` | Desfazer / refazer marcação |
 | `H` / `U` / `S` / `N` | Destaque / sublinhado / riscado / nota |
+| `1`–`5` / `0` | Cor nomeada da próxima marcação / volta ao padrão |
 | `Delete` | Remover marcação selecionada |
 | `R` | Girar a vista 90° |
 | `+` / `-` | Aumentar / diminuir zoom |
@@ -144,11 +153,13 @@ Estados que o painel pode mostrar: válida, íntegra (sem confiança pública), 
 ## Estrutura
 
 ```
-crates/tsuro            visor nativo (iced + Pdfium) — o produto
-crates/tsuro-sign       motor de assinaturas (PDF + CMS)
-public/samples          PDFs de exemplo
-docs/hero.png           hero do README
-src-tauri, src          visor legado (Tauri + React + PDF.js)
+crates/tsuro                   visor nativo (iced + Pdfium) — o produto
+crates/tsuro/assets/icons/ori  ícones Ori (SVGs de origami plano)
+crates/tsuro-sign              motor de assinaturas (PDF + CMS)
+public/samples                 PDFs de exemplo
+public/tsuro-app-icon-1024.png ícone do app, grou dobrado
+docs/hero.png                  hero do README
+src-tauri, src                 visor legado (Tauri + React + PDF.js)
 ```
 
 O legado continua no repositório para consulta. Não é o que se empacota como TsuroPDF.
@@ -162,7 +173,7 @@ npm run tauri dev
 
 ## Contribuir
 
-Contribuições de leitura, verificação e empacotamento são bem-vindas. TsuroPDF pretende continuar pequeno: toda proposta passa pela missão (ler, marcar ou imprimir mais rápido, mais leve ou mais claro). Issues, PRs e commits em inglês ou PT-BR; PRs e issues com corpo bilíngue, PRs pequenos, um assunto por vez. Veja o [guia de contribuição](CONTRIBUTING.pt-BR.md) para o guia completo e a ordem de prioridade das contribuições.
+Contribuições de leitura, verificação e empacotamento são bem-vindas. TsuroPDF pretende continuar pequeno: toda proposta passa pela missão (ler, marcar ou imprimir mais rápido, mais leve ou mais claro). Issues, PRs e commits em inglês ou PT-BR, PRs e issues com corpo bilíngue, PRs pequenos, um assunto por vez. Veja o [guia de contribuição](CONTRIBUTING.pt-BR.md) para o guia completo e a ordem de prioridade das contribuições.
 
 ## Licença
 
