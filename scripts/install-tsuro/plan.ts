@@ -7,7 +7,8 @@ export const API_BASE = `https://api.github.com/repos/${REPO}`;
 export const MAC_APP_DEST = "/Applications/TsuroPDF.app";
 
 /** Chave do NSIS CurrentUser: `scripts/windows/tsuro.nsi` grava `DisplayVersion` aqui. */
-export const WIN_UNINSTALL_KEY = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuroPDF`;
+export const WIN_UNINSTALL_ROOT = String.raw`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall`;
+export const WIN_UNINSTALL_KEY = `${WIN_UNINSTALL_ROOT}\\TsuroPDF`;
 
 /** Nomes: `TsuroPDF-{versão}-aarch64-apple-darwin.dmg` / `TsuroPDF-{versão}-x86_64-pc-windows-msvc-setup.exe`. */
 export const TRIPLE_MAC = "aarch64-apple-darwin";
@@ -254,4 +255,13 @@ export function versionFromRegQuery(stdout: string): string | null {
     if (match?.[1]) return match[1].trim();
   }
   return null;
+}
+
+/**
+ * `reg query` sai 1 tanto para chave inexistente quanto para falha de leitura, com mensagem
+ * localizada. A listagem do pai resolve a dúvida pelo nome da subchave, que não é traduzido.
+ */
+export function listsSubkey(stdout: string, key: string): boolean {
+  const wanted = key.trim().toLowerCase();
+  return stdout.split(/\r?\n/).some((line) => line.trim().toLowerCase() === wanted);
 }

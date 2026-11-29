@@ -16,12 +16,14 @@ import {
   hostFrom,
   isNewer,
   isTranslocated,
+  listsSubkey,
   MAC_APP_DEST,
   parseSha256File,
   planFromRelease,
   versionFromInfoPlist,
   versionFromRegQuery,
   WIN_UNINSTALL_KEY,
+  WIN_UNINSTALL_ROOT,
   type GhRelease,
   type InstallPlan,
   type Installed,
@@ -119,16 +121,42 @@ async function installedOnMac(): Promise<Installed> {
 }
 
 async function installedOnWindows(): Promise<Installed> {
-  const proc = Bun.spawn(["reg", "query", WIN_UNINSTALL_KEY], {
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-  if (code !== 0) return { state: "absent" };
-  const version = versionFromRegQuery(out);
-  return version
-    ? { state: "installed", version }
-    : { state: "unknown", reason: `${WIN_UNINSTALL_KEY} sem DisplayVersion` };
+  try {
+    const key = await regQuery(WIN_UNINSTALL_KEY);
+    if (key.code === 0) {
+      const version = versionFromRegQuery(key.stdout);
+      return version
+        ? { state: "installed", version }
+        : { state: "unknown", reason: `${WIN_UNINSTALL_KEY} sem DisplayVersion` };
+    }
+    const root = await regQuery(WIN_UNINSTALL_ROOT);
+    if (root.code !== 0) {
+      return { state: "unknown", reason: `Não consegui ler ${WIN_UNINSTALL_ROOT} (${regError(root)})` };
+    }
+    return listsSubkey(root.stdout, WIN_UNINSTALL_KEY)
+      ? { state: "unknown", reason: `${WIN_UNINSTALL_KEY} existe mas o reg query falhou (${regError(key)})` }
+      : { state: "absent" };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return { state: "unknown", reason: `Não consegui executar o reg query (${message})` };
+  }
+}
+
+type RegResult = { code: number; stdout: string; stderr: string };
+
+async function regQuery(key: string): Promise<RegResult> {
+  const proc = Bun.spawn(["reg", "query", key], { stdout: "pipe", stderr: "pipe" });
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  return { code, stdout, stderr };
+}
+
+function regError(result: RegResult): string {
+  const first = result.stderr.split(/\r?\n/).find((line) => line.trim());
+  return first?.trim() ?? `reg saiu com ${result.code}`;
 }
 
 async function download(url: string, dest: string): Promise<Uint8Array> {

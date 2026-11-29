@@ -8,6 +8,7 @@ import {
   hostFrom,
   isNewer,
   isTranslocated,
+  listsSubkey,
   parseDigest,
   parseSha256File,
   planFromRelease,
@@ -15,6 +16,7 @@ import {
   sha256Hex,
   versionFromInfoPlist,
   versionFromRegQuery,
+  WIN_UNINSTALL_KEY,
   type GhRelease,
 } from "./plan.ts";
 
@@ -144,6 +146,18 @@ describe("registro do Windows", () => {
   test("chave ausente vira ausente, não versão chutada", () => {
     expect(versionFromRegQuery("\r\n\r\n")).toBeNull();
     expect(isNewer("v0.8.0", null)).toBe(true);
+  });
+
+  test("listagem do pai decide se a chave existe", () => {
+    const listing = [
+      "",
+      String.raw`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\{53F49750-6209-4FBF-9CA8-7A333C87D1ED}_is1`,
+      WIN_UNINSTALL_KEY,
+      "",
+    ].join("\r\n");
+    expect(listsSubkey(listing, WIN_UNINSTALL_KEY)).toBe(true);
+    expect(listsSubkey(listing, `${WIN_UNINSTALL_KEY}Nope`)).toBe(false);
+    expect(listsSubkey(listing, WIN_UNINSTALL_KEY.toUpperCase())).toBe(true);
   });
 });
 
