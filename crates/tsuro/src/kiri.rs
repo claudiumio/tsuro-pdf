@@ -146,8 +146,9 @@ pub enum TextKind {
 }
 
 /// Pure mapping style + emphasis -> metrics. Emphasized lifts 400 to 600;
-/// Headline stays 700 in both variants [kit].
-pub fn text_style(kind: TextKind, emphasized: bool) -> TextStyle {
+/// Headline stays 700 in both variants [kit]. `const` para as alturas de linha
+/// da vista de Configurações saírem da escala em vez de repetirem os números.
+pub const fn text_style(kind: TextKind, emphasized: bool) -> TextStyle {
     let (size, line_height, regular, strong) = match kind {
         TextKind::Title2 => (17.0, 22.0, 400, 600),
         TextKind::Title3 => (15.0, 20.0, 400, 600),
@@ -1882,7 +1883,7 @@ mod tests {
 /// Poço do grupo da folha (spec §5, lista agrupada): `fill_3` com raio 8. É a
 /// superfície que agrupa as linhas, no lugar do fio que separava grupos no
 /// desenho antigo — a linha de raio 6 fica concêntrica dentro dela.
-pub fn sheet_group_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
+pub fn settings_group_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
     move |_| container::Style {
         background: Some(Background::Color(tokens.track)),
         border: Border {
@@ -1949,7 +1950,9 @@ pub fn settings_nav_style(
 /// Linha do grupo: transparente em repouso, `surface` no ponteiro e no clique.
 /// A superfície de controle acende a linha inteira porque a linha inteira é o
 /// alvo; em `fill_3` o degrau para `fill_1` lê nos dois temas.
-pub fn sheet_row_style(tokens: Tokens) -> impl Fn(&iced::Theme, button::Status) -> button::Style {
+pub fn settings_row_style(
+    tokens: Tokens,
+) -> impl Fn(&iced::Theme, button::Status) -> button::Style {
     move |_theme, status| {
         let interactive = matches!(status, button::Status::Hovered | button::Status::Pressed);
         button::Style {
@@ -2045,7 +2048,7 @@ pub fn scroll_style(
 /// Trilho do segmentado da folha (spec §5): superfície de controle `fill_1`,
 /// raio 6. O trilho do painel de impressão usa `chrome`; na folha isso daria
 /// branco sobre branco no tema claro, porque a folha já é `elevated`.
-pub fn sheet_seg_track_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
+pub fn settings_seg_track_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
     move |_| container::Style {
         background: Some(Background::Color(tokens.surface)),
         border: Border {
@@ -2063,7 +2066,7 @@ pub fn sheet_seg_track_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> contain
 /// porque isso transforma cada segmentado num ponto de acento e o estado ativo
 /// passa a competir com a ação primária da vista. O fio fica em `label_3`, não
 /// em `elevated`, porque `elevated` sobre `fill_1` mede ~1,1:1 no tema escuro.
-pub fn sheet_seg_style(
+pub fn settings_seg_style(
     tokens: Tokens,
     active: bool,
 ) -> impl Fn(&iced::Theme, button::Status) -> button::Style {

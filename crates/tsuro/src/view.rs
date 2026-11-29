@@ -2673,7 +2673,9 @@ const SETTINGS_GROUP_GAP: f32 = kiri::spacing(kiri::Spacing::S16);
 /// no texto.
 const SETTINGS_SEC_GAP: f32 = kiri::spacing(kiri::Spacing::S8);
 /// Altura do cabeçalho de seção: `TextKind::Section` é 11/14.
-const SETTINGS_SEC_H: f32 = 14.0;
+const SETTINGS_SEC_H: f32 = kiri::text_style(kiri::TextKind::Section, false)
+    .line_height
+    .0;
 /// Recuo do cabeçalho de seção: o poço mais o recuo da linha, para o
 /// cabeçalho e o rótulo da linha começarem no mesmo eixo vertical.
 const SETTINGS_SEC_INSET: f32 = SETTINGS_WELL_PAD + SETTINGS_ROW_PAD;
@@ -2684,16 +2686,42 @@ const SETTINGS_WELL_PAD: f32 = 2.0;
 const SETTINGS_ROW_PAD: f32 = kiri::spacing(kiri::Spacing::S12);
 /// Respiro vertical da linha: `spacing(S8)` em cima e embaixo.
 const SETTINGS_ROW_V_PAD: f32 = kiri::spacing(kiri::Spacing::S8);
-/// Linha sem controle (32), com interruptor (38), com segmentado ou botões
-/// (44) e com dica (49). Todas são `2 * SETTINGS_ROW_V_PAD` mais a altura do
-/// conteúdo: 16 do corpo, 22 do interruptor com o respiro da pista (18 e 2+2),
-/// 28 do segmentado com o trilho (24 e 2+2) e 33 do rótulo com a dica (16, 2
-/// de entrelinha e 15). As três últimas são soma dos controles, não da grade:
-/// quem manda é a altura do controle que a linha segura.
-const SETTINGS_ROW_H: f32 = 2.0 * SETTINGS_ROW_V_PAD + 16.0;
-const SETTINGS_ROW_SWITCH_H: f32 = 2.0 * SETTINGS_ROW_V_PAD + 22.0;
-const SETTINGS_ROW_TALL_H: f32 = 2.0 * SETTINGS_ROW_V_PAD + 28.0;
-const SETTINGS_ROW_HINT_H: f32 = 2.0 * SETTINGS_ROW_V_PAD + 33.0;
+/// Entrelinha entre o rótulo e a dica da mesma linha.
+const SETTINGS_ROW_TEXT_GAP: f32 = 2.0;
+/// Vão entre o texto e o controle: `spacing(S8)`. O rótulo longo quebra em
+/// duas linhas e não encosta nos botões.
+const SETTINGS_ROW_CONTROL_GAP: f32 = kiri::spacing(kiri::Spacing::S8);
+/// Pista do interruptor: 32×18, com 2 de respiro em volta.
+const SETTINGS_SWITCH_W: f32 = 32.0;
+const SETTINGS_SWITCH_TRACK_H: f32 = 18.0;
+const SETTINGS_SWITCH_PAD: f32 = 2.0;
+/// Trilho do segmentado: 2 de respiro em volta das pílulas.
+const SETTINGS_SEG_TRACK_PAD: f32 = 2.0;
+/// Alturas de linha sem controle (32), com interruptor (38), com segmentado
+/// (44), com par de botões (84) e com dica (49). Todas são
+/// `2 * SETTINGS_ROW_V_PAD` mais a altura do conteúdo, e o conteúdo sai da
+/// escala tipográfica (`kiri::text_style`) e do próprio controle, não da grade:
+/// quem manda é o que a linha segura.
+const SETTINGS_ROW_H: f32 =
+    2.0 * SETTINGS_ROW_V_PAD + kiri::text_style(kiri::TextKind::Body, false).line_height.0;
+const SETTINGS_ROW_SWITCH_H: f32 =
+    2.0 * SETTINGS_ROW_V_PAD + SETTINGS_SWITCH_TRACK_H + 2.0 * SETTINGS_SWITCH_PAD;
+const SETTINGS_ROW_TALL_H: f32 =
+    2.0 * SETTINGS_ROW_V_PAD + SETTINGS_SEG_H + 2.0 * SETTINGS_SEG_TRACK_PAD;
+const SETTINGS_ROW_HINT_H: f32 = 2.0 * SETTINGS_ROW_V_PAD
+    + kiri::text_style(kiri::TextKind::Body, false).line_height.0
+    + SETTINGS_ROW_TEXT_GAP
+    + kiri::text_style(kiri::TextKind::Callout, false)
+        .line_height
+        .0;
+/// Linha do par de botões: o rótulo em cima e os botões embaixo. Ela precisa
+/// de duas linhas de texto porque a frase do "Esquecer diários" passa de 500 px
+/// e, sozinha na coluna mínima, quebra em duas; com os botões ao lado seriam
+/// mais de três e o fim da frase ficaria fora da linha.
+const SETTINGS_ROW_CONFIRM_H: f32 = 2.0 * SETTINGS_ROW_V_PAD
+    + 2.0 * kiri::text_style(kiri::TextKind::Body, false).line_height.0
+    + SETTINGS_ROW_CONTROL_GAP
+    + kiri::control_height(kiri::ControlHeight::Alert);
 /// Segmentado da linha: o conteúdo de 24 da spec §5 (`ControlHeight::Regular`),
 /// o mesmo nas três plataformas — a altura de barra pesaria dentro da linha.
 const SETTINGS_SEG_H: f32 = kiri::control_height(kiri::ControlHeight::Regular);
@@ -2784,7 +2812,8 @@ impl SettingsRowSpec {
             return SETTINGS_ROW_HINT_H;
         }
         match self.control {
-            Some(SettingsControl::Segments(_) | SettingsControl::Buttons(_)) => SETTINGS_ROW_TALL_H,
+            Some(SettingsControl::Segments(_)) => SETTINGS_ROW_TALL_H,
+            Some(SettingsControl::Buttons(_)) => SETTINGS_ROW_CONFIRM_H,
             Some(SettingsControl::Switch(_)) => SETTINGS_ROW_SWITCH_H,
             _ => SETTINGS_ROW_H,
         }
@@ -3053,7 +3082,7 @@ fn settings_group(
     let well = container(well)
         .width(Length::Fill)
         .padding(Padding::from(SETTINGS_WELL_PAD))
-        .style(kiri::sheet_group_style(t));
+        .style(kiri::settings_group_style(t));
     column![
         container(styled(
             settings_section_label(group.section, t.lang),
@@ -3113,16 +3142,40 @@ fn settings_label<'a>(
 /// Linha da coluna: rótulo (e dica) à esquerda, valor ou controle à direita. A
 /// altura é fixa pelo mesmo motivo do trilho — a rolagem conta com ela.
 fn settings_row(spec: &SettingsRowSpec, t: Tokens) -> Element<'static, Message> {
-    let mut text_col = column![settings_label(spec.label.clone(), t)].spacing(2);
+    let mut text_col =
+        column![settings_label(spec.label.clone(), t)].spacing(SETTINGS_ROW_TEXT_GAP);
     if let Some(hint) = spec.hint {
         text_col = text_col.push(styled(hint, kiri::TextKind::Callout, false, t.muted));
     }
-    let mut content = row![text_col, Space::with_width(Length::Fill)]
-        .align_y(Alignment::Center)
-        .width(Length::Fill);
-    if let Some(control) = spec.control.as_ref() {
-        content = content.push(settings_control(control, t));
-    }
+    // O rótulo fica com a sobra da linha, não com a largura natural: o `row` do
+    // iced mede primeiro quem não é `Fill`, então o controle entra com o tamanho
+    // inteiro e a frase longa — a do "Esquecer diários" passa de 500 px — quebra
+    // dentro da linha em vez de empurrar o controle para fora do recorte.
+    //
+    // O par de botões é a exceção e fica embaixo do texto: ao lado dele sobram
+    // ~110 px para a frase na coluna mínima de 320, e o fim dela desaparece. Com
+    // o par embaixo o rótulo recebe a linha inteira em qualquer largura.
+    let content: Element<'static, Message> = match spec.control.as_ref() {
+        Some(SettingsControl::Buttons(buttons)) => column![
+            text_col.width(Length::Fill),
+            container(settings_buttons(buttons.clone(), t))
+                .width(Length::Fill)
+                .align_x(Alignment::End),
+        ]
+        .spacing(SETTINGS_ROW_CONTROL_GAP)
+        .width(Length::Fill)
+        .into(),
+        control => {
+            let mut line = row![text_col.width(Length::Fill)]
+                .spacing(SETTINGS_ROW_CONTROL_GAP)
+                .align_y(Alignment::Center)
+                .width(Length::Fill);
+            if let Some(control) = control {
+                line = line.push(settings_control(control, t));
+            }
+            line.into()
+        }
+    };
     let inner = container(content)
         .width(Length::Fill)
         .height(Length::Fixed(spec.height()))
@@ -3132,7 +3185,7 @@ fn settings_row(spec: &SettingsRowSpec, t: Tokens) -> Element<'static, Message> 
         Some(message) => button(inner)
             .width(Length::Fill)
             .padding(Padding::from(0))
-            .style(kiri::sheet_row_style(t))
+            .style(kiri::settings_row_style(t))
             .on_press(message.clone())
             .into(),
         None => inner.into(),
@@ -3189,14 +3242,14 @@ fn settings_segments(
             )
             .height(Length::Fixed(SETTINGS_SEG_H))
             .padding(Padding::from([0, 10]))
-            .style(kiri::sheet_seg_style(t, active))
+            .style(kiri::settings_seg_style(t, active))
             .on_press(message)
             .into()
         })
         .collect();
     container(row(pills))
-        .padding(Padding::from(2))
-        .style(kiri::sheet_seg_track_style(t))
+        .padding(Padding::from(SETTINGS_SEG_TRACK_PAD))
+        .style(kiri::settings_seg_track_style(t))
         .into()
 }
 
@@ -3220,9 +3273,9 @@ fn settings_switch(t: Tokens, on: bool) -> Element<'static, Message> {
         ]
         .align_y(Alignment::Center),
     )
-    .padding(Padding::from([2, 2]))
-    .width(Length::Fixed(32.0))
-    .height(Length::Fixed(18.0))
+    .padding(Padding::from([SETTINGS_SWITCH_PAD, SETTINGS_SWITCH_PAD]))
+    .width(Length::Fixed(SETTINGS_SWITCH_W))
+    .height(Length::Fixed(SETTINGS_SWITCH_TRACK_H))
     .style(kiri::switch_style(t, on))
     .into()
 }
@@ -5996,16 +6049,17 @@ mod tests {
     use super::{
         dot_alpha, outline_title, pager_widths, print_layout, settings_anchor,
         settings_column_width, settings_group_height, settings_groups, sweep_x, sweep_x_eased,
-        LOADING_BAR_W, LOADING_SEG_W, LOADING_STEPS, PRINT_CARD_MIN_W, PRINT_CARD_PAD,
-        PRINT_CARD_W, PRINT_CHROME_H, PRINT_CONTROLS_H, PRINT_CONTROLS_MIN_W, PRINT_GAP,
-        PRINT_MARGIN, PRINT_PAGER_H, PRINT_PAGE_MAX_H, PRINT_PREVIEW_INSET, PRINT_PREVIEW_MIN_W,
-        SENDING_DOT_CYCLE, SETTINGS_CONTENT_MIN_W, SETTINGS_CONTENT_W, SETTINGS_GROUP_GAP,
-        SETTINGS_PAD, SETTINGS_ROW_H, SETTINGS_ROW_HINT_H, SETTINGS_ROW_TALL_H,
+        SettingsControl, SettingsRowSpec, LOADING_BAR_W, LOADING_SEG_W, LOADING_STEPS,
+        PRINT_CARD_MIN_W, PRINT_CARD_PAD, PRINT_CARD_W, PRINT_CHROME_H, PRINT_CONTROLS_H,
+        PRINT_CONTROLS_MIN_W, PRINT_GAP, PRINT_MARGIN, PRINT_PAGER_H, PRINT_PAGE_MAX_H,
+        PRINT_PREVIEW_INSET, PRINT_PREVIEW_MIN_W, SENDING_DOT_CYCLE, SETTINGS_CONTENT_MIN_W,
+        SETTINGS_CONTENT_W, SETTINGS_GROUP_GAP, SETTINGS_PAD, SETTINGS_ROW_CONFIRM_H,
+        SETTINGS_ROW_H, SETTINGS_ROW_HINT_H, SETTINGS_ROW_TALL_H,
     };
     use crate::i18n::Lang;
     use crate::kiri::{Theme, Tokens};
     use crate::page::Viewport;
-    use crate::session::{SettingsPanel, ViewMode};
+    use crate::session::{SettingsPanel, SettingsSection, ViewMode};
 
     fn settings_tokens() -> Tokens {
         Tokens::for_theme(Theme::Dark, Lang::Pt)
@@ -6035,6 +6089,12 @@ mod tests {
         let settings = SettingsPanel::default();
         let mode = Some(ViewMode::Continuous);
         let groups = settings_groups(&settings, mode, t);
+        // A ordem das seções existe em dois lugares: `SettingsSection::all()`
+        // (o que o trilho percorre) e a sequência de grupos da coluna. Aqui
+        // elas ficam amarradas, para o trilho e a coluna não divergirem em
+        // silêncio quando alguém acrescentar uma seção.
+        let order: Vec<SettingsSection> = groups.iter().map(|group| group.section).collect();
+        assert_eq!(order, SettingsSection::all());
         let mut expected = SETTINGS_PAD;
         for group in &groups {
             assert_eq!(
@@ -6069,7 +6129,8 @@ mod tests {
     }
 
     /// A altura declarada de cada linha é a que a coluna desenha: com dica 49,
-    /// com interruptor 38, com segmentado 44, sem controle 32.
+    /// com interruptor 38, com segmentado 44, sem controle 32 e com par de
+    /// botões 84.
     #[test]
     fn settings_rows_keep_their_heights() {
         let t = settings_tokens();
@@ -6086,6 +6147,19 @@ mod tests {
         assert_eq!(height("Definir como leitor padrão…"), SETTINGS_ROW_H);
         assert_eq!(height("Tema"), SETTINGS_ROW_TALL_H);
         assert_eq!(height("Interface"), SETTINGS_ROW_TALL_H);
+
+        let asking = SettingsPanel {
+            forget_ask: true,
+            ..SettingsPanel::default()
+        };
+        let confirm = settings_groups(&asking, Some(ViewMode::Continuous), t)
+            .iter()
+            .flat_map(|group| &group.rows)
+            .find(|row| matches!(row.control, Some(SettingsControl::Buttons(_))))
+            .map(SettingsRowSpec::height)
+            .expect("linha de confirmação");
+        assert_eq!(confirm, SETTINGS_ROW_CONFIRM_H);
+        assert_eq!(confirm, 84.0, "duas linhas de rótulo e os botões embaixo");
     }
 
     /// O painel de impressão nunca cresce além da janela: o rodapé e o banner
