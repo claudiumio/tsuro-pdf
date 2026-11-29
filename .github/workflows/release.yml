@@ -179,20 +179,26 @@ jobs:
           sha256sum * | tee SHA256SUMS
           NOTES="$(mktemp)"
           cat >"$NOTES" <<EOF
-          TsuroPDF ${TAG} — macOS nativo: menu do sistema, barra unificada e ícones do tema
+          TsuroPDF ${TAG} — Ajustes em vista de janela, impressão com marcas e paleta com marcações
 
-          Novidades desde a v0.5.5:
+          Novidades desde a v0.7.0:
 
-          - **Menu do sistema no macOS** (#178): Arquivo, Editar, Ver, Ir e Ajuda vivem na barra do macOS, com Cmd+Q, esconder e "Sobre" do jeito nativo; Windows e Linux seguem com a lista do ⋯.
-          - **Barra unificada** (#174, #181): a faixa encosta no topo, os controles ficam na linha dos semáforos e a janela só arrasta nas áreas vazias — clicar no número da página ou no nome do arquivo não move mais o app.
-          - **Página e zoom num lugar só** (#180): o indicador saiu do rodapé, ficou centrado na barra e acompanha documentos de 2 a 900 páginas; a pílula do rodapé virou só o estado de Modo Anotação.
-          - **Fundação visual Kiri** (#168, #171, #173): tokens semânticos, Inter embarcada, tema do sistema por padrão e o chrome na escala aprovada — sidebar 256, faixa de abas 26, menu raio 12, folha 26, dica 19 e progresso 6.
-          - **Ícones do tema** (#182): os 28 Ori saem em `currentColor` e são tingidos pelo acento, então o tema claro deixa de ter ícone pálido a 2:1 de contraste.
-          - **Aba Marcações** (#162): lista as marcações da sessão com busca e salto, ao lado de Páginas e Sumário.
-          - **Diário de recuperação** (#163): marcação não salva sobrevive a fechar o app ou a queda, com o cartão de recuperação na abertura.
-          - **Exportar marcações** (#158): Markdown com página, tipo e trecho, por Cmd+E.
-          - **Assinaturas mais honestas** (#164): cada checagem aparece com o seu resultado, com texto claro quando o resumo diverge ou é ilegível.
-          - **Abrir arquivo sem travar a janela** (#169): o seletor do sistema abre como folha, assíncrono.
+          - **Ajustes em vista de janela** (#222): Aparência, Leitura, Idioma, Recuperação e Atualização viram uma vista com trilho de seções e busca que filtra todas as seções.
+          - **Impressão com marcas da sessão** (#219): o painel de impressão ganha o controle Incluir/Omitir, e a prévia e a saída usam o mesmo documento de origem.
+          - **Cores de marcação nomeadas** (#218): cinco cores com nome, última escolha lembrada, e a cor aplicada na cópia salva do PDF.
+          - **Painel de impressão** (#216): folha legível com prévia em tamanho real, Páginas, Cópias e Orientação sem corte.
+          - **Barra de envio e montagem em fluxo** (#207, #208, #205): o diálogo mostra o progresso do spool e a montagem segura uma página por vez na memória.
+          - **Datas /M defensivas** (#201): datas multibyte em assinaturas não derrubam mais o app.
+          - **Assinaturas honestas** (#210): cada checagem mostra o seu resultado, sem chamar de adulterado o que não foi verificado.
+          - **Escritas atômicas** (#209): posições, preferências e recentes sobrevivem a queda no meio da escrita.
+          - **Instaladores e auditorias** (#211, #217): ações fixadas por SHA, cargo audit no CI, SECURITY.md e rsa 0.10 com vulnerabilidades zeradas.
+          - **Favoritos por página** (#214): marcadores pessoais com busca na paleta, persistidos em TSV atômico.
+          - **Paleta com marcações e idioma** (#212, #213): busca de marcações na paleta e idioma da sessão respeitado no Início.
+          - **Abertura tolerante a xref** (#220): PDF com xref inválido abre e a assinatura degrada em vez de vetar a leitura.
+
+          ![Ajustes em vista de janela](docs/release-v0.8.0/ajustes-janela.png)
+          ![Painel de impressão](docs/release-v0.8.0/impressao-painel.png)
+          ![Impressão com marcas da sessão](docs/release-v0.8.0/marcas-incluir.png)
           EOF
           # PRs mergeadas com @autores (visibilidade open-source; rodapé Full
           # Changelog próprio do template, então filtra o gerado). Falha aqui
@@ -208,7 +214,7 @@ jobs:
           } >>"$NOTES"
           cat >>"$NOTES" <<EOF
 
-          **Full Changelog**: https://github.com/claudiumio/tsuro-pdf/compare/v0.5.5...${TAG}
+          **Full Changelog**: https://github.com/claudiumio/tsuro-pdf/compare/v0.7.0...${TAG}
 
           Instalação:
 
