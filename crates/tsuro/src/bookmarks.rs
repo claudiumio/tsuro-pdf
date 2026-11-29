@@ -484,6 +484,62 @@ mod tests {
         let _ = std::fs::remove_file(&live.0);
     }
 
+    /// Linha de identidade desconhecida não pode empurrar marcador vivo para
+    /// fora do teto: com os arquivos de volta, as que conferem ficam e a que
+    /// não respondeu cede a vaga.
+    #[test]
+    fn cap_gives_slots_to_verified_rows_before_unreadable_ones() {
+        let store = temp_bookmarks("cap-unknown");
+        let _ = std::fs::remove_file(&store);
+        let pdf = temp_pdf("cap-unknown");
+        let unknown_a = entry("/doc/offline-a.pdf", 700, Some("offline A"));
+        let unknown_b = entry("/doc/offline-b.pdf", 701, Some("offline B"));
+
+        with_bookmarks_path(store.clone(), || {
+            let mut seeded = vec![unknown_a.clone(), unknown_b.clone()];
+            seeded.extend((0..(MAX_BOOKMARKS - 2)).map(|page| entry_on(&pdf, page as u32, None)));
+            let body: String = seeded
+                .iter()
+                .map(|e| {
+                    format!(
+                        "{}
+",
+                        encode_entry(e)
+                    )
+                })
+                .collect();
+            std::fs::write(&store, body).unwrap();
+
+            let (updated, added) = toggle_bookmark(
+                read_bookmarks().unwrap(),
+                pdf.0.clone(),
+                Bookmark {
+                    page: PageNo::from_index(999),
+                    note: None,
+                },
+                (pdf.1, pdf.2),
+            );
+            assert!(added);
+            save_bookmarks(&updated).unwrap();
+
+            let back = read_bookmarks().unwrap();
+            assert_eq!(back.len(), MAX_BOOKMARKS);
+            assert_eq!(back[0].bookmark.page, PageNo::from_index(999));
+            assert_eq!(
+                back.iter().filter(|e| e.path == pdf.0).count(),
+                MAX_BOOKMARKS - 1,
+                "nenhum marcador vivo cai: a desconhecida cede a vaga"
+            );
+            assert_eq!(
+                back.iter().filter(|e| e.path != pdf.0).count(),
+                1,
+                "só uma linha desconhecida ocupa vaga: {back:?}"
+            );
+        });
+        let _ = std::fs::remove_file(&store);
+        let _ = std::fs::remove_file(&pdf.0);
+    }
+
     /// O caso do report TSUA-18: um toggle numa página que só tem linha de
     /// identidade morta deixava duas linhas para a mesma página, e a morta
     /// ocupava um dos 50 slots para sempre. A escrita poda o que não confere.
