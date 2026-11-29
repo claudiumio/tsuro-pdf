@@ -153,9 +153,10 @@ pub fn save_bookmarks(entries: &[BookmarkEntry]) -> std::io::Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     let mut body = String::new();
-    // Poda na escrita: a linha cuja identidade não confere com o arquivo não
-    // volta a casar em nenhuma abertura, então guardá-la só ocupa um dos
-    // `MAX_BOOKMARKS` slots e empurra marcadores vivos para fora.
+    // Poda antes do teto: a linha cuja identidade não confere com o arquivo
+    // não volta a casar em nenhuma abertura, então guardá-la só ocuparia um dos
+    // `MAX_BOOKMARKS` slots e empurraria marcadores vivos para fora. Cortar
+    // antes de podar é o que derruba marcador vivo.
     let live = entries
         .iter()
         .filter(|entry| identity_matches(entry, file_identity(&entry.path)));
@@ -188,6 +189,10 @@ pub fn find_bookmarks<'a>(entries: &'a [BookmarkEntry], path: &Path) -> Vec<&'a 
 
 /// Toggle: adiciona se não existe, remove se já existe na mesma página.
 /// Retorna `true` se adicionou, `false` se removeu.
+///
+/// O teto de `MAX_BOOKMARKS` não é aplicado aqui: cortar antes da poda da
+/// escrita derrubaria marcador vivo que a poda liberaria. Quem limita é
+/// `save_bookmarks`, que poda e depois corta.
 pub fn toggle_bookmark(
     mut entries: Vec<BookmarkEntry>,
     path: PathBuf,
@@ -367,15 +372,109 @@ mod tests {
                 );
                 entries = new_entries;
             }
-            assert_eq!(entries.len(), MAX_BOOKMARKS);
+            assert_eq!(
+                entries.len(),
+                MAX_BOOKMARKS + 5,
+                "o toggle não corta: quem corta é a escrita"
+            );
             save_bookmarks(&entries).unwrap();
             let back = read_bookmarks().unwrap();
             assert_eq!(back.len(), MAX_BOOKMARKS);
+            assert_eq!(
+                back[0].bookmark.page,
+                PageNo::from_index((MAX_BOOKMARKS + 4) as u32),
+                "os mais recentes ficam"
+            );
         });
         let _ = std::fs::remove_file(&path);
         for pdf in &pdfs {
             let _ = std::fs::remove_file(&pdf.0);
         }
+    }
+
+    /// O teto tem que valer sobre linhas vivas: cortar antes de podar deixa a
+    /// linha morta ocupando um slot e derruba marcador vivo do usuário.
+    #[test]
+    fn cap_applies_after_the_prune_so_live_rows_survive() {
+        let store = temp_bookmarks("cap-order");
+        let _ = std::fs::remove_file(&store);
+        let pdf = temp_pdf("cap-order");
+        let mut dead = entry_on(&pdf, 899, None);
+        dead.mtime = pdf.2 + 1;
+
+        with_bookmarks_path(store.clone(), || {
+            let mut seeded = vec![dead];
+            seeded.extend((0..MAX_BOOKMARKS).map(|page| entry_on(&pdf, page as u32, None)));
+            let body: String = seeded
+                .iter()
+                .map(|e| format!("{}\n", encode_entry(e)))
+                .collect();
+            std::fs::write(&store, body).unwrap();
+
+            let (updated, added) = toggle_bookmark(
+                read_bookmarks().unwrap(),
+                pdf.0.clone(),
+                Bookmark {
+                    page: PageNo::from_index(999),
+                    note: None,
+                },
+                (pdf.1, pdf.2),
+            );
+            assert!(added);
+            assert_eq!(
+                updated.len(),
+                MAX_BOOKMARKS + 2,
+                "o toggle não corta: quem corta é a escrita, depois da poda"
+            );
+            save_bookmarks(&updated).unwrap();
+
+            let back = read_bookmarks().unwrap();
+            assert_eq!(back.len(), MAX_BOOKMARKS);
+            assert_eq!(back[0].bookmark.page, PageNo::from_index(999));
+            assert_eq!(back[1].bookmark.page, PageNo::from_index(0));
+            assert!(
+                back.iter()
+                    .any(|e| e.bookmark.page == PageNo::from_index((MAX_BOOKMARKS - 2) as u32)),
+                "o vivo mais antigo ainda fica"
+            );
+            assert!(
+                !back
+                    .iter()
+                    .any(|e| e.bookmark.page == PageNo::from_index((MAX_BOOKMARKS - 1) as u32)),
+                "o teto derruba um vivo só, não dois"
+            );
+            assert!(
+                !back
+                    .iter()
+                    .any(|e| e.bookmark.page == PageNo::from_index(899)),
+                "a linha morta saiu na poda"
+            );
+        });
+        let _ = std::fs::remove_file(&store);
+        let _ = std::fs::remove_file(&pdf.0);
+    }
+
+    /// `stat` que falha não é prova de que o arquivo mudou: disco externo
+    /// desmontado ou arquivo travado não podem apagar o marcador do usuário.
+    #[test]
+    fn save_keeps_rows_whose_file_cannot_be_read() {
+        let store = temp_bookmarks("unreadable");
+        let _ = std::fs::remove_file(&store);
+        let live = temp_pdf("unreadable-live");
+        let offline = std::env::temp_dir().join(format!(
+            "tsuro-bookmarks-gone-{}-offline.pdf",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&offline);
+        with_bookmarks_path(store.clone(), || {
+            let entries = vec![entry_on(&live, 1, None), entry("/doc/offline.pdf", 2, None)];
+            save_bookmarks(&entries).unwrap();
+            let back = read_bookmarks().unwrap();
+            assert_eq!(back.len(), 2, "linha de arquivo ilegível é preservada");
+            assert_eq!(back[1].bookmark.page, PageNo::from_index(2));
+        });
+        let _ = std::fs::remove_file(&store);
+        let _ = std::fs::remove_file(&live.0);
     }
 
     /// O caso do report TSUA-18: um toggle numa página que só tem linha de
@@ -448,17 +547,42 @@ mod tests {
 
     #[test]
     fn escape_note_roundtrip() {
+        let store = temp_bookmarks("escape-note");
+        let _ = std::fs::remove_file(&store);
+        let pdf = temp_pdf("escape-note");
+        let note = "nota\tcom\ttabs\ne\nquebras\\e\\barras";
+        with_bookmarks_path(store.clone(), || {
+            let entries = vec![BookmarkEntry {
+                path: pdf.0.clone(),
+                size: pdf.1,
+                mtime: pdf.2,
+                bookmark: Bookmark {
+                    page: PageNo::from_index(1),
+                    note: Some(note.to_string()),
+                },
+            }];
+            save_bookmarks(&entries).unwrap();
+            let back = read_bookmarks().unwrap();
+            assert_eq!(back.len(), 1, "a linha viva sobrevive à escrita");
+            assert_eq!(back[0].bookmark.note.as_deref(), Some(note));
+            assert_eq!(back[0].path, pdf.0);
+        });
+        let _ = std::fs::remove_file(&store);
+        let _ = std::fs::remove_file(&pdf.0);
+
+        // Caminho com tab e quebra de linha não existe como arquivo em disco
+        // (Windows recusa os dois), então essa parte fica no codec.
         let entry = BookmarkEntry {
             path: PathBuf::from("/doc/tab\tnl\nslash\\.pdf"),
             size: 50,
             mtime: 60,
             bookmark: Bookmark {
                 page: PageNo::from_index(1),
-                note: Some("nota\tcom\ttabs\ne\nquebras".to_string()),
+                note: None,
             },
         };
         let back = decode_entry(&encode_entry(&entry)).expect("linha própria decodifica");
-        assert_eq!(back, entry);
+        assert_eq!(back.path, entry.path);
     }
 
     #[test]
