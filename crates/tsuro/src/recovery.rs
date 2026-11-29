@@ -395,6 +395,7 @@ fn same_mark(a: &Annotation, b: &Annotation) -> bool {
         && a.page == b.page
         && a.range == b.range
         && a.kind == b.kind
+        && a.color == b.color
         && a.text == b.text
         && bits_marker(a.marker) == bits_marker(b.marker)
         && a.quads.len() == b.quads.len()

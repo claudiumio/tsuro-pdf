@@ -651,7 +651,9 @@ fn format_pdf_date(raw: &str) -> String {
 }
 
 fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
-    if !s.len().is_multiple_of(2) {
+    // A fatia abaixo é por índice de byte: um caractere multibyte com
+    // comprimento par em bytes partiria a string no meio dele.
+    if !s.is_ascii() || !s.len().is_multiple_of(2) {
         return Err("hex inválido".into());
     }
     (0..s.len())

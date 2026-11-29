@@ -8,6 +8,7 @@
 //! Formato (uma entrada por linha, mais recente primeiro, máx 50):
 //! `página\tnota\ttamanho\tmtime\tcaminho` com `\`/`\t`/`\n` escapados
 //! no caminho e na nota. Linha malformada é ignorada, nunca derruba a leitura.
+//! A escrita poda a linha cuja identidade não confere mais com o arquivo.
 //!
 //! Toggle policy: criar marcador numa página que já tem um remove o existente
 //! (sem duplicata silenciosa). Nota vazia ou só-espaço é tratada como `None`.
@@ -152,7 +153,13 @@ pub fn save_bookmarks(entries: &[BookmarkEntry]) -> std::io::Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     let mut body = String::new();
-    for entry in entries.iter().take(MAX_BOOKMARKS) {
+    // Poda na escrita: a linha cuja identidade não confere com o arquivo não
+    // volta a casar em nenhuma abertura, então guardá-la só ocupa um dos
+    // `MAX_BOOKMARKS` slots e empurra marcadores vivos para fora.
+    let live = entries
+        .iter()
+        .filter(|entry| identity_matches(entry, file_identity(&entry.path)));
+    for entry in live.take(MAX_BOOKMARKS) {
         body.push_str(&encode_entry(entry));
         body.push('\n');
     }
