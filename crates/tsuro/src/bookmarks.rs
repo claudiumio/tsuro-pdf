@@ -157,9 +157,7 @@ pub fn save_bookmarks(entries: &[BookmarkEntry]) -> std::io::Result<()> {
     // não volta a casar em nenhuma abertura, então guardá-la só ocuparia um dos
     // `MAX_BOOKMARKS` slots e empurraria marcadores vivos para fora. Cortar
     // antes de podar é o que derruba marcador vivo.
-    let live = entries
-        .iter()
-        .filter(|entry| identity_matches(entry, file_identity(&entry.path)));
+    let live = entries.iter().filter(|entry| still_live(entry));
     for entry in live.take(MAX_BOOKMARKS) {
         body.push_str(&encode_entry(entry));
         body.push('\n');
@@ -174,6 +172,17 @@ fn identity_matches(entry: &BookmarkEntry, current: Option<(u64, u64)>) -> bool 
             entry.size == size && crate::positions::mtime_matches(entry.mtime, mtime)
         }
         None => false,
+    }
+}
+
+/// A linha ainda pode voltar a casar. Identidade que não confere é linha morta;
+/// `stat` que falha não é prova de arquivo mudado (disco externo desmontado,
+/// arquivo travado, permissão negada), e apagar ali perderia marcador do
+/// usuário por um erro passageiro.
+fn still_live(entry: &BookmarkEntry) -> bool {
+    match file_identity(&entry.path) {
+        Some(current) => identity_matches(entry, Some(current)),
+        None => true,
     }
 }
 
@@ -209,7 +218,6 @@ pub fn toggle_bookmark(
 
     if removed {
         // Toggle off: já removido acima.
-        entries.truncate(MAX_BOOKMARKS);
         (entries, false)
     } else {
         // Toggle on: insere no topo (mais recente primeiro).
@@ -222,7 +230,6 @@ pub fn toggle_bookmark(
                 bookmark,
             },
         );
-        entries.truncate(MAX_BOOKMARKS);
         (entries, true)
     }
 }
