@@ -3206,17 +3206,36 @@ fn settings_control(control: &SettingsControl, t: Tokens) -> Element<'static, Me
     }
 }
 
+/// Rótulo dentro de uma pílula de botão. O `button` do iced encosta o conteúdo
+/// no topo do próprio corpo, não no centro: com altura fixa e padding vertical
+/// zero, o rótulo de 16 dentro de um controle de 28 sai 5 px acima da linha
+/// média. Quem centraliza é o contêiner, e a altura sai dele — por isso o botão
+/// não leva `.height()`, que voltaria a esticar o conteúdo até o topo.
+fn settings_pill<'a>(
+    content: impl Into<Element<'a, Message>>,
+    height: f32,
+    h_pad: f32,
+) -> iced::widget::button::Button<'a, Message> {
+    button(
+        container(content)
+            .height(Length::Fixed(height))
+            .align_y(Alignment::Center)
+            .padding(Padding::from([0.0, h_pad])),
+    )
+    .padding(Padding::from(0))
+}
+
 /// Par de botões da linha (confirmar/cancelar o esquecimento dos diários). O
 /// primário é o que age; o outro fica fantasma, como no cartão de recuperação.
 fn settings_buttons(buttons: Vec<(String, Message, bool)>, t: Tokens) -> Element<'static, Message> {
     let mut row = row![].spacing(8).align_y(Alignment::Center);
     for (label, message, primary) in buttons {
-        let btn = button(text(label).size(13))
-            .height(Length::Fixed(kiri::control_height(
-                kiri::ControlHeight::Alert,
-            )))
-            .padding(Padding::from([0, 12]))
-            .on_press(message);
+        let btn = settings_pill(
+            text(label).size(13),
+            kiri::control_height(kiri::ControlHeight::Alert),
+            12.0,
+        )
+        .on_press(message);
         row = row.push(if primary {
             btn.style(kiri::panel_primary_style(t, false))
         } else {
@@ -3235,13 +3254,11 @@ fn settings_segments(
     let pills: Vec<Element<'static, Message>> = options
         .into_iter()
         .map(|(label, active, message)| {
-            button(
-                container(styled(label, kiri::TextKind::Body, active, t.ink))
-                    .height(Length::Fill)
-                    .align_y(Alignment::Center),
+            settings_pill(
+                styled(label, kiri::TextKind::Body, active, t.ink),
+                SETTINGS_SEG_H,
+                10.0,
             )
-            .height(Length::Fixed(SETTINGS_SEG_H))
-            .padding(Padding::from([0, 10]))
             .style(kiri::settings_seg_style(t, active))
             .on_press(message)
             .into()
@@ -3314,13 +3331,13 @@ fn settings_empty(t: Tokens) -> Element<'static, Message> {
 fn settings_footer(t: Tokens) -> Element<'static, Message> {
     let bar = row![
         Space::with_width(Length::Fill),
-        button(text(t.lang.pick("Concluído", "Done")).size(13))
-            .height(Length::Fixed(kiri::control_height(
-                kiri::ControlHeight::Alert
-            )))
-            .padding(Padding::from([0, 16]))
-            .style(kiri::panel_primary_style(t, false))
-            .on_press(Message::ToggleSettings),
+        settings_pill(
+            text(t.lang.pick("Concluído", "Done")).size(13),
+            kiri::control_height(kiri::ControlHeight::Alert),
+            16.0,
+        )
+        .style(kiri::panel_primary_style(t, false))
+        .on_press(Message::ToggleSettings),
     ]
     .align_y(Alignment::Center)
     .width(Length::Fill)
