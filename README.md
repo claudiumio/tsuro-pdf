@@ -14,29 +14,37 @@
   <img src="https://img.shields.io/badge/built_with-Rust-CE422B?logo=rust&logoColor=white" alt="Built with Rust">
 </p>
 
-<p align="center"><strong>A fast, lightweight, open-source PDF reader for the desktop. Read, mark, print. Nothing else.</strong></p>
+<p align="center"><strong>A fast, lightweight, open-source desktop PDF reader. Read, mark, print. Nothing else.</strong></p>
 
-TsuroPDF is a native viewer written in Rust ([iced](https://iced.rs/) + [Pdfium](https://pdfium.googlesource.com/pdfium/)). It targets any PDF: large files, demanding typography, digitally signed documents. If a feature does not make reading, marking, or printing faster, lighter, or clearer, it does not belong here. No forms, no cloud, no collaboration, no suite.
+TsuroPDF is a native viewer written in Rust ([iced](https://iced.rs/) + [Pdfium](https://pdfium.googlesource.com/pdfium/)). It handles any PDF: large files, demanding typography, digitally signed documents. If a feature does not make reading, marking, or printing faster, lighter, or clearer, it does not belong here. No forms, no cloud, no collaboration, no suite.
+
+## Why Tsuru
+
+Tsuro is named after the tsuru, the origami crane. One square of paper, folds and nothing else: no glue, no cuts, no second sheet. The crane only holds together when every fold earns its place, and the result is precise and light. That is the whole brief for this app. Read, mark, print. Nothing else.
+
+Story and fact, kept apart: the crane, the folds, and what the bird stands for are a story the name tells. What the repository shows is the name Tsuro, an icon set called Ori (折, to fold) drawn as flat origami geometry in the same family as the crane in the logo (`docs/ui/kiri-spec.md`), and an app icon that is itself a folded crane (`public/tsuro-app-icon-1024.png`). The story sets the bar; the code has to clear it.
 
 ## Features
 
 - **Open** from the toolbar, by drag and drop, or from the empty-state browser (folders and recent files)
 - **Tabs** — open in a new tab with Ctrl+T, cycle with Ctrl+Tab
-- **Pages** — thumbnail panel with document outline tab, previous/next, page N / total counter, go-to-page with keyboard navigation
-- **View modes** — single page or continuous scroll
-- **Resume reading** — reopens each file where you left off (page + zoom); back/forward history
+- **Pages** — thumbnail panel with an outline tab, previous/next, page N / total counter, go-to-page with keyboard navigation
+- **View modes** — single page or continuous scroll, plus 90° rotation per session
+- **Resume reading** — every file reopens where you left it (page + zoom); back/forward history
 - **Zoom** — fit to width, fit to page, `+` / `-`
 - **Search** the extracted text, with match count and `F3` / `Shift+F3` to step through hits
-- **Annotations** — highlight, underline, strikeout and notes anchored to a passage (`H` / `U` / `S` / `N`)
+- **Annotations** — highlight, underline, strikeout, and notes anchored to a passage (`H` / `U` / `S` / `N`)
+- **Named colors** — five colors with names (Yellow, Blue, Green, Red, Orange), picked with `1`–`5`; `0` returns to each kind's default. The app remembers your last choice, and changing it never repaints old marks
+- **Page bookmarks** — mark the pages that matter in each file; they persist and surface in the command palette
+- **Command palette** — `Cmd/Ctrl+K` for actions, document hits, annotation hits, and bookmarks
 - **Export marks** — copy as Markdown (`M`) or write a Markdown file (`Cmd/Ctrl+E`)
 - **Save a copy** with the annotations drawn in (`Cmd/Ctrl+S`)
 - **Recovery journal** — unsaved annotations survive a crash and are offered on the next launch
-- **Print** — built-in dialog with direct spool (renders a 200 DPI print PDF, no native dialog)
-- **Signatures** — on-demand panel with signer and cryptographic status
-- **Command palette** — `Cmd/Ctrl+K` for actions and document hits
-- **Settings** — theme (system, dark, light), language (Português, English), default reader, macOS permissions
+- **Print** — built-in dialog with direct spool (renders a 200 DPI print PDF, no native dialog); you choose whether the session marks print with the pages
+- **Signatures** — on-demand panel with signer and cryptographic state. Honest by design: the app ships no trust anchors, so the best verdict a file can earn here is "intact (no public trust)"
+- **Settings** — a window view with a section rail and search; theme (system, dark, light), language (Português, English), default reader, macOS permissions
 - **In-app update** — checks the latest GitHub Release and installs from inside the app
-- **View rotation** — 90° per session, plus a light/dark theme with embedded Inter
+- **Quiet chrome** — Kiri chrome with Ori icons and embedded Inter; the page stays paper-white in any theme
 
 Annotations are session state and are not written back to the file you opened. What persists are your reading position, the saved copies you make, and the recovery journal. What stays out, on purpose, is everything else.
 
@@ -83,6 +91,7 @@ No builds for Intel Macs or Linux yet.
 | `M` | Copy annotations as Markdown |
 | `Cmd/Ctrl+Z` / `Cmd/Ctrl+Shift+Z` | Undo / redo annotation |
 | `H` / `U` / `S` / `N` | Highlight / underline / strikeout / note |
+| `1`–`5` / `0` | Named color for the next mark / back to default |
 | `Delete` | Delete selected annotation |
 | `R` | Rotate view 90° |
 | `+` / `-` | Zoom in / out |
@@ -144,14 +153,16 @@ Panel states: valid, intact (no public trust), document modified, invalid, unsup
 ## Project structure
 
 ```
-crates/tsuro            native viewer (iced + Pdfium) — the product
-crates/tsuro-sign       signature engine (PDF + CMS)
-public/samples          sample PDFs
-docs/hero.png           README hero
-src-tauri, src          legacy viewer (Tauri + React + PDF.js)
+crates/tsuro                   native viewer (iced + Pdfium) — the product
+crates/tsuro/assets/icons/ori  Ori icons (flat origami SVGs)
+crates/tsuro-sign              signature engine (PDF + CMS)
+public/samples                 sample PDFs
+public/tsuro-app-icon-1024.png folded-crane app icon
+docs/hero.png                  README hero
+src-tauri, src                 legacy viewer (Tauri + React + PDF.js)
 ```
 
-The legacy tree stays in the repo for reference. It is not what ships as TsuroPDF.
+The legacy tree stays in the repository for reference. It is not what ships as TsuroPDF.
 
 ```bash
 npm install
