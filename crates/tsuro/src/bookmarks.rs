@@ -157,10 +157,33 @@ pub fn save_bookmarks(entries: &[BookmarkEntry]) -> std::io::Result<()> {
     // não volta a casar em nenhuma abertura, então guardá-la só ocuparia um dos
     // `MAX_BOOKMARKS` slots e empurraria marcadores vivos para fora. Cortar
     // antes de podar é o que derruba marcador vivo.
-    let live = entries.iter().filter(|entry| still_live(entry));
-    for entry in live.take(MAX_BOOKMARKS) {
+    let mut rows: Vec<(&BookmarkEntry, bool)> = Vec::with_capacity(entries.len());
+    for entry in entries {
+        match identity_state(entry) {
+            Some(true) => rows.push((entry, true)),
+            Some(_) => {}
+            None => rows.push((entry, false)),
+        }
+    }
+    // A linha que não respondeu fica, mas não disputa vaga com quem conferiu:
+    // com `n` linhas verificadas, as desconhecidas só ocupam as `MAX - n`
+    // restantes, senão muitos volumes desmontados cortariam marcadores vivos.
+    let mut room_for_unknown =
+        MAX_BOOKMARKS.saturating_sub(rows.iter().filter(|(_, verified)| *verified).count());
+    let mut written = 0;
+    for (entry, verified) in rows {
+        if written == MAX_BOOKMARKS {
+            break;
+        }
+        if !verified {
+            if room_for_unknown == 0 {
+                continue;
+            }
+            room_for_unknown -= 1;
+        }
         body.push_str(&encode_entry(entry));
         body.push('\n');
+        written += 1;
     }
     crate::io_atomic::write_file(&file, body)
 }
@@ -175,15 +198,12 @@ fn identity_matches(entry: &BookmarkEntry, current: Option<(u64, u64)>) -> bool 
     }
 }
 
-/// A linha ainda pode voltar a casar. Identidade que não confere é linha morta;
-/// `stat` que falha não é prova de arquivo mudado (disco externo desmontado,
-/// arquivo travado, permissão negada), e apagar ali perderia marcador do
-/// usuário por um erro passageiro.
-fn still_live(entry: &BookmarkEntry) -> bool {
-    match file_identity(&entry.path) {
-        Some(current) => identity_matches(entry, Some(current)),
-        None => true,
-    }
+/// A linha ainda pode voltar a casar? `Some(true)` identidade confere,
+/// `Some(false)` o arquivo mudou, `None` não deu para perguntar (disco
+/// desmontado, arquivo travado, permissão negada). Apagar no `None` perderia
+/// marcador do usuário por um erro passageiro.
+fn identity_state(entry: &BookmarkEntry) -> Option<bool> {
+    file_identity(&entry.path).map(|current| identity_matches(entry, Some(current)))
 }
 
 /// Busca marcador válido para `path`: identidade precisa conferir.
@@ -500,13 +520,7 @@ mod tests {
             seeded.extend((0..(MAX_BOOKMARKS - 2)).map(|page| entry_on(&pdf, page as u32, None)));
             let body: String = seeded
                 .iter()
-                .map(|e| {
-                    format!(
-                        "{}
-",
-                        encode_entry(e)
-                    )
-                })
+                .map(|e| format!("{}\n", encode_entry(e)))
                 .collect();
             std::fs::write(&store, body).unwrap();
 
