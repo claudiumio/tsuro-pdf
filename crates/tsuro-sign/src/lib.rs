@@ -1843,6 +1843,16 @@ startxref
         assert_eq!(sig.status_detail, "intact_chain_unverified");
     }
 
+    /// Hex não-ASCII tem comprimento par em bytes, mas fatiar por índice de
+    /// byte parte um caractere multibyte: recusar antes de fatiar.
+    #[test]
+    fn non_ascii_hex_is_rejected_instead_of_panicking() {
+        for hex in ["€€", "😀😀", "aa€€"] {
+            let err = verify_cms_b64("AA==", hex).expect_err("hex não-ASCII não decodifica");
+            assert!(matches!(err, SigError::Cms(_)), "{hex}: {err:?}");
+        }
+    }
+
     /// End-to-end: the signature verifies but the file grew after signing.
     #[test]
     fn verified_signature_with_bytes_after_the_range_is_document_modified() {

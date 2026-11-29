@@ -1157,6 +1157,23 @@ mod tests {
         assert!(!same_marks(&base, &[]));
     }
 
+    /// A cor é estado persistido no diário desde #132: mudá-la sem tocar em
+    /// mais nada precisa contar como divergência, senão o checkpoint não é
+    /// regravado e a recuperação devolve a cor antiga.
+    #[test]
+    fn same_marks_sees_a_color_only_change() {
+        use crate::session::AnnotColor;
+        let base = checkpoint(&["a"]).annotations;
+        let mut recolored = base.clone();
+        recolored[0].color = AnnotColor::Green;
+        assert_ne!(
+            base[0].color,
+            AnnotColor::Green,
+            "o caso só vale se a cor mudar"
+        );
+        assert!(!same_marks(&base, &recolored), "cor é estado do diário");
+    }
+
     #[cfg(unix)]
     #[test]
     fn journal_files_are_private() {

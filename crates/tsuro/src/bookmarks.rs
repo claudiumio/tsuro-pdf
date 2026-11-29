@@ -242,6 +242,31 @@ mod tests {
         }
     }
 
+    /// PDF real de teste: `save_bookmarks` poda a linha cuja identidade não
+    /// confere com o arquivo em disco, então só caminho existente sobrevive à
+    /// escrita.
+    fn temp_pdf(name: &str) -> (PathBuf, u64, u64) {
+        let path = std::env::temp_dir().join(format!(
+            "tsuro-bookmarks-pdf-{}-{name}.pdf",
+            std::process::id()
+        ));
+        std::fs::write(&path, b"%PDF-1.4\n").unwrap();
+        let (size, mtime) = file_identity(&path).expect("arquivo de teste tem identidade");
+        (path, size, mtime)
+    }
+
+    fn entry_on(pdf: &(PathBuf, u64, u64), page: u32, note: Option<&str>) -> BookmarkEntry {
+        BookmarkEntry {
+            path: pdf.0.clone(),
+            size: pdf.1,
+            mtime: pdf.2,
+            bookmark: Bookmark {
+                page: PageNo::from_index(page),
+                note: note.map(|s| s.to_string()),
+            },
+        }
+    }
+
     #[test]
     fn missing_or_garbage_reads_empty() {
         let path = temp_bookmarks("missing");
@@ -258,10 +283,12 @@ mod tests {
     fn roundtrip_with_and_without_note() {
         let path = temp_bookmarks("roundtrip");
         let _ = std::fs::remove_file(&path);
+        let a = temp_pdf("roundtrip-a");
+        let b = temp_pdf("roundtrip-b");
         with_bookmarks_path(path.clone(), || {
             let entries = vec![
-                entry("/doc/a.pdf", 5, Some("Capítulo importante")),
-                entry("/doc/b.pdf", 0, None),
+                entry_on(&a, 5, Some("Capítulo importante")),
+                entry_on(&b, 0, None),
             ];
             save_bookmarks(&entries).unwrap();
             let back = read_bookmarks().unwrap();
@@ -275,6 +302,8 @@ mod tests {
             assert_eq!(back[1].bookmark.note, None);
         });
         let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&a.0);
+        let _ = std::fs::remove_file(&b.0);
     }
 
     #[test]
@@ -314,18 +343,20 @@ mod tests {
     fn cap_truncates_at_max() {
         let path = temp_bookmarks("cap");
         let _ = std::fs::remove_file(&path);
+        let pdfs: Vec<_> = (0..(MAX_BOOKMARKS + 5))
+            .map(|i| temp_pdf(&format!("cap-{i}")))
+            .collect();
         with_bookmarks_path(path.clone(), || {
             let mut entries = Vec::new();
-            let identity = (10u64, 20u64);
-            for i in 0..(MAX_BOOKMARKS + 5) {
+            for (i, pdf) in pdfs.iter().enumerate() {
                 let (new_entries, _) = toggle_bookmark(
                     entries,
-                    PathBuf::from(format!("/doc/{i}.pdf")),
+                    pdf.0.clone(),
                     Bookmark {
                         page: PageNo::from_index(i as u32),
                         note: None,
                     },
-                    identity,
+                    (pdf.1, pdf.2),
                 );
                 entries = new_entries;
             }
@@ -335,6 +366,70 @@ mod tests {
             assert_eq!(back.len(), MAX_BOOKMARKS);
         });
         let _ = std::fs::remove_file(&path);
+        for pdf in &pdfs {
+            let _ = std::fs::remove_file(&pdf.0);
+        }
+    }
+
+    /// O caso do report TSUA-18: um toggle numa página que só tem linha de
+    /// identidade morta deixava duas linhas para a mesma página, e a morta
+    /// ocupava um dos 50 slots para sempre. A escrita poda o que não confere.
+    #[test]
+    fn save_drops_dead_rows_so_one_line_per_page_survives() {
+        let store = temp_bookmarks("dead-rows");
+        let _ = std::fs::remove_file(&store);
+        let dead_doc = temp_pdf("dead-rows-dead");
+        let other_dead = temp_pdf("dead-rows-other");
+        let live = temp_pdf("dead-rows-live");
+        let mut stale_line = entry_on(&dead_doc, 3, None);
+        stale_line.mtime = dead_doc.2 + 1;
+        let mut stale_line_other = entry_on(&other_dead, 9, Some("antigo"));
+        stale_line_other.size = other_dead.1 + 1;
+        let live_line = entry_on(&live, 1, Some("vivo"));
+
+        with_bookmarks_path(store.clone(), || {
+            let seeded = [
+                stale_line.clone(),
+                stale_line_other.clone(),
+                live_line.clone(),
+            ]
+            .iter()
+            .map(encode_entry)
+            .collect::<Vec<_>>()
+            .join("\n");
+            std::fs::write(&store, format!("{seeded}\n")).unwrap();
+            assert_eq!(read_bookmarks().unwrap().len(), 3, "as linhas mortas leem");
+
+            let (updated, added) = toggle_bookmark(
+                read_bookmarks().unwrap(),
+                dead_doc.0.clone(),
+                Bookmark {
+                    page: PageNo::from_index(3),
+                    note: None,
+                },
+                (dead_doc.1, dead_doc.2),
+            );
+            assert!(added, "linha morta não é o marcador desta página");
+            save_bookmarks(&updated).unwrap();
+
+            let back = read_bookmarks().unwrap();
+            assert_eq!(back.len(), 2, "só o vivo e o novo sobrevivem: {back:?}");
+            assert_eq!(
+                back.iter().filter(|e| e.path == dead_doc.0).count(),
+                1,
+                "uma linha por página, sem duplicata"
+            );
+            assert_eq!(back[0].path, dead_doc.0);
+            assert_eq!(back[0].size, dead_doc.1, "a linha nova é a viva");
+            assert!(
+                !back.iter().any(|e| e.path == other_dead.0),
+                "linha morta de outro documento também sai"
+            );
+        });
+        let _ = std::fs::remove_file(&store);
+        for pdf in [&dead_doc, &other_dead, &live] {
+            let _ = std::fs::remove_file(&pdf.0);
+        }
     }
 
     #[test]
@@ -346,36 +441,26 @@ mod tests {
 
     #[test]
     fn escape_note_roundtrip() {
-        let path = temp_bookmarks("escape-note");
-        let _ = std::fs::remove_file(&path);
-        with_bookmarks_path(path.clone(), || {
-            let entries = vec![BookmarkEntry {
-                path: PathBuf::from("/doc/tab\tnl\nslash\\.pdf"),
-                size: 50,
-                mtime: 60,
-                bookmark: Bookmark {
-                    page: PageNo::from_index(1),
-                    note: Some("nota\tcom\ttabs\ne\nquebras".to_string()),
-                },
-            }];
-            save_bookmarks(&entries).unwrap();
-            let back = read_bookmarks().unwrap();
-            assert_eq!(back.len(), 1);
-            assert_eq!(
-                back[0].bookmark.note.as_deref(),
-                Some("nota\tcom\ttabs\ne\nquebras")
-            );
-            assert_eq!(back[0].path, PathBuf::from("/doc/tab\tnl\nslash\\.pdf"));
-        });
-        let _ = std::fs::remove_file(&path);
+        let entry = BookmarkEntry {
+            path: PathBuf::from("/doc/tab\tnl\nslash\\.pdf"),
+            size: 50,
+            mtime: 60,
+            bookmark: Bookmark {
+                page: PageNo::from_index(1),
+                note: Some("nota\tcom\ttabs\ne\nquebras".to_string()),
+            },
+        };
+        let back = decode_entry(&encode_entry(&entry)).expect("linha própria decodifica");
+        assert_eq!(back, entry);
     }
 
     #[test]
     fn save_bookmarks_leaves_no_tmp() {
         let path = temp_bookmarks("no-tmp");
         let _ = std::fs::remove_file(&path);
+        let pdf = temp_pdf("no-tmp");
         with_bookmarks_path(path.clone(), || {
-            save_bookmarks(&[entry("/doc/a.pdf", 1, None)]).unwrap();
+            save_bookmarks(&[entry_on(&pdf, 1, None)]).unwrap();
             assert_eq!(read_bookmarks().unwrap().len(), 1);
             let tmp = path.with_file_name(format!(
                 "{}.tmp",
@@ -384,6 +469,7 @@ mod tests {
             assert!(!tmp.exists());
         });
         let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&pdf.0);
     }
 
     #[test]
