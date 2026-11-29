@@ -494,7 +494,10 @@ mod tests {
         ));
         let _ = std::fs::remove_file(&offline);
         with_bookmarks_path(store.clone(), || {
-            let entries = vec![entry_on(&live, 1, None), entry("/doc/offline.pdf", 2, None)];
+            let entries = vec![
+                entry_on(&live, 1, None),
+                entry(&offline.to_string_lossy(), 2, None),
+            ];
             save_bookmarks(&entries).unwrap();
             let back = read_bookmarks().unwrap();
             assert_eq!(back.len(), 2, "linha de arquivo ilegível é preservada");
