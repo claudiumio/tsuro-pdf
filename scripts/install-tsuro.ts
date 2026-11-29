@@ -20,8 +20,11 @@ import {
   parseSha256File,
   planFromRelease,
   versionFromInfoPlist,
+  versionFromRegQuery,
+  WIN_UNINSTALL_KEY,
   type GhRelease,
   type InstallPlan,
+  type Installed,
 } from "./install-tsuro/plan.ts";
 
 type Args = {
@@ -95,16 +98,37 @@ async function fetchRelease(version?: string): Promise<GhRelease | null> {
   return asRelease(await githubJson(url));
 }
 
-async function installedVersion(os: "macos" | "windows"): Promise<string | null> {
-  if (os === "macos") {
-    try {
-      const xml = await readFile(join(MAC_APP_DEST, "Contents/Info.plist"), "utf8");
-      return versionFromInfoPlist(xml);
-    } catch {
-      return null;
-    }
+async function installedVersion(os: "macos" | "windows"): Promise<Installed> {
+  return os === "macos" ? installedOnMac() : installedOnWindows();
+}
+
+async function installedOnMac(): Promise<Installed> {
+  const plist = join(MAC_APP_DEST, "Contents/Info.plist");
+  let xml: string;
+  try {
+    xml = await readFile(plist, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { state: "absent" };
+    const message = err instanceof Error ? err.message : String(err);
+    return { state: "unknown", reason: `Não consegui ler ${plist} (${message})` };
   }
-  return null;
+  const version = versionFromInfoPlist(xml);
+  return version
+    ? { state: "installed", version }
+    : { state: "unknown", reason: `${plist} sem CFBundleShortVersionString` };
+}
+
+async function installedOnWindows(): Promise<Installed> {
+  const proc = Bun.spawn(["reg", "query", WIN_UNINSTALL_KEY], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+  if (code !== 0) return { state: "absent" };
+  const version = versionFromRegQuery(out);
+  return version
+    ? { state: "installed", version }
+    : { state: "unknown", reason: `${WIN_UNINSTALL_KEY} sem DisplayVersion` };
 }
 
 async function download(url: string, dest: string): Promise<Uint8Array> {
@@ -221,11 +245,16 @@ async function main() {
   const { plan } = planned;
 
   if (parsed.check) {
-    const local = host.ok ? await installedVersion(host.os) : null;
-    const newer = isNewer(plan.tag, local);
-    console.log(`Instalado: ${local ?? "nenhum"}`);
+    const local = await installedVersion(plan.os);
+    if (local.state === "unknown") {
+      console.error(`Não foi possível ler a versão instalada: ${local.reason}`);
+      console.error(`Release: ${plan.tag}`);
+      process.exit(1);
+    }
+    const installed = local.state === "installed" ? local.version : null;
+    console.log(`Instalado: ${installed ?? "nenhum"}`);
     console.log(`Release: ${plan.tag}`);
-    console.log(`Há versão nova: ${newer ? "sim" : "não"}`);
+    console.log(`Há versão nova: ${isNewer(plan.tag, installed) ? "sim" : "não"}`);
     return;
   }
 

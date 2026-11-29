@@ -14,6 +14,7 @@ import {
   selectAsset,
   sha256Hex,
   versionFromInfoPlist,
+  versionFromRegQuery,
   type GhRelease,
 } from "./plan.ts";
 
@@ -118,6 +119,31 @@ describe("semver e checksum", () => {
     const hex = sha256Hex(bytes);
     expect(checksumMatches(bytes, hex)).toBe(true);
     expect(checksumMatches(bytes, "0".repeat(64))).toBe(false);
+  });
+});
+
+describe("registro do Windows", () => {
+  const regOut = [
+    "",
+    String.raw`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuroPDF`,
+    "    DisplayName    REG_SZ    TsuroPDF",
+    "    DisplayVersion    REG_SZ    0.6.0",
+    "    Publisher    REG_SZ    TsuroPDF",
+    "",
+  ].join("\r\n");
+
+  test("lê DisplayVersion da saída do reg query", () => {
+    expect(versionFromRegQuery(regOut)).toBe("0.6.0");
+  });
+
+  test("aceita REG_EXPAND_SZ e não confunde DisplayName", () => {
+    expect(versionFromRegQuery("    DisplayName    REG_SZ    TsuroPDF\r\n")).toBeNull();
+    expect(versionFromRegQuery("    DisplayVersion    REG_EXPAND_SZ    1.2.3\r\n")).toBe("1.2.3");
+  });
+
+  test("chave ausente vira ausente, não versão chutada", () => {
+    expect(versionFromRegQuery("\r\n\r\n")).toBeNull();
+    expect(isNewer("v0.8.0", null)).toBe(true);
   });
 });
 
