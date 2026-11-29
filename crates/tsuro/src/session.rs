@@ -19,7 +19,6 @@ use crate::browse::{
 use crate::engine::PdfiumEngine;
 use crate::i18n::Lang;
 use crate::kiri::Theme;
-#[cfg(test)]
 use crate::kiri::Tokens;
 use crate::page::{
     Bitmap, EngineError, Glyph, MediaBox, Outline, OutlineItem, PageEngine, PageNo, PageSurface,
@@ -2144,13 +2143,44 @@ pub(crate) enum PermissionsState {
     Unavailable,
 }
 
-/// Diálogo Configurações: estado da janela, não da aba. Viaja entre
+/// Seção do trilho da vista de Configurações. A ordem aqui é a ordem do
+/// conteúdo: o trilho lista as seções e cada clique rola a coluna até ela.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SettingsSection {
+    #[default]
+    Appearance,
+    Reading,
+    #[cfg(target_os = "macos")]
+    Permissions,
+    Language,
+    Recovery,
+    Updates,
+}
+
+impl SettingsSection {
+    /// Seções na ordem da coluna. `Permissões` só existe no macOS: nas demais
+    /// plataformas não há acesso a pedir, e um item de trilho sem conteúdo
+    /// seria um controle morto.
+    pub(crate) fn all() -> Vec<Self> {
+        let mut all = vec![Self::Appearance, Self::Reading];
+        #[cfg(target_os = "macos")]
+        all.push(Self::Permissions);
+        all.extend([Self::Language, Self::Recovery, Self::Updates]);
+        all
+    }
+}
+
+/// Configurações: estado da janela, não da aba. Viaja entre
 /// `Empty`, `Loading`, `Failed` e `Ready` para a checagem de atualização
 /// já feita não se repetir.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SettingsPanel {
     pub open: bool,
     pub update: UpdateState,
+    /// Seção em foco no trilho da vista; o clique rola a coluna até ela.
+    pub(crate) section: SettingsSection,
+    /// Busca do cabeçalho: filtra as linhas de todas as seções.
+    pub(crate) query: String,
     #[cfg(target_os = "macos")]
     pub(crate) permissions: PermissionsState,
     /// Theme preference (System/Dark/Light) chosen in Settings; the `theme`
@@ -2177,6 +2207,10 @@ impl SettingsPanel {
     /// atualização por sessão; permissões a cada abertura no macOS).
     fn toggle(&mut self) -> Task<Message> {
         self.open = !self.open;
+        // Reabrir sempre no começo: a seção e a busca da vez anterior não
+        // sobrevivem ao fechamento.
+        self.section = SettingsSection::default();
+        self.query.clear();
         if !self.open {
             return Task::none();
         }
@@ -2198,6 +2232,17 @@ impl SettingsPanel {
             ));
         }
         Task::batch(tasks)
+    }
+
+    /// Seção que o trilho marca como ativa. Durante uma busca a coluna mostra
+    /// as linhas que casam de todas as seções, então nenhuma delas é a posição
+    /// do trilho: realçar uma afirmaria um estado que a coluna não tem.
+    pub(crate) fn active_section(&self) -> Option<SettingsSection> {
+        if self.query.trim().is_empty() {
+            Some(self.section)
+        } else {
+            None
+        }
     }
 
     /// Cópia fechada para a próxima variante da sessão.
@@ -3027,9 +3072,13 @@ pub enum Message {
     ToggleRecents,
     /// Ajuda → Sobre: cartão com nome/versão; fundo e Esc fecham.
     ToggleAbout,
-    /// Ajuda → Configurações: diálogo com tema, leitor padrão, permissões e
-    /// versão; fundo e Esc fecham.
+    /// Ajuda → Configurações: vista de janela inteira com trilho de seções,
+    /// busca e versão; fundo e Esc fecham.
     ToggleSettings,
+    /// Configurações → trilho: leva a coluna até a seção escolhida.
+    SettingsSection(SettingsSection),
+    /// Configurações → busca do cabeçalho: filtra as linhas de todas as seções.
+    SettingsQuery(String),
     /// Configurações → Permissões: abre os Ajustes do SO na tela certa
     /// (macOS; nas demais é no-op).
     OpenPrivacySettings,
@@ -4254,6 +4303,27 @@ impl Session {
                 }
                 tasks
             }
+            Message::SettingsSection(section) => {
+                let t = Tokens::for_theme(self.theme(), self.lang());
+                let mode = match self {
+                    Session::Ready(tabs) => Some(tabs.active().view_mode),
+                    _ => None,
+                };
+                let settings = self.settings_mut();
+                settings.section = section;
+                // O trilho mostra a coluna inteira: a busca da vez anterior sai
+                // da frente antes de rolar, senão o destino não estaria na tela.
+                settings.query.clear();
+                let y = crate::view::settings_anchor(settings, mode, t, section);
+                scrollable::scroll_to(
+                    crate::view::settings_scroll_id(),
+                    scrollable::AbsoluteOffset { x: 0.0, y },
+                )
+            }
+            Message::SettingsQuery(query) => {
+                self.settings_mut().query = query;
+                Task::none()
+            }
             #[cfg(target_os = "macos")]
             Message::PermissionsChecked(result) => {
                 self.settings_mut().permissions = match result {
@@ -4416,7 +4486,13 @@ impl Session {
             Message::ClosePrintDialog => {
                 let close_asked = matches!(self, Session::Ready(tabs) if tabs.close_prompt());
                 if self.settings().open && !close_asked {
+                    // Esc na busca limpa a busca; o segundo Esc fecha a vista.
+                    if !self.settings().query.is_empty() {
+                        self.settings_mut().query.clear();
+                        return Task::none();
+                    }
                     self.settings_mut().open = false;
+                    self.settings_mut().query.clear();
                     return Task::none();
                 }
                 // Paleta (do documento ou do Início) desfaz sozinha; o segundo
@@ -10805,6 +10881,33 @@ mod tests {
             }
             _ => unreachable!(),
         }
+    }
+
+    #[test]
+    fn the_rail_only_marks_a_section_when_the_search_is_empty() {
+        let mut session = Session::empty();
+        apply(&mut session, Message::ToggleSettings);
+        let first = SettingsSection::all()[0];
+        assert_eq!(session.settings().active_section(), Some(first));
+
+        // A busca cruza todas as seções: a coluna não está numa seção, e
+        // realçar uma afirmaria uma posição que ela não tem.
+        apply(&mut session, Message::SettingsQuery("fonte".into()));
+        assert_eq!(session.settings().active_section(), None);
+
+        // O filtro trata espaço como busca vazia; o trilho segue o filtro.
+        apply(&mut session, Message::SettingsQuery("   ".into()));
+        assert_eq!(session.settings().active_section(), Some(first));
+
+        apply(&mut session, Message::SettingsQuery(String::new()));
+        apply(
+            &mut session,
+            Message::SettingsSection(SettingsSection::Reading),
+        );
+        assert_eq!(
+            session.settings().active_section(),
+            Some(SettingsSection::Reading)
+        );
     }
 
     #[test]

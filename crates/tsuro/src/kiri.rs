@@ -4,7 +4,7 @@
 //! Folha PDF é sempre branca (`Tokens::page`), independente do tema.
 //! Ícones Ori têm cor fixa no SVG — nunca aplique `svg::Style { color }`.
 
-use iced::widget::{button, container, svg, text_input, Space};
+use iced::widget::{button, container, scrollable, svg, text_input, Space};
 use iced::{Background, Border, Color, Length, Shadow, Vector};
 
 use crate::i18n::Lang;
@@ -146,8 +146,9 @@ pub enum TextKind {
 }
 
 /// Pure mapping style + emphasis -> metrics. Emphasized lifts 400 to 600;
-/// Headline stays 700 in both variants [kit].
-pub fn text_style(kind: TextKind, emphasized: bool) -> TextStyle {
+/// Headline stays 700 in both variants [kit]. `const` para as alturas de linha
+/// da vista de Configurações saírem da escala em vez de repetirem os números.
+pub const fn text_style(kind: TextKind, emphasized: bool) -> TextStyle {
     let (size, line_height, regular, strong) = match kind {
         TextKind::Title2 => (17.0, 22.0, 400, 600),
         TextKind::Title3 => (15.0, 20.0, 400, 600),
@@ -323,7 +324,7 @@ pub enum Spacing {
 }
 
 /// Spacing step -> px.
-pub fn spacing(step: Spacing) -> f32 {
+pub const fn spacing(step: Spacing) -> f32 {
     match step {
         Spacing::S4 => 4.0,
         Spacing::S8 => 8.0,
@@ -345,7 +346,7 @@ pub enum ControlHeight {
 }
 
 /// Control height -> px.
-pub fn control_height(height: ControlHeight) -> f32 {
+pub const fn control_height(height: ControlHeight) -> f32 {
     match height {
         ControlHeight::Mini => 20.0,
         ControlHeight::Regular => 24.0,
@@ -1879,8 +1880,50 @@ mod tests {
     }
 }
 
-/// v0.9: tile de tema na folha de Ajustes — preview da superfície sob o nome.
-pub fn theme_tile_style(
+/// Poço do grupo da folha (spec §5, lista agrupada): `fill_3` com raio 8. É a
+/// superfície que agrupa as linhas, no lugar do fio que separava grupos no
+/// desenho antigo — a linha de raio 6 fica concêntrica dentro dela.
+pub fn settings_group_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(Background::Color(tokens.track)),
+        border: Border {
+            color: tokens.hairline_soft,
+            width: 1.0,
+            radius: radius(Radius::Item).into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+/// Superfície da vista de Configurações: a mesma `window_bg` da janela. A vista
+/// cobre o painel do documento, então ela não desenha folha nem borda — o que
+/// a separa do resto é o trilho e os dois fios de cabeçalho e rodapé.
+pub fn settings_view_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(Background::Color(tokens.chrome)),
+        text_color: Some(tokens.ink),
+        ..container::Style::default()
+    }
+}
+
+/// Trilho de seções da vista (spec §3 `rail`): superfície rebaixada à esquerda,
+/// com fio à direita, como o trilho de páginas do documento.
+pub fn settings_rail_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(Background::Color(tokens.rail)),
+        border: Border {
+            color: tokens.hairline_soft,
+            width: 1.0,
+            radius: 0.0.into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+/// Item do trilho: transparente em repouso, `hover` no ponteiro e `fill_1` no
+/// ativo — o mesmo degrau do item de sidebar, para o trilho não introduzir um
+/// terceiro tom de seleção.
+pub fn settings_nav_style(
     tokens: Tokens,
     active: bool,
 ) -> impl Fn(&iced::Theme, button::Status) -> button::Style {
@@ -1888,34 +1931,179 @@ pub fn theme_tile_style(
         let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
         button::Style {
             background: Some(Background::Color(if active {
-                tokens.accent_bg
+                tokens.surface
             } else if hovered {
                 tokens.hover
             } else {
-                tokens.surface
+                Color::TRANSPARENT
             })),
-            text_color: if active { tokens.accent } else { tokens.ink },
+            text_color: tokens.ink,
             border: Border {
                 radius: radius(Radius::Item).into(),
-                width: if active { 1.5 } else { 1.0 },
-                color: if active {
-                    tokens.accent
-                } else {
-                    tokens.hairline
-                },
+                ..Border::default()
             },
             shadow: Shadow::default(),
         }
     }
 }
 
-/// v0.9: switch de 30x18 da folha (on = accent-kiri).
+/// Linha do grupo: transparente em repouso, `surface` no ponteiro e no clique.
+/// A superfície de controle acende a linha inteira porque a linha inteira é o
+/// alvo; em `fill_3` o degrau para `fill_1` lê nos dois temas.
+pub fn settings_row_style(
+    tokens: Tokens,
+) -> impl Fn(&iced::Theme, button::Status) -> button::Style {
+    move |_theme, status| {
+        let interactive = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        button::Style {
+            background: Some(Background::Color(if interactive {
+                tokens.surface
+            } else {
+                Color::TRANSPARENT
+            })),
+            text_color: tokens.ink,
+            border: Border {
+                radius: radius(Radius::Button).into(),
+                ..Border::default()
+            },
+            shadow: Shadow::default(),
+        }
+    }
+}
+/// Campo de busca da vista de Configurações: uma pílula só, com fio
+/// `hairline` de 1 px em repouso e 2 px em `label_2` no foco. O anel é do
+/// próprio campo porque só ele sabe que está em foco — o iced 0.13 não
+/// expõe foco para um contêiner em volta. A lupa entra por cima, dentro
+/// destes limites, então o anel fica na borda de fora da pílula e o ícone
+/// não encosta no traço.
+pub fn settings_search_style(
+    tokens: Tokens,
+) -> impl Fn(&iced::Theme, text_input::Status) -> text_input::Style {
+    move |_theme, status| text_input::Style {
+        background: Background::Color(tokens.surface),
+        border: Border {
+            color: if matches!(status, text_input::Status::Focused) {
+                tokens.muted
+            } else {
+                tokens.hairline
+            },
+            width: if matches!(status, text_input::Status::Focused) {
+                2.0
+            } else {
+                1.0
+            },
+            radius: radius(Radius::Pill).into(),
+        },
+        icon: tokens.muted,
+        placeholder: tokens.muted,
+        value: tokens.ink,
+        selection: Color {
+            a: 0.4,
+            ..tokens.accent
+        },
+    }
+}
+
+/// Barra de rolagem da folha (spec §5): trilho invisível e polegar de 6 px em
+/// `label_3`, subindo para `label_2` no ponteiro. O padrão do iced pinta o
+/// polegar com o cinza do tema dele, que vira uma tarja clara sobre a folha
+/// escura — o mesmo defeito que o painel de impressão tem quando rola.
+pub fn scroll_style(
+    tokens: Tokens,
+) -> impl Fn(&iced::Theme, scrollable::Status) -> scrollable::Style {
+    move |_theme, status| {
+        // O polegar só acende quando o ponteiro está sobre ele ou arrastando:
+        // `Hovered` chega também quando o ponteiro só está dentro do corpo.
+        let active = match status {
+            scrollable::Status::Hovered {
+                is_vertical_scrollbar_hovered,
+                ..
+            } => is_vertical_scrollbar_hovered,
+            scrollable::Status::Dragged {
+                is_vertical_scrollbar_dragged,
+                ..
+            } => is_vertical_scrollbar_dragged,
+            scrollable::Status::Active => false,
+        };
+        let rail = scrollable::Rail {
+            background: None,
+            border: Border::default(),
+            scroller: scrollable::Scroller {
+                color: if active { tokens.muted } else { tokens.faint },
+                border: Border {
+                    radius: radius(Radius::Pill).into(),
+                    ..Border::default()
+                },
+            },
+        };
+        scrollable::Style {
+            container: container::Style::default(),
+            vertical_rail: rail,
+            horizontal_rail: rail,
+            gap: None,
+        }
+    }
+}
+
+/// Trilho do segmentado da folha (spec §5): superfície de controle `fill_1`,
+/// raio 6. O trilho do painel de impressão usa `chrome`; na folha isso daria
+/// branco sobre branco no tema claro, porque a folha já é `elevated`.
+pub fn settings_seg_track_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(Background::Color(tokens.surface)),
+        border: Border {
+            color: tokens.hairline,
+            width: 1.0,
+            radius: 6.0.into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+/// Segmento do segmentado da folha (spec §5): a pílula do selecionado é a
+/// superfície da folha com um fio em `label_3` no peso 600 do `view.rs`. Sem
+/// acento: a coluna de controle não usa a cor da marca para dizer "escolhido",
+/// porque isso transforma cada segmentado num ponto de acento e o estado ativo
+/// passa a competir com a ação primária da vista. O fio fica em `label_3`, não
+/// em `elevated`, porque `elevated` sobre `fill_1` mede ~1,1:1 no tema escuro.
+pub fn settings_seg_style(
+    tokens: Tokens,
+    active: bool,
+) -> impl Fn(&iced::Theme, button::Status) -> button::Style {
+    move |_theme, status| {
+        let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        button::Style {
+            background: Some(Background::Color(if active {
+                tokens.elevated
+            } else if hovered {
+                tokens.hover
+            } else {
+                Color::TRANSPARENT
+            })),
+            text_color: tokens.ink,
+            border: Border {
+                color: if active {
+                    tokens.faint
+                } else {
+                    Color::TRANSPARENT
+                },
+                width: 1.0,
+                radius: radius(Radius::Button).into(),
+            },
+            shadow: Shadow::default(),
+        }
+    }
+}
+
+/// Interruptor da folha: pista de 30×18, `fill_1` desligado e `label_2`
+/// ligado. O estado não usa acento — a coluna de controle fala por peso e
+/// degrau de superfície, e o acento fica para a ação primária da vista.
 pub fn switch_style(tokens: Tokens, on: bool) -> impl Fn(&iced::Theme) -> container::Style {
     move |_| container::Style {
         background: Some(Background::Color(if on {
-            tokens.accent
+            tokens.muted
         } else {
-            tokens.line
+            tokens.surface
         })),
         border: Border {
             radius: 99.0.into(),
