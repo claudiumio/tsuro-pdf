@@ -223,17 +223,21 @@ impl<'a, M: Clone + 'static> IconButton<'a, M> {
                 paint(tokens, role, tone, spec, selected, focus, status)
             }),
         };
-        widget.on_press_maybe(on_press)
+        let handler = if disabled { None } else { on_press };
+        widget.on_press_maybe(handler)
     }
 }
 
-/// Cor do conteúdo (ícone ou texto) para um papel/tom/estado.
+/// Cor do conteúdo (ícone ou texto) para um papel/tom/estado. O conteúdo do
+/// primário é `accent_contrast`, não a superfície: no claro ela é branca
+/// (4,94:1 sobre o acento) e no escuro quase preta (7,86:1), as duas acima do
+/// piso de 4,5:1 da spec §3.
 fn content_color(tokens: Tokens, role: Role, tone: Tone, selected: bool, disabled: bool) -> Color {
     if disabled {
         return tokens.faint;
     }
     match role {
-        Role::Primary => tokens.bg,
+        Role::Primary => tokens.accent_contrast,
         Role::Secondary => tokens.ink,
         Role::Danger => tokens.page,
         Role::Ghost if selected => tokens.accent,
@@ -465,8 +469,8 @@ mod tests {
         );
         assert_eq!(primary.background, Some(Background::Color(t.accent)));
         assert_eq!(
-            primary.text_color, t.bg,
-            "conteúdo de contraste sobre o acento"
+            primary.text_color, t.accent_contrast,
+            "conteúdo de contraste sobre o acento, nos dois temas"
         );
 
         let danger = paint(
@@ -480,5 +484,48 @@ mod tests {
         );
         assert_eq!(danger.background, Some(Background::Color(t.danger)));
         assert_eq!(danger.text_color, t.page);
+    }
+
+    fn luma(color: Color) -> f32 {
+        fn channel(v: f32) -> f32 {
+            if v <= 0.039_28 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b)
+    }
+
+    fn contrast(a: Color, b: Color) -> f32 {
+        let (x, y) = (luma(a), luma(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    #[test]
+    fn primary_content_clears_the_contrast_floor_on_both_themes() {
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = tokens(theme);
+            let ratio = contrast(t.accent_contrast, t.accent);
+            assert!(
+                ratio >= 4.5,
+                "{theme:?}: {ratio:.2}:1, abaixo do piso 4,5:1 da spec §3"
+            );
+        }
+    }
+
+    #[test]
+    fn every_state_builds_the_button() {
+        let t = tokens(Theme::Light);
+        for state in [
+            State::Rest,
+            State::Hover,
+            State::Pressed,
+            State::Focus,
+            State::Disabled,
+        ] {
+            let _: Element<'_, ()> = bar(t, "chevron-left").preview(state);
+            let _: Element<'_, ()> = icon(t, "panel-left").preview(state);
+        }
     }
 }

@@ -221,7 +221,7 @@ impl<'a, M: Clone + 'static> Segmented<'a, M> {
         container(track)
             .padding(Padding::from(spec.track_padding))
             .height(Length::Fixed(spec.item + 2.0 * spec.track_padding))
-            .style(track_style(self.tokens, self.variant))
+            .style(track_style(self.tokens, self.variant, spec))
             .into()
     }
 }
@@ -285,7 +285,12 @@ fn item_element<'a, M: Clone + 'static>(
             paint(tokens, variant, spec, selected, focus, status)
         }),
     };
-    let element: Element<'a, M> = widget.on_press_maybe(message).into();
+    let handler = if matches!(preview, Some(State::Disabled)) {
+        None
+    } else {
+        message
+    };
+    let element: Element<'a, M> = widget.on_press_maybe(handler).into();
     match tooltip {
         Some(label) => crate::ui::tooltip::tip(
             tokens,
@@ -307,7 +312,11 @@ fn content_color(tokens: Tokens, variant: Variant, selected: bool, disabled: boo
     }
 }
 
-fn track_style(tokens: Tokens, variant: Variant) -> impl Fn(&iced::Theme) -> container::Style {
+fn track_style(
+    tokens: Tokens,
+    variant: Variant,
+    spec: Spec,
+) -> impl Fn(&iced::Theme) -> container::Style {
     move |_| {
         let (background, border) = match variant {
             Variant::Track => (
@@ -333,10 +342,7 @@ fn track_style(tokens: Tokens, variant: Variant) -> impl Fn(&iced::Theme) -> con
             border: Border {
                 color: border,
                 width: if variant == Variant::Pill { 0.0 } else { 1.0 },
-                radius: match variant {
-                    Variant::Pill => radius(Radius::Pill).into(),
-                    _ => radius(Radius::Button).into(),
-                },
+                radius: spec.track_radius.into(),
             },
             ..container::Style::default()
         }
@@ -485,5 +491,31 @@ mod tests {
         let focus = paint(t, Variant::Sheet, spec, false, true, button::Status::Active);
         assert_eq!(focus.border.color, t.accent);
         assert_eq!(focus.border.width, 2.0);
+    }
+
+    #[test]
+    fn the_track_paint_reads_the_spec_radius() {
+        let t = Tokens::for_theme(Theme::Dark, Lang::Pt);
+        let spec = Spec {
+            track_radius: 3.0,
+            ..spec(Variant::Track, Size::Regular, mac())
+        };
+        let style = track_style(t, Variant::Track, spec)(&iced::Theme::Dark);
+        assert_eq!(style.border.radius, 3.0.into());
+    }
+
+    #[test]
+    fn every_state_builds_the_segment() {
+        let t = Tokens::for_theme(Theme::Light, Lang::Pt);
+        for state in [
+            State::Rest,
+            State::Hover,
+            State::Pressed,
+            State::Focus,
+            State::Disabled,
+        ] {
+            let items = vec![Item::text("Páginas").preview(state)];
+            let _: Element<'_, ()> = segmented(t, Variant::Track, items).view();
+        }
     }
 }

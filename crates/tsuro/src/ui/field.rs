@@ -21,6 +21,7 @@ pub struct Spec {
     pub height: f32,
     pub radius: f32,
     pub border: f32,
+    pub focus_ring: f32,
     pub frame_padding: Padding,
     pub input_padding: Padding,
     pub icon: f32,
@@ -33,6 +34,7 @@ pub fn spec() -> Spec {
         height: 24.0,
         radius: 99.0,
         border: 1.0,
+        focus_ring: 1.5,
         frame_padding: Padding::from([0.0, 10.0]),
         input_padding: Padding::from([4.0, 8.0]),
         icon: 16.0,
@@ -119,6 +121,7 @@ impl<'a, M: Clone + 'static> SearchField<'a, M> {
             width,
         } = self;
         let spec = spec();
+        let disabled = matches!(forced, Some(State::Disabled));
         let mut input = text_input(placeholder, value)
             .padding(spec.input_padding)
             .size(spec.text.size)
@@ -126,16 +129,18 @@ impl<'a, M: Clone + 'static> SearchField<'a, M> {
             .font(spec.text.font())
             .width(width)
             .style(move |_theme: &iced::Theme, status: Status| {
-                input_style(tokens, forced.map_or(status, State::text_status))
+                input_style(tokens, forced.map_or(status, State::text_status), spec)
             });
         if let Some(id) = id {
             input = input.id(id);
         }
-        if let Some(on_input) = on_input {
-            input = input.on_input(on_input);
-        }
-        if let Some(on_submit) = on_submit {
-            input = input.on_submit(on_submit);
+        if !disabled {
+            if let Some(on_input) = on_input {
+                input = input.on_input(on_input);
+            }
+            if let Some(on_submit) = on_submit {
+                input = input.on_submit(on_submit);
+            }
         }
         let mut content: Vec<Element<'a, M>> = vec![
             kiri::ori_icon("search", spec.icon, tokens.muted),
@@ -151,12 +156,12 @@ impl<'a, M: Clone + 'static> SearchField<'a, M> {
         )
         .height(Length::Fixed(spec.height))
         .padding(spec.frame_padding)
-        .style(move |_| frame_style(tokens))
+        .style(move |_| frame_style(tokens, spec))
         .into()
     }
 }
 
-fn frame_style(tokens: Tokens) -> container::Style {
+fn frame_style(tokens: Tokens, spec: Spec) -> container::Style {
     container::Style {
         background: Some(Background::Color(if tokens.is_dark {
             tokens.surface
@@ -165,15 +170,15 @@ fn frame_style(tokens: Tokens) -> container::Style {
         })),
         border: Border {
             color: tokens.line,
-            width: 1.0,
-            radius: 99.0.into(),
+            width: spec.border,
+            radius: spec.radius.into(),
         },
         text_color: Some(tokens.ink),
         ..container::Style::default()
     }
 }
 
-fn input_style(tokens: Tokens, status: Status) -> Style {
+fn input_style(tokens: Tokens, status: Status, spec: Spec) -> Style {
     let focused = matches!(status, Status::Focused);
     let disabled = matches!(status, Status::Disabled);
     Style {
@@ -184,8 +189,8 @@ fn input_style(tokens: Tokens, status: Status) -> Style {
             } else {
                 Color::TRANSPARENT
             },
-            width: if focused { 1.5 } else { 0.0 },
-            radius: 99.0.into(),
+            width: if focused { spec.focus_ring } else { 0.0 },
+            radius: spec.radius.into(),
         },
         icon: tokens.muted,
         placeholder: tokens.faint,
@@ -223,11 +228,12 @@ mod tests {
     #[test]
     fn focus_ring_is_the_accent_and_rest_has_no_ring() {
         let tokens = Tokens::for_theme(crate::kiri::Theme::Dark, crate::i18n::Lang::Pt);
-        let rest = input_style(tokens, Status::Active);
+        let spec = spec();
+        let rest = input_style(tokens, Status::Active, spec);
         assert_eq!(rest.border.width, 0.0);
-        assert_eq!(rest.border.radius, 99.0.into());
-        let focus = input_style(tokens, Status::Focused);
-        assert_eq!(focus.border.width, 1.5);
+        assert_eq!(rest.border.radius, spec.radius.into());
+        let focus = input_style(tokens, Status::Focused, spec);
+        assert_eq!(focus.border.width, spec.focus_ring);
         assert_eq!(focus.border.color, tokens.accent);
         assert_eq!(focus.value, tokens.ink);
     }
@@ -235,8 +241,40 @@ mod tests {
     #[test]
     fn disabled_reads_faint_and_does_not_hide_the_ring() {
         let tokens = Tokens::for_theme(crate::kiri::Theme::Light, crate::i18n::Lang::Pt);
-        let disabled = input_style(tokens, Status::Disabled);
+        let disabled = input_style(tokens, Status::Disabled, spec());
         assert_eq!(disabled.value, tokens.faint);
         assert_eq!(disabled.border.width, 0.0);
+    }
+
+    #[test]
+    fn the_paint_reads_the_spec_table() {
+        let tokens = Tokens::for_theme(crate::kiri::Theme::Dark, crate::i18n::Lang::Pt);
+        let spec = Spec {
+            radius: 3.0,
+            border: 2.0,
+            focus_ring: 4.0,
+            ..spec()
+        };
+        let frame = frame_style(tokens, spec);
+        assert_eq!(frame.border.radius, 3.0.into());
+        assert_eq!(frame.border.width, 2.0);
+        let focus = input_style(tokens, Status::Focused, spec);
+        assert_eq!(focus.border.radius, 3.0.into());
+        assert_eq!(focus.border.width, 4.0);
+    }
+
+    #[test]
+    fn every_state_builds_the_field() {
+        let tokens = Tokens::for_theme(crate::kiri::Theme::Light, crate::i18n::Lang::Pt);
+        for state in [
+            State::Rest,
+            State::Hover,
+            State::Pressed,
+            State::Focus,
+            State::Disabled,
+        ] {
+            let field: Element<'_, ()> = search_field(tokens, "", "Buscar").preview(state);
+            let _: Element<'_, ()> = field;
+        }
     }
 }

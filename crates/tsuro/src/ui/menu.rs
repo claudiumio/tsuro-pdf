@@ -180,7 +180,8 @@ impl<'a, M: Clone + 'static> MenuRow<'a, M> {
                 paint(tokens, spec, selected, focus, status)
             }),
         };
-        widget.on_press_maybe(on_press).into()
+        let handler = if disabled { None } else { on_press };
+        widget.on_press_maybe(handler).into()
     }
 }
 
@@ -276,5 +277,28 @@ mod tests {
             Some(Background::Color(Color::TRANSPARENT))
         );
         assert_eq!(disabled.text_color, tokens.faint);
+    }
+
+    #[test]
+    fn the_paint_and_the_builder_read_the_spec() {
+        let tokens = Tokens::for_theme(crate::kiri::Theme::Light, crate::i18n::Lang::Pt);
+        let spec = Spec {
+            radius: 3.0,
+            ..spec()
+        };
+        let focus = paint(tokens, spec, false, true, button::Status::Active);
+        assert_eq!(focus.border.radius, 3.0.into());
+        for state in [
+            State::Rest,
+            State::Hover,
+            State::Pressed,
+            State::Focus,
+            State::Disabled,
+        ] {
+            let _: Element<'_, ()> = row(tokens, "Copiar página")
+                .icon("copy")
+                .hint("⌘C")
+                .preview(state);
+        }
     }
 }

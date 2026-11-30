@@ -124,4 +124,27 @@ mod tests {
         assert_eq!(State::Focus.status(), Status::Active);
         assert_eq!(State::Disabled.status(), Status::Disabled);
     }
+
+    /// O inventário é o contrato da migração: se uma linha entra ou sai, a
+    /// conclusão tem que fechar junto.
+    #[test]
+    fn the_inventory_closes_its_numbers() {
+        const DOC: &str = include_str!("../../../../docs/design/03-componentes-kiri.md");
+        let body = DOC
+            .split_once("### 1.1 ")
+            .expect("inventário (spec §1)")
+            .1
+            .split_once("**Conclusão")
+            .expect("conclusão do inventário");
+        let rows = body
+            .0
+            .lines()
+            .filter(|line| line.starts_with("| ") && !line.starts_with("| Componente"))
+            .count();
+        assert_eq!(rows, 64, "linhas do inventário");
+        assert!(
+            body.1.contains("64 peças"),
+            "a conclusão precisa dizer 64 peças"
+        );
+    }
 }

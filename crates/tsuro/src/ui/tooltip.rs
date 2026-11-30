@@ -19,6 +19,7 @@ pub struct Spec {
     pub height: f32,
     pub padding: Padding,
     pub radius: f32,
+    pub gap: f32,
     pub text: TextStyle,
 }
 
@@ -28,6 +29,7 @@ pub fn spec() -> Spec {
         height: text.line_height.0 + 2.0 * 3.0,
         padding: Padding::from([3.0, 6.0]),
         radius: radius(Radius::Button),
+        gap: 6.0,
         text,
     }
 }
@@ -44,7 +46,7 @@ pub fn bubble<'a, M: 'a>(tokens: Tokens, label: impl Into<String>) -> Container<
     .height(Length::Fixed(spec.height))
     .padding(spec.padding)
     .align_y(iced::Alignment::Center)
-    .style(move |_| paint(tokens))
+    .style(move |_| paint(tokens, spec))
 }
 
 /// Dica pendurada no alvo, na posição pedida.
@@ -54,18 +56,19 @@ pub fn tip<'a, M: Clone + 'a>(
     label: impl Into<String>,
     position: tooltip::Position,
 ) -> Element<'a, M> {
+    let spec = spec();
     tooltip::Tooltip::new(content, bubble(tokens, label), position)
-        .gap(6.0)
+        .gap(spec.gap)
         .into()
 }
 
-fn paint(tokens: Tokens) -> container::Style {
+fn paint(tokens: Tokens, spec: Spec) -> container::Style {
     container::Style {
         background: Some(Background::Color(tokens.elevated)),
         border: Border {
             color: tokens.line,
             width: 1.0,
-            radius: 6.0.into(),
+            radius: spec.radius.into(),
         },
         shadow: Shadow {
             color: Color::from_rgba(0.0, 0.0, 0.0, if tokens.is_dark { 0.35 } else { 0.12 }),
@@ -88,6 +91,29 @@ mod tests {
         assert_eq!(spec.height, 19.0, "spec §5: 19 de altura");
         assert_eq!(spec.padding, Padding::from([3.0, 6.0]));
         assert_eq!(spec.radius, 6.0);
+        assert_eq!(spec.gap, 6.0, "spec §5: 6 entre a dica e o alvo");
         assert_eq!(spec.text.weight, 500);
+    }
+
+    #[test]
+    fn the_paint_reads_the_spec_radius() {
+        let tokens = Tokens::for_theme(crate::kiri::Theme::Dark, crate::i18n::Lang::Pt);
+        let spec = Spec {
+            radius: 3.0,
+            ..spec()
+        };
+        assert_eq!(paint(tokens, spec).border.radius, 3.0.into());
+    }
+
+    #[test]
+    fn the_bubble_and_the_attached_tip_build() {
+        let tokens = Tokens::for_theme(crate::kiri::Theme::Light, crate::i18n::Lang::Pt);
+        let _: Container<'_, ()> = bubble(tokens, "Copiar página");
+        let _: Element<'_, ()> = tip(
+            tokens,
+            iced::widget::text("alvo"),
+            "Copiar página",
+            Position::Top,
+        );
     }
 }

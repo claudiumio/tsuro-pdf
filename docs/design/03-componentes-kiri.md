@@ -2,7 +2,7 @@
 
 Origem: CLA-67 (pai CLA-66). Fonte das medidas: [`01-fundacao-visual.md`](01-fundacao-visual.md).
 
-Hoje o app tem **60 peças de UI**: ~40 funções `*_style` em `kiri.rs` que só pintam, e o resto montado inline em `view.rs`. Cada chamador recombina padding, altura, raio, ícone e estado no olho, então dois botões da mesma família não medem igual e hover/pressionado/desabilitado são reimplementados em cada lugar.
+Hoje o app tem **64 peças de UI**: ~40 funções `*_style` em `kiri.rs` que só pintam, e o resto montado inline em `view.rs`. Cada chamador recombina padding, altura, raio, ícone e estado no olho, então dois botões da mesma família não medem igual e hover/pressionado/desabilitado são reimplementados em cada lugar.
 
 Este documento tem três partes: o inventário do que existe (§1), o contrato do módulo `ui/` (§2–§4) e o plano de migração em etapas verificáveis (§6). O primeiro lote reconstruído está em `crates/tsuro/src/ui/` com o catálogo de prova em `crates/tsuro/examples/catalog.rs`.
 
@@ -92,7 +92,7 @@ Situação: **lote 1** = reconstruído neste PR (geometria, estados, testes); **
 | Scrim de modal | `kiri.rs:935 scrim` | §4 Elevação | mantém (token) |
 | Elevação / raio | `kiri.rs:374 radius`, `kiri.rs:413 elevation` | §4 | mantém (token) |
 | Tipografia | `kiri.rs:151 text_style`, `kiri.rs:172 tooltip_text_style` | §2 | mantém (token) |
-| Papéis de cor | `kiri.rs:243 Roles::for_theme` | §3 | mantém (token) |
+| Papéis de cor | `kiri.rs:251 Roles::for_theme` | §3 | mantém (token) |
 
 ### 1.6 Início e estado vazio
 
@@ -106,7 +106,7 @@ Situação: **lote 1** = reconstruído neste PR (geometria, estados, testes); **
 | Rodapé de atalhos do Início | `view.rs:4000 home_footer`, `kiri.rs:2183 key_cap_style` | §5 Menu | fila (lote 4) |
 | Cartão de recente | `kiri.rs:1010 recent_card_style` | §5 Menu | fila (lote 4) |
 
-**Conclusão em uma linha:** 60 peças mapeadas; 6 famílias reconstruídas neste lote (botão de barra, botão de ícone, segmentado nas três variantes, campo de busca, linha de menu e tooltip), o resto na fila em quatro lotes.
+**Conclusão em uma linha:** 64 peças mapeadas; 11 linhas tocadas pelo lote 1 (9 inteiras e 2 só na parte do campo), 48 na fila dos lotes 2 a 4 e 5 mantêm-se como token ou conteúdo do PDF.
 
 ## 2. A API do módulo `ui/`
 
