@@ -1150,9 +1150,12 @@ pub(crate) enum PaletteItem {
         excerpt: String,
     },
     /// Marcação de uma aba aberta: busca por nota ou trecho. A identidade é
-    /// (documento, id) — ids são por documento e se repetem entre abas.
+    /// (geração da aba, id): ids são por documento, e o mesmo PDF pode estar
+    /// em duas abas com marcações diferentes.
     AnnotHit {
-        path: PathBuf,
+        /// `Ready.open_gen` da aba dona da marcação: caminho não distingue
+        /// duas abas do mesmo PDF.
+        gen: u64,
         id: u64,
         page: PageNo,
         kind: AnnotKind,
@@ -1227,9 +1230,12 @@ impl PaletteItem {
                 .and_then(|name| name.to_str())
                 .or_else(|| path.as_os_str().to_str())
                 .unwrap_or(""),
-            Self::AnnotHit { note, excerpt, .. } => {
-                note.as_deref().or(excerpt.as_deref()).unwrap_or("")
-            }
+            Self::AnnotHit {
+                note,
+                excerpt,
+                label,
+                ..
+            } => note.as_deref().or(excerpt.as_deref()).unwrap_or(label),
             Self::BookmarkHit { label, .. } => label,
         }
     }
@@ -1238,7 +1244,13 @@ impl PaletteItem {
         match self {
             Self::Action { hint, .. } => *hint,
             Self::GlobalHit { path, .. } => path.file_name().and_then(|name| name.to_str()),
-            Self::AnnotHit { label, .. } => Some(label.as_str()),
+            // Sem nota nem trecho o título já é o rótulo: não repete embaixo.
+            Self::AnnotHit {
+                label,
+                note,
+                excerpt,
+                ..
+            } => (note.is_some() || excerpt.is_some()).then_some(label.as_str()),
             Self::BookmarkHit { .. }
             | Self::DocHit { .. }
             | Self::OutlineRow { .. }
@@ -1292,10 +1304,10 @@ pub(crate) struct PaletteContext {
     global: Vec<(PathBuf, PageNo, TextRange, String)>,
     /// PDFs da pasta aberta (só no Início).
     files: Vec<PathBuf>,
-    /// Marcações de todas as abas abertas; cada uma carrega o documento.
+    /// Marcações de todas as abas abertas; cada uma carrega a aba de origem.
     annots: Vec<AnnotEntry>,
-    /// Documento na tela e página nele visível: os recortes do escopo.
-    active: Option<PathBuf>,
+    /// `open_gen` da aba na tela e página nela visível: os recortes do escopo.
+    active: Option<u64>,
     visible: Option<PageNo>,
     /// Marcadores pessoais do documento ativo (#134, F-MARC-07): (página, nota).
     bookmarks: Vec<(PageNo, Option<String>)>,
@@ -1307,6 +1319,8 @@ pub(crate) struct PaletteContext {
 #[derive(Debug, Clone)]
 struct AnnotEntry {
     path: PathBuf,
+    /// `Ready.open_gen` da aba: o mesmo PDF em duas abas tem gerações distintas.
+    gen: u64,
     id: u64,
     page: PageNo,
     kind: AnnotKind,
@@ -1597,7 +1611,7 @@ impl PaletteContext {
         query: &str,
         scope: Option<AnnotScope>,
     ) -> Vec<(u8, SourceRank, PaletteItem)> {
-        let Some(active) = self.active.as_deref() else {
+        let Some(active) = self.active else {
             return Vec::new();
         };
         // No escopo a marcação é a única fonte: vale o teto da lista final.
@@ -1608,8 +1622,8 @@ impl PaletteContext {
         self.annots
             .iter()
             .filter(|entry| match scope {
-                None => entry.path == active,
-                Some(AnnotScope::Page) => entry.path == active && self.visible == Some(entry.page),
+                None => entry.gen == active,
+                Some(AnnotScope::Page) => entry.gen == active && self.visible == Some(entry.page),
                 Some(AnnotScope::Docs) => true,
             })
             .filter_map(|entry| {
@@ -1622,6 +1636,9 @@ impl PaletteContext {
                 let score = match (note_score, excerpt_score) {
                     (Some(a), Some(b)) => Some(a.min(b)),
                     (Some(a), None) | (None, Some(a)) => Some(a),
+                    // Marcação sem nota e sem trecho (camada de texto não cobre
+                    // o intervalo) ainda é navegável: entra na lista vazia.
+                    (None, None) if query.trim().is_empty() => Some(0),
                     (None, None) => None,
                 };
                 score.map(|s| {
@@ -1637,7 +1654,7 @@ impl PaletteContext {
                         s,
                         SourceRank::Annot,
                         PaletteItem::AnnotHit {
-                            path: entry.path.clone(),
+                            gen: entry.gen,
                             id: entry.id,
                             page: entry.page,
                             kind: entry.kind,
@@ -2018,6 +2035,7 @@ impl Tabs {
             sorted.sort_by_key(|annot| (annot.page.index(), annot.range.start));
             annots.extend(sorted.into_iter().map(|annot| AnnotEntry {
                 path: path.to_path_buf(),
+                gen: doc.open_gen,
                 id: annot.id,
                 page: annot.page,
                 kind: annot.kind,
@@ -2037,7 +2055,7 @@ impl Tabs {
             dochits,
             global,
             annots,
-            active: Some(current.to_path_buf()),
+            active: Some(ready.open_gen),
             visible: Some(ready.visible),
             bookmarks,
             ..PaletteContext::default()
@@ -6038,9 +6056,9 @@ impl Session {
                 let _ = self.palette_close();
                 self.open_or_select(path)
             }
-            Some((PaletteItem::AnnotHit { path, id, .. }, _)) => {
+            Some((PaletteItem::AnnotHit { gen, id, .. }, _)) => {
                 let _ = self.palette_close();
-                self.annot_activate_in(path, id)
+                self.annot_activate_in(gen, id)
             }
             Some((PaletteItem::BookmarkHit { page, .. }, _)) => {
                 let _ = self.palette_close();
@@ -6218,15 +6236,13 @@ impl Session {
         }
     }
 
-    /// Confirma uma marcação da paleta: a identidade é o par (documento, id).
-    /// Aba fechada desde a consulta não salta; a linha de status avisa, como
-    /// o id que sumiu do documento.
-    fn annot_activate_in(&mut self, path: PathBuf, id: u64) -> Task<Message> {
+    /// Confirma uma marcação da paleta: a identidade é o par (geração da aba,
+    /// id), porque o mesmo PDF pode estar aberto em duas abas. Aba fechada
+    /// desde a consulta não salta; a linha de status avisa, como o id que
+    /// sumiu do documento.
+    fn annot_activate_in(&mut self, gen: u64, id: u64) -> Task<Message> {
         let tab = match self {
-            Session::Ready(tabs) => tabs
-                .docs
-                .iter()
-                .position(|doc| doc.source.path() == path.as_path()),
+            Session::Ready(tabs) => tabs.docs.iter().position(|doc| doc.open_gen == gen),
             _ => None,
         };
         match tab {
@@ -19208,9 +19224,10 @@ mod tests {
         });
     }
 
-    fn annot_entry(path: &str, id: u64, page: u32, note: &str) -> AnnotEntry {
+    fn annot_entry(path: &str, gen: u64, id: u64, page: u32, note: &str) -> AnnotEntry {
         AnnotEntry {
             path: PathBuf::from(path),
+            gen,
             id,
             page: PageNo::from_index(page),
             kind: AnnotKind::Note,
@@ -19233,11 +19250,11 @@ mod tests {
         let context = PaletteContext {
             lang: Lang::Pt,
             annots: vec![
-                annot_entry("/tmp/guia.pdf", 1, 0, "alfa"),
-                annot_entry("/tmp/guia.pdf", 2, 1, "beta"),
-                annot_entry("/tmp/contrato.pdf", 1, 0, "gama"),
+                annot_entry("/tmp/guia.pdf", 7, 1, 0, "alfa"),
+                annot_entry("/tmp/guia.pdf", 7, 2, 1, "beta"),
+                annot_entry("/tmp/contrato.pdf", 9, 1, 0, "gama"),
             ],
-            active: Some(PathBuf::from("/tmp/guia.pdf")),
+            active: Some(7),
             visible: Some(PageNo::first()),
             ..PaletteContext::default()
         };
@@ -19269,8 +19286,8 @@ mod tests {
     fn annot_scope_palette_shows_only_marks_and_reports_empty_result() {
         let context = PaletteContext {
             lang: Lang::Pt,
-            annots: vec![annot_entry("/tmp/guia.pdf", 1, 0, "alfa")],
-            active: Some(PathBuf::from("/tmp/guia.pdf")),
+            annots: vec![annot_entry("/tmp/guia.pdf", 7, 1, 0, "alfa")],
+            active: Some(7),
             visible: Some(PageNo::first()),
             ..PaletteContext::default()
         };
@@ -19291,12 +19308,14 @@ mod tests {
     /// volta no histórico.
     #[test]
     fn palette_annot_scope_docs_reveals_mark_from_its_own_tab() {
-        let Some(first) = annotated_ready() else {
+        let Some(mut first) = annotated_ready() else {
             return;
         };
         let Some(mut second) = annotated_ready() else {
             return;
         };
+        first.open_gen = 1;
+        second.open_gen = 2;
         let first_path = first.source.path().to_path_buf();
         second.source = OpenSource::Path(PathBuf::from("/tmp/tsuro-palette-outro.pdf"));
         let mut tabs = Tabs::single(second);
@@ -19372,6 +19391,85 @@ mod tests {
         }
     }
 
+    /// Revisão da TSUA-8: o mesmo PDF em duas abas tem marcações separadas, e
+    /// a identidade resolve pela geração da aba, nunca pelo caminho.
+    #[test]
+    fn palette_annot_scope_docs_separates_two_tabs_of_the_same_pdf() {
+        let Some(mut first) = annotated_ready() else {
+            return;
+        };
+        let Some(mut second) = annotated_ready() else {
+            return;
+        };
+        first.open_gen = 1;
+        second.open_gen = 2;
+        assert_eq!(first.source.path(), second.source.path(), "mesmo arquivo");
+        first.annotations = vec![list_annot(
+            1,
+            0,
+            list_word(LIST_PAGE_A, "alfa"),
+            AnnotKind::Note,
+            "primeira aba",
+        )];
+        second.annotations = vec![list_annot(
+            1,
+            1,
+            list_word(LIST_PAGE_B, "nu"),
+            AnnotKind::Note,
+            "segunda aba",
+        )];
+        let mut tabs = Tabs::single(first);
+        tabs.push(second);
+        tabs.select(0);
+        let mut session = Session::Ready(tabs);
+        apply(&mut session, Message::OpenPalette);
+        if let Session::Ready(tabs) = &mut session {
+            let palette = tabs.palette.as_mut().expect("paleta aberta");
+            palette.set_scope(AnnotScope::Docs);
+            palette.set_query("segunda aba".into());
+            palette.selected = Some(0);
+        }
+        apply(&mut session, Message::PaletteConfirm);
+        let ready = active_ready(&session);
+        assert_eq!(ready.open_gen, 2, "revelou na segunda aba");
+        let page = PageNo::from_index(1);
+        assert_eq!(ready.visible, page);
+        assert_eq!(ready.annot_cursor, Some(1));
+    }
+
+    /// Revisão da TSUA-8: marcação sem nota e sem trecho continua navegável no
+    /// escopo — a lista vazia a mostra pelo tipo e pela página.
+    #[test]
+    fn annot_scope_lists_mark_without_note_or_excerpt() {
+        let Some(mut ready) = annotated_ready() else {
+            return;
+        };
+        // Range além da camada de texto: sem trecho; texto vazio: sem nota.
+        let beyond = TextRange {
+            start: 9_999,
+            end: 10_000,
+        };
+        ready.annotations = vec![list_annot(1, 0, beyond, AnnotKind::Highlight, "")];
+        let mut session = Session::Ready(Tabs::single(ready));
+        apply(&mut session, Message::OpenPalette);
+        if let Session::Ready(tabs) = &mut session {
+            let palette = tabs.palette.as_mut().expect("paleta aberta");
+            palette.set_scope(AnnotScope::Page);
+        }
+        let item = match &session {
+            Session::Ready(tabs) => {
+                let palette = tabs.palette.as_ref().expect("paleta aberta");
+                assert_eq!(palette.items().len(), 1, "a marcação aparece");
+                palette.items()[0].clone()
+            }
+            other => panic!("esperava Ready, veio {other:?}"),
+        };
+        assert_eq!(item.title(), "Destaque · 1");
+        assert_eq!(item.subtitle(), None, "o rótulo não se repete");
+        apply(&mut session, Message::PaletteConfirm);
+        assert_eq!(active_ready(&session).annot_cursor, Some(1));
+    }
+
     /// #130 critério 6: marcação removida depois da consulta não salta e avisa
     /// pela linha de status.
     #[test]
@@ -19417,7 +19515,7 @@ mod tests {
         if let Session::Ready(tabs) = &mut session {
             let palette = tabs.palette.as_mut().expect("paleta aberta");
             palette.items = vec![PaletteItem::AnnotHit {
-                path: PathBuf::from("/tmp/tsuro-aba-fechada.pdf"),
+                gen: 99,
                 id: 1,
                 page: PageNo::from_index(1),
                 kind: AnnotKind::Note,
