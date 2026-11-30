@@ -403,6 +403,39 @@ pub(crate) fn display_rect(
     ]
 }
 
+/// Multiplica a tinta dos highlights no bitmap da página (CLA-64), como o
+/// `/BM /Multiply` que o Acrobat usa: branco vira a cor da tinta, glifa escura
+/// continua escura. Um banho com alpha faria o contrário — clarearia o texto
+/// sob a marca. O bitmap já chega girado do engine, e `display_rect` devolve o
+/// retângulo dele em pixels.
+pub(crate) fn multiply_highlights(
+    bitmap: &mut Bitmap,
+    media: MediaBox,
+    rotation: u8,
+    highlights: &[(u8, u8, u8, Quad)],
+) {
+    let (w, h) = (bitmap.width as f32, bitmap.height as f32);
+    for &(mr, mg, mb, quad) in highlights {
+        let [x, y, rw, rh] = display_rect(quad, media, rotation, w, h);
+        let x0 = x.max(0.0).min(w) as u32;
+        let y0 = y.max(0.0).min(h) as u32;
+        let x1 = (x + rw).clamp(0.0, w) as u32;
+        let y1 = (y + rh).clamp(0.0, h) as u32;
+        for row in y0..y1 {
+            let base = row as usize * bitmap.width as usize * 4;
+            for col in x0..x1 {
+                let i = base + col as usize * 4;
+                bitmap.rgba[i] = mul_byte(bitmap.rgba[i], mr);
+                bitmap.rgba[i + 1] = mul_byte(bitmap.rgba[i + 1], mg);
+                bitmap.rgba[i + 2] = mul_byte(bitmap.rgba[i + 2], mb);
+            }
+        }
+    }
+}
+
+fn mul_byte(dst: u8, ink: u8) -> u8 {
+    ((u16::from(dst) * u16::from(ink) + 127) / 255) as u8
+}
 /// Inverso: ponto exibido (px CSS, Y para baixo) → ponto da mídia original
 /// (espaço PDF, Y para cima).
 pub(crate) fn page_pt_at(
@@ -638,7 +671,7 @@ pub enum AnnotKind {
 /// pelo significado.
 ///
 /// O estado é o nome; a paleta de tela e a do PDF salvo vivem em `kiri.rs`
-/// (`annot_fill`, `annot_stroke`, `annot_pdf_fill`, `annot_pdf_stroke`), para
+/// (`annot_swatch`, `annot_stroke`, `annot_pdf_fill`, `annot_pdf_stroke`), para
 /// não haver duas tabelas de cor. Persistida como string no arquivo de prefs
 /// (`annot_color=`); valor desconhecido → sem preferência (`parse` = `None`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2883,11 +2916,15 @@ pub(crate) struct CachedSurface {
     pub scale: Scale,
     pub rotation: u8,
     pub image: image::Handle,
+    /// Impressão digital das marcas que foram multiplicadas dentro do bitmap
+    /// (CLA-64): o highlight é rasterizado no bitmap, então a superfície só
+    /// vale para o mesmo conjunto de marcas.
+    marks: u64,
     rgba_bytes: usize,
 }
 
 impl CachedSurface {
-    fn from_page(surface: PageSurface, rotation: u8) -> Self {
+    fn from_page(surface: PageSurface, rotation: u8, marks: u64) -> Self {
         let rgba_bytes = surface.bitmap.rgba.len();
         let image = image::Handle::from_rgba(
             surface.bitmap.width,
@@ -2898,6 +2935,7 @@ impl CachedSurface {
             scale: surface.scale,
             rotation: rotation & 3,
             image,
+            marks,
             rgba_bytes,
         }
     }
@@ -2913,9 +2951,9 @@ struct SurfaceCache {
 }
 
 impl SurfaceCache {
-    fn get(&self, page: PageNo, scale: Scale, rotation: u8) -> Option<&CachedSurface> {
+    fn get(&self, page: PageNo, scale: Scale, rotation: u8, marks: u64) -> Option<&CachedSurface> {
         let cached = self.pages.get(&page.index())?;
-        if cached.scale == scale && cached.rotation == rotation & 3 {
+        if cached.scale == scale && cached.rotation == rotation & 3 && cached.marks == marks {
             Some(cached)
         } else {
             None
@@ -2928,9 +2966,18 @@ impl SurfaceCache {
         self.pages.get(&page.index())
     }
 
-    fn insert(&mut self, page: PageNo, _scale: Scale, rotation: u8, surface: PageSurface) {
-        self.pages
-            .insert(page.index(), CachedSurface::from_page(surface, rotation));
+    fn insert(
+        &mut self,
+        page: PageNo,
+        _scale: Scale,
+        rotation: u8,
+        marks: u64,
+        surface: PageSurface,
+    ) {
+        self.pages.insert(
+            page.index(),
+            CachedSurface::from_page(surface, rotation, marks),
+        );
     }
 
     fn retain_pages(&mut self, keep: &HashSet<u32>) {
@@ -2943,6 +2990,12 @@ impl SurfaceCache {
             .filter(|(page, _)| **page != visible)
             .map(|(_, surface)| surface.byte_size())
             .sum()
+    }
+
+    /// Atalho dos testes: superfície sem marcação multiplicada.
+    #[cfg(test)]
+    fn insert_fake(&mut self, page: PageNo, scale: Scale, rotation: u8, surface: PageSurface) {
+        self.insert(page, scale, rotation, 0, surface);
     }
 
     fn page_bytes(&self, page: u32) -> usize {
@@ -2992,7 +3045,7 @@ impl ThumbCache {
         self.generation = self.generation.wrapping_add(1);
         self.entries.insert(
             (idx, scale.key()),
-            (self.generation, CachedSurface::from_page(surface, 0)),
+            (self.generation, CachedSurface::from_page(surface, 0, 0)),
         );
         self.enforce_budget(THUMB_CACHE_BUDGET);
     }
@@ -4251,6 +4304,9 @@ impl Session {
                         // Pós-marcação limpa a seleção (padrão dos leitores).
                         ready.selection = None;
                         ready.press_anchor = None;
+                        // O highlight vive dentro do bitmap: sem isto a folha
+                        // antiga continua na tela.
+                        return self.schedule_work();
                     }
                 }
                 Task::none()
@@ -4357,9 +4413,9 @@ impl Session {
                                 && current == scale
                                 && ready.view_rotation & 3 == rotation & 3
                             {
-                                ready.surfaces.insert(page, scale, rotation, surface);
+                                ready.cache_surface(page, scale, rotation, surface);
                             } else if ready.prefetch_target() == Some((page, scale, rotation & 3)) {
-                                ready.surfaces.insert(page, scale, rotation, surface);
+                                ready.cache_surface(page, scale, rotation, surface);
                             } else if ready.pages_open || ready.print_preview_target() == Some(page)
                             {
                                 if let Some(media) = ready.loaded_media(page) {
@@ -4368,7 +4424,7 @@ impl Session {
                                         ready.print_preview = Some((
                                             page,
                                             scale,
-                                            CachedSurface::from_page(surface, 0),
+                                            CachedSurface::from_page(surface, 0, 0),
                                         ));
                                     } else if ready.thumb_scale_for(media) == scale
                                         && (ready.thumb_page_window().contains(&page) || in_preview)
@@ -4837,7 +4893,7 @@ impl Session {
                 match surface {
                     Some(surface) => {
                         ready.print_preview =
-                            Some((page, scale, CachedSurface::from_page(surface, 0)));
+                            Some((page, scale, CachedSurface::from_page(surface, 0, 0)));
                     }
                     None => {
                         // A folha marcada não rasterizou: o estado real é
@@ -7135,7 +7191,77 @@ impl Ready {
     }
 
     pub(crate) fn surface(&self, page: PageNo, scale: Scale) -> Option<&CachedSurface> {
-        self.surfaces.get(page, scale, self.view_rotation)
+        self.surfaces.get(
+            page,
+            scale,
+            self.view_rotation,
+            self.marks_fingerprint(page),
+        )
+    }
+
+    /// Tinta e retângulos dos highlights da página, na ordem em que entram no
+    /// bitmap: só o highlight é multiplicado; nota, sublinhado e riscado
+    /// continuam desenhados por cima no canvas.
+    fn highlight_ink(&self, page: PageNo) -> Vec<(u8, u8, u8, Quad)> {
+        let mut inks = Vec::new();
+        for mark in self.annotations.iter().filter(|m| m.page == page) {
+            if mark.kind != AnnotKind::Highlight {
+                continue;
+            }
+            let (r, g, b) = crate::kiri::annot_pdf_fill(mark.color);
+            inks.extend(mark.quads.iter().map(|q| (r, g, b, *q)));
+        }
+        inks
+    }
+
+    /// Identidade dos highlights da página. Só o highlight entra no bitmap, e
+    /// ele guarda a marca multiplicada dentro: qualquer alta, remoção ou
+    /// desfazer invalida a superfície em cache, e o próximo
+    /// `request_visible_render` re-rasteriza. Sublinhado, riscado e nota são
+    /// desenhados no canvas e não mexem no bitmap.
+    fn marks_fingerprint(&self, page: PageNo) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let marks = self
+            .annotations
+            .iter()
+            .filter(|m| m.page == page && m.kind == AnnotKind::Highlight);
+        // Página sem highlight vale 0: é a impressão das superfícies cruas
+        // (miniaturas e prévia de impressão guardam com 0).
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        let mut any = false;
+        for mark in marks {
+            any = true;
+            (mark.id, mark.quads.len()).hash(&mut hasher);
+            mark.color.as_str().hash(&mut hasher);
+            for quad in &mark.quads {
+                for value in [quad.x0, quad.y0, quad.x1, quad.y1] {
+                    value.to_bits().hash(&mut hasher);
+                }
+            }
+        }
+        if !any {
+            return 0;
+        }
+        hasher.finish()
+    }
+
+    /// Guarda a superfície já com o highlight multiplicado e a impressão
+    /// digital das marcas que entraram nela.
+    fn cache_surface(
+        &mut self,
+        page: PageNo,
+        scale: Scale,
+        rotation: u8,
+        mut surface: PageSurface,
+    ) {
+        if let Some(media) = self.loaded_media(page) {
+            let highlights = self.highlight_ink(page);
+            if !highlights.is_empty() {
+                multiply_highlights(&mut surface.bitmap, media, rotation & 3, &highlights);
+            }
+        }
+        let marks = self.marks_fingerprint(page);
+        self.surfaces.insert(page, scale, rotation, marks, surface);
     }
 
     pub(crate) fn thumb_surface(&self, page: PageNo) -> Option<&CachedSurface> {
@@ -7167,7 +7293,7 @@ impl Ready {
     /// vai guardar justamente no cache que o outro leitor já consulta.
     fn sheet_at(&self, page: PageNo, scale: Scale) -> Option<&CachedSurface> {
         self.surfaces
-            .get(page, scale, 0)
+            .get(page, scale, 0, 0)
             .or_else(|| self.thumbs.get(page, scale))
             .or_else(|| {
                 self.print_preview
@@ -8466,7 +8592,15 @@ impl Ready {
                 }
                 let scale = self.page_scale(page);
                 let key = render_key(page, scale, self.view_rotation);
-                if self.surfaces.get(page, scale, self.view_rotation).is_none()
+                if self
+                    .surfaces
+                    .get(
+                        page,
+                        scale,
+                        self.view_rotation,
+                        self.marks_fingerprint(page),
+                    )
+                    .is_none()
                     && !self.failed.contains(&key)
                 {
                     return Some((page, scale, self.view_rotation));
@@ -8519,7 +8653,12 @@ impl Ready {
         let scale = self.page_scale(page);
         let rotation = self.view_rotation;
         let key = render_key(page, scale, rotation);
-        if self.surfaces.get(page, scale, rotation).is_some() || self.failed.contains(&key) {
+        if self
+            .surfaces
+            .get(page, scale, rotation, self.marks_fingerprint(page))
+            .is_some()
+            || self.failed.contains(&key)
+        {
             return None;
         }
         self.track_render(key);
@@ -8548,7 +8687,12 @@ impl Ready {
             return None;
         };
         let key = render_key(page, scale, rotation);
-        if self.surfaces.get(page, scale, rotation).is_some() || self.failed.contains(&key) {
+        if self
+            .surfaces
+            .get(page, scale, rotation, self.marks_fingerprint(page))
+            .is_some()
+            || self.failed.contains(&key)
+        {
             return None;
         }
         if !self.prefetch_fits_budget(page, scale) {
@@ -9212,7 +9356,7 @@ mod tests {
         let old_scale = ready.page_scale(page);
         ready
             .surfaces
-            .insert(page, old_scale, 0, fake_surface(page, old_scale));
+            .insert(page, old_scale, 0, 0, fake_surface(page, old_scale));
         assert!(ready.visible_surface().is_some());
         // Nova escala sem render: o cache não tem a chave exata…
         ready.render_scale = 2.0;
@@ -14909,12 +15053,12 @@ mod tests {
         let new_scale = Scale::from_factor(2.0);
         ready
             .surfaces
-            .insert(page, old_scale, 0, fake_surface(page, old_scale));
+            .insert(page, old_scale, 0, 0, fake_surface(page, old_scale));
         assert!(ready.surface(page, old_scale).is_some());
         assert!(ready.visible_surface().is_some());
         ready
             .surfaces
-            .insert(page, new_scale, 0, fake_surface(page, new_scale));
+            .insert(page, new_scale, 0, 0, fake_surface(page, new_scale));
         assert!(ready.surface(page, new_scale).is_some());
         assert!(ready.surface(page, old_scale).is_none());
     }
@@ -14929,19 +15073,19 @@ mod tests {
         }
         let s0 = Scale::from_factor(1.0);
         ready.visible = PageNo::from_index(1);
-        ready.surfaces.insert(
+        ready.surfaces.insert_fake(
             PageNo::from_index(0),
             s0,
             0,
             fake_surface(PageNo::from_index(0), s0),
         );
-        ready.surfaces.insert(
+        ready.surfaces.insert_fake(
             PageNo::from_index(1),
             s0,
             0,
             fake_surface(PageNo::from_index(1), s0),
         );
-        ready.surfaces.insert(
+        ready.surfaces.insert_fake(
             PageNo::from_index(2),
             s0,
             0,
@@ -15739,7 +15883,7 @@ mod tests {
         let scale = ready.page_scale(visible);
         ready
             .surfaces
-            .insert(visible, scale, 0, fake_surface(visible, scale));
+            .insert(visible, scale, 0, 0, fake_surface(visible, scale));
         let target = PageNo::from_index(0);
         let media = ready.loaded_media(target).expect("media");
         // A prévia renderiza na escala da folha do painel, não na da miniatura.
@@ -15772,7 +15916,7 @@ mod tests {
         ready.print_preview = Some((
             page,
             preview,
-            CachedSurface::from_page(fake_surface(page, preview), 0),
+            CachedSurface::from_page(fake_surface(page, preview), 0, 0),
         ));
         // A miniatura do rail e a folha da prévia dividem a página sem se apagar.
         assert!(ready.thumb_surface(page).is_some());
@@ -15792,14 +15936,14 @@ mod tests {
         let scale = ready.page_scale(visible);
         ready
             .surfaces
-            .insert(visible, scale, 0, fake_surface(visible, scale));
+            .insert(visible, scale, 0, 0, fake_surface(visible, scale));
         let target = ready.print_preview_target().expect("alvo do preview");
         let media = ready.loaded_media(target).expect("media");
         let preview_scale = ready.print_preview_scale(media);
         ready.print_preview = Some((
             target,
             preview_scale,
-            CachedSurface::from_page(fake_surface(target, preview_scale), 0),
+            CachedSurface::from_page(fake_surface(target, preview_scale), 0, 0),
         ));
         ready.render_inflight.clear();
         let _ = ready.request_thumb_render();
@@ -15820,7 +15964,7 @@ mod tests {
         let preview_scale = ready.print_preview_scale(media);
         // O render cai no cache de páginas quando a escala coincide: a prévia
         // lê a mesma superfície e o render não é pedido de novo.
-        ready.surfaces.insert(
+        ready.surfaces.insert_fake(
             target,
             preview_scale,
             0,
@@ -15856,7 +16000,7 @@ mod tests {
         ready.print_preview = Some((
             page,
             thumb,
-            CachedSurface::from_page(fake_surface(page, thumb), 0),
+            CachedSurface::from_page(fake_surface(page, thumb), 0, 0),
         ));
         ready.thumbs.clear();
         ready.surfaces = SurfaceCache::default();
@@ -15882,7 +16026,7 @@ mod tests {
         ready.view_rotation = 1;
         ready
             .surfaces
-            .insert(page, scale, 0, fake_surface(page, scale));
+            .insert(page, scale, 0, 0, fake_surface(page, scale));
         assert!(ready.print_preview_surface(page).is_some());
     }
 
@@ -15904,7 +16048,7 @@ mod tests {
         // rail mostra essa folha e não pede um render que cairia no mesmo cache.
         ready
             .surfaces
-            .insert(visible, thumb, 0, fake_surface(visible, thumb));
+            .insert(visible, thumb, 0, 0, fake_surface(visible, thumb));
         ready.thumbs.clear();
         ready.render_inflight.clear();
         assert!(ready.thumb_surface(visible).is_some());
@@ -15926,7 +16070,7 @@ mod tests {
         ready.print_preview = Some((
             page,
             scale,
-            CachedSurface::from_page(fake_surface(page, scale), 0),
+            CachedSurface::from_page(fake_surface(page, scale), 0, 0),
         ));
         apply(&mut session, Message::ClosePrintDialog);
         let Session::Ready(ready) = &session else {
@@ -16025,7 +16169,7 @@ mod tests {
         ready.print_preview = Some((
             page,
             scale,
-            CachedSurface::from_page(fake_surface(page, scale), 0),
+            CachedSurface::from_page(fake_surface(page, scale), 0, 0),
         ));
         let mut session = Session::Ready(Tabs::single(ready));
         apply(&mut session, Message::OpenPrintDialog);
@@ -16038,7 +16182,7 @@ mod tests {
         ready.print_preview = Some((
             page,
             scale,
-            CachedSurface::from_page(fake_surface(page, scale), 0),
+            CachedSurface::from_page(fake_surface(page, scale), 0, 0),
         ));
         apply(&mut session, Message::PrintSetMarks(PrintMarks::Omit));
         let Session::Ready(ready) = &session else {
@@ -16068,7 +16212,7 @@ mod tests {
         // ela não pode servir à prévia, porque não tem as marcas.
         ready
             .surfaces
-            .insert(page, scale, 0, fake_surface(page, scale));
+            .insert(page, scale, 0, 0, fake_surface(page, scale));
         let mut session = Session::Ready(Tabs::single(ready));
         apply(&mut session, Message::OpenPrintDialog);
         let Session::Ready(ready) = &session else {
@@ -16091,7 +16235,7 @@ mod tests {
         let scale = ready.print_preview_scale(media);
         ready
             .surfaces
-            .insert(page, scale, 0, fake_surface(page, scale));
+            .insert(page, scale, 0, 0, fake_surface(page, scale));
         let mut session = Session::Ready(Tabs::single(ready));
         apply(&mut session, Message::OpenPrintDialog);
         apply(&mut session, Message::PrintSetMarks(PrintMarks::Omit));
@@ -16344,7 +16488,7 @@ mod tests {
         let scale = ready.page_scale(visible);
         ready
             .surfaces
-            .insert(visible, scale, 0, fake_surface(visible, scale));
+            .insert(visible, scale, 0, 0, fake_surface(visible, scale));
         let mut session = Session::Ready(Tabs::single(ready));
         apply(&mut session, Message::PagesScrolled(10.0 * THUMB_ROW));
         let Session::Ready(ready) = &mut session else {

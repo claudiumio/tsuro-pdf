@@ -5275,11 +5275,9 @@ impl Program<Message> for MarkLayer {
             let annot_color = m.color;
             match m.kind {
                 None => frame.fill(&rect, Color::from_rgba(0.25, 0.45, 1.0, 0.30)),
-                Some(AnnotKind::Highlight) => {
-                    let fill = annot_color
-                        .map_or_else(|| kiri::annot_fill(AnnotColor::Yellow), kiri::annot_fill);
-                    frame.fill(&rect, fill)
-                }
+                // O highlight não é desenhado aqui: ele é multiplicado no
+                // bitmap da página (CLA-64), senão o alpha clarearia a glifa.
+                Some(AnnotKind::Highlight) => {}
                 Some(AnnotKind::Underline) => {
                     let stroke = annot_color
                         .map_or_else(|| kiri::annot_stroke(AnnotColor::Blue), kiri::annot_stroke);

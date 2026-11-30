@@ -827,21 +827,17 @@ pub fn worst_check_color(
 }
 
 /// Paleta das cores nomeadas de marcação (#132, F-MARC-05). Fonte única para
-/// a tela (`annot_fill`, `annot_stroke`, `annot_swatch`) e para a cópia salva
-/// (`annot_pdf_fill`, `annot_pdf_stroke`), para o PDF sair na cor escolhida.
-pub fn annot_fill(color: AnnotColor) -> Color {
+/// a tela (`annot_swatch`, `annot_stroke`, o multiply do highlight) e para a
+/// cópia salva (`annot_pdf_fill`, `annot_pdf_stroke`), para o PDF sair na cor
+/// escolhida.
+///
+/// O highlight não é banho translúcido: alpha sobre a página clareia a glifa
+/// e some com o texto sob a marca (CLA-64). A tinta é multiplicada no bitmap
+/// da página, como o `/BM /Multiply` do Acrobat — branco vira limão, glifa
+/// escura continua escura —, e o arquivo salvo leva a mesma cor opaca.
+pub fn annot_swatch(color: AnnotColor) -> Color {
     let (r, g, b) = annot_fill_rgb(color);
-    // O alpha é a densidade do banho de cada tinta, não uma regra por tipo: o
-    // amarelo é a tinta mais clara das cinco (#D9A300, 2,28:1 opaca sobre a
-    // folha) e só com 0,75 alcança as outras. Composto em espaço linear, como
-    // o iced pinta: amarelo `227,192,137` (1,73:1), azul 1,59, vermelho 1,47,
-    // verde e laranja 1,31. O amarelo é o default e agora marca mais (CLA-64).
-    let alpha = match color {
-        AnnotColor::Yellow => 0.75,
-        AnnotColor::Blue => 0.45,
-        AnnotColor::Green | AnnotColor::Red | AnnotColor::Orange => 0.40,
-    };
-    Color::from_rgba(r, g, b, alpha)
+    Color::from_rgb(r, g, b)
 }
 
 /// Traço de sublinhado, riscado e âncora de nota. O amarelo de traço é mais
@@ -852,14 +848,8 @@ pub fn annot_stroke(color: AnnotColor) -> Color {
     Color::from_rgb(r, g, b)
 }
 
-/// Swatch do seletor: a cor de preenchimento sem transparência.
-pub fn annot_swatch(color: AnnotColor) -> Color {
-    let (r, g, b) = annot_fill_rgb(color);
-    Color::from_rgb(r, g, b)
-}
-
-/// Cor do PDF salvo para highlight e ícone de nota. O arquivo não guarda o
-/// alpha da tela — o leitor aplica a própria transparência — então vai opaco.
+/// Cor do PDF salvo para highlight e ícone de nota. O arquivo guarda a tinta
+/// opaca: o leitor que pinta highlight com multiply chega ao limão chapado.
 pub fn annot_pdf_fill(color: AnnotColor) -> (u8, u8, u8) {
     annot_pdf_rgb(annot_fill_rgb(color))
 }
@@ -871,12 +861,10 @@ pub fn annot_pdf_stroke(color: AnnotColor) -> (u8, u8, u8) {
 
 fn annot_fill_rgb(color: AnnotColor) -> (f32, f32, f32) {
     match color {
-        // Amarelo escurecido (CLA-64): #FFD940 a 0,45 saía em `255,239,199` na
-        // tela — 1,14:1 sobre a folha branca, o mais apagado das cinco cores.
-        // #D9A300 leva o composto a 1,73:1 e mantém o texto `#262626` sob a
-        // marca em 8,75:1. A cópia salva sobe de 1,38:1 para 2,28:1 opaca:
-        // leitor que aplica alpha próprio parte de mais cor.
-        AnnotColor::Yellow => (0.85, 0.64, 0.0),
+        // Limão do pdfcraft/Acrobat (CLA-64): o highlight é multiplicado no
+        // bitmap da página, então a tinta não lava a glifa — branco vira
+        // limão e preto continua preto. Alpha aqui só clarearia o texto.
+        AnnotColor::Yellow => (1.0, 0.94, 0.0),
         AnnotColor::Blue => (0.1, 0.35, 0.9),
         AnnotColor::Green => (0.2, 0.75, 0.3),
         AnnotColor::Red => (0.85, 0.15, 0.2),
@@ -1702,14 +1690,12 @@ mod tests {
         }
     }
 
-    /// CLA-64: o que a tela mostra é o composto do fill translúcido sobre a
-    /// folha, não a tinta pura. O amarelo precisa se separar do papel sem
-    /// afogar o texto que cobre, e a cópia salva precisa continuar visível num
-    /// leitor que aplica alpha próprio.
+    /// CLA-64: o highlight é multiplicado no bitmap da página, não lavado com
+    /// alpha. O critério não é o fill contra o branco — multiply de limão sobre
+    /// branco dá ~1,2:1 e é exatamente o que o Acrobat faz —, e sim a glifa
+    /// continuar escura sob a marca, com a tinta saturada.
     #[test]
-    fn highlight_yellow_separates_from_paper_and_keeps_text_legible() {
-        // O iced compõe alpha em espaço linear: a luminância do que aparece na
-        // tela é a interpolação linear entre a tinta e o papel.
+    fn highlight_yellow_multiplies_and_keeps_the_glyph_dark() {
         fn linear(v: f32) -> f32 {
             if v <= 0.04045 {
                 v / 12.92
@@ -1723,27 +1709,29 @@ mod tests {
         fn ratio(a: f32, b: f32) -> f32 {
             (a.max(b) + 0.05) / (a.min(b) + 0.05)
         }
-
-        let paper = 1.0;
-        let fill = annot_fill(AnnotColor::Yellow);
-        let shown = fill.a * luminance(fill) + (1.0 - fill.a) * paper;
-
-        let on_paper = ratio(shown, paper);
-        assert!(on_paper >= 1.7, "marca sobre a folha em {on_paper:.2}:1");
-        let ink = Tokens::for_theme(Theme::Light, Lang::Pt).ink;
-        let on_mark = ratio(shown, luminance(ink));
-        assert!(on_mark >= 7.0, "texto sobre a marca em {on_mark:.2}:1");
+        // Multiply em RGB de device, componente a componente, como o Pdfium e
+        // o Acrobat pintam `/BM /Multiply`.
+        let multiply =
+            |dst: Color, ink: Color| Color::from_rgb(dst.r * ink.r, dst.g * ink.g, dst.b * ink.b);
 
         let (r, g, b) = annot_pdf_fill(AnnotColor::Yellow);
-        let saved = luminance(Color::from_rgb(
+        let ink = Color::from_rgb(
             f32::from(r) / 255.0,
             f32::from(g) / 255.0,
             f32::from(b) / 255.0,
-        ));
-        assert!(
-            ratio(saved, paper) >= 2.0,
-            "fill salvo no PDF abaixo de 2:1"
         );
+        assert!(
+            ink.b <= 0.15 && ink.g >= 0.9,
+            "tinta saturada: {:.2}, {:.2}, {:.2}",
+            ink.r,
+            ink.g,
+            ink.b
+        );
+
+        let mark = multiply(Color::WHITE, ink);
+        let glyph = multiply(Tokens::for_theme(Theme::Light, Lang::Pt).ink, ink);
+        let on_mark = ratio(luminance(glyph), luminance(mark));
+        assert!(on_mark >= 7.0, "glifa sob a marca em {on_mark:.2}:1");
     }
 
     #[test]
