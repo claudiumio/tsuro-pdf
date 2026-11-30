@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
   <!-- Ori · folder · file · grade 16 · planos 1.00/0.78/0.56 -->
-  <path opacity="0.56" d="M2 7L14 7L14 9.2L2 9.2Z"/>
-  <path opacity="0.78" d="M2 3L6.2 3L7.6 4.4L14 4.4L14 7L2 7Z"/>
-  <path d="M2.6 8.2L13.4 8.2L14 14L2 14Z"/>
+  <path opacity="0.56" d="M1.6 7L14.6 7L14.6 9.2L1.6 9.2Z"/>
+  <path opacity="0.78" d="M1.6 2.6L6 2.6L7.6 4.2L14.6 4.2L14.6 7L1.6 7Z"/>
+  <path d="M2.2 8.2L13.8 8.2L14.6 14.6L1.6 14.6Z"/>
 </svg>

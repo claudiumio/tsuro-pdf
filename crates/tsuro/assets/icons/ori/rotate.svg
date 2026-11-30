@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
   <!-- Ori · rotate · view · grade 16 · planos 1.00/0.78/0.56 -->
-  <path opacity="0.78" d="M5.9 10.8L5.9 6.1L11.4 6.1L11.4 3.5L3.3 3.5L3.3 10.8Z"/>
-  <path d="M11.4 8.2L9 3.5L13.8 3.5Z"/>
+  <path opacity="0.78" d="M11.4 3.2L3.2 3.2L3.2 12.8L11.4 12.8L11.4 10L6 10L6 6L11.4 6Z"/>
+  <path d="M15 4.6L10.4 1.6L10.4 7.6Z"/>
 </svg>

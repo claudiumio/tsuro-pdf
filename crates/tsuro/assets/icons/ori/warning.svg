@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
   <!-- Ori · warning · status · grade 16 · planos 1.00/0.78/0.56 -->
-  <path opacity="0.78" fill-rule="evenodd" d="M8 1.6L14.6 13.4L1.4 13.4ZM7 5.6L9 5.6L9 9.6L7 9.6ZM7 10.8L9 10.8L9 12.4L7 12.4Z"/>
-  <path d="M8 1.6L1.4 13.4L8 13.4Z"/>
+  <path opacity="0.78" fill-rule="evenodd" d="M8 1.6L14.6 13.4L1.6 13.4ZM7 5.6L9 5.6L9 9.6L7 9.6ZM7 10.8L9 10.8L9 12.4L7 12.4Z"/>
+  <path d="M8 1.6L1.6 13.4L8 13.4Z"/>
 </svg>

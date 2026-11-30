@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
   <!-- Ori · underline · annotate · grade 16 · planos 1.00/0.78/0.56 -->
-  <path opacity="0.56" d="M2 9.4L13.6 9.4L13.6 10.6L2 10.6Z"/>
-  <path opacity="0.78" d="M2 3.4L12.4 3.4L12.4 4.8L2 4.8Z"/>
-  <path opacity="0.78" d="M4 5.8L12.4 5.8L12.4 7.2L4 7.2Z"/>
-  <path d="M2 10.6L14 10.6L14 13.4L2 13.4Z"/>
+  <path opacity="0.56" d="M1.6 9.6L14 9.6L14 10.8L1.6 10.8Z"/>
+  <path opacity="0.78" d="M1.6 3L12.8 3L12.8 4.6L1.6 4.6Z"/>
+  <path opacity="0.78" d="M3.6 5.6L12.8 5.6L12.8 7.2L3.6 7.2Z"/>
+  <path d="M1.6 10.8L14.6 10.8L14.6 13.8L1.6 13.8Z"/>
 </svg>

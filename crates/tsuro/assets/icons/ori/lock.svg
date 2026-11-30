@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
   <!-- Ori · lock · sign · grade 16 · planos 1.00/0.78/0.56 -->
-  <path opacity="0.78" fill-rule="evenodd" d="M3 7.4L13 7.4L13 14L3 14ZM7 9.6L9 9.6L9 12L7 12Z"/>
-  <path d="M7 7.6L7 6L9 6L9 7.6L11.4 7.6L11.4 3.6L4.6 3.6L4.6 7.6Z"/>
+  <path opacity="0.78" fill-rule="evenodd" d="M2.2 7.4L13.8 7.4L13.8 15L2.2 15ZM6.8 9.8L9.2 9.8L9.2 12.6L6.8 12.6Z"/>
+  <path d="M6.8 7.6L6.8 5.6L9.2 5.6L9.2 7.6L12 7.6L12 2.8L4 2.8L4 7.6Z"/>
 </svg>

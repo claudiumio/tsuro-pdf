@@ -30,6 +30,13 @@ const CATALOG = join(ORI, "catalog.tsv");
 
 export const ICONS: Record<string, Facet[]> = {};
 
+/**
+ * Faixa de tinta a 16 px, ancorada no Phosphor `fill` (p05 39, p95 129, max 150).
+ * O `regular` do Phosphor é contorno e não serve de meta de massa; ver
+ * docs/design/02-origami-icons.md §6.
+ */
+const INK_BAND: [number, number] = [12, 140];
+
 // ---------------------------------------------------------------- vocabulário
 
 /**
@@ -37,11 +44,13 @@ export const ICONS: Record<string, Facet[]> = {};
  * unidade por baixo da face: como quem desenha a aresta é a face opaca, a emenda
  * sai limpa em vez de virar uma linha de meia-cobertura.
  */
-function leaf(x0: number, y0: number, x1: number, y1: number, fold: number, holes: Pt[][] = []): Facet[] {
+function leaf(x0: number, y0: number, x1: number, y1: number, fold: number, holes: Pt[][] = [], wall = 0): Facet[] {
   const crease = x1 - fold;
+  const outline: Pt[] = [[x0, y0], [crease, y0], [crease, y1], [x0, y1]];
+  const ring: Pt[] = wall > 0 ? [[x0 + wall, y0 + wall], [crease, y0 + wall], [crease, y1 - wall], [x0 + wall, y1 - wall]] : [];
   return [
     rect(2, crease - 0.8, y0, x1, y1),
-    holed(1, [[x0, y0], [crease, y0], [crease, y1], [x0, y1]], ...holes),
+    holed(1, outline, ...(wall > 0 ? [ring] : []), ...holes),
   ];
 }
 
@@ -78,14 +87,14 @@ ICONS["chevron-left"] = [ribbon(2, CHEV, 2.2), arm(CHEV, 2.2, 0, 1, 1)];
 ICONS["chevron-right"] = mirror(ICONS["chevron-left"]);
 
 /** Mais: três quadrados dobrados em losango, o do meio virado para a luz. */
-const diamond = (cx: number, tone: Tone): Facet => poly(tone, [cx, 5.6], [cx + 2.4, 8], [cx, 10.4], [cx - 2.4, 8]);
+const diamond = (cx: number, tone: Tone): Facet => poly(tone, [cx, 6.4], [cx + 1.6, 8], [cx, 9.6], [cx - 1.6, 8]);
 ICONS["more"] = [diamond(3.4, 2), diamond(8, 1), diamond(12.6, 2)];
 
 /** Menos: fita dobrada ao comprimento. */
-ICONS["minus"] = [band(2, [[3, 8.3], [13, 8.3]], 1.3, -1.3), band(1, [[3, 8.3], [13, 8.3]], -1.3, 0)];
+ICONS["minus"] = [band(2, [[3, 8.2], [13, 8.2]], 0.9, -0.9), band(1, [[3, 8.2], [13, 8.2]], -0.9, 0)];
 
 /** Mais: fita horizontal na sombra, vertical na luz passando por cima. */
-ICONS["plus"] = [band(2, [[3.4, 8], [12.6, 8]], 1.4, -1.4), band(1, [[8, 3.4], [8, 12.6]], 1.4, -1.4)];
+ICONS["plus"] = [band(2, [[3.4, 8], [12.6, 8]], 0.95, -0.95), band(1, [[8, 3.4], [8, 12.6]], 0.95, -0.95)];
 
 /** Xis: duas fitas cruzadas, a da luz por cima. */
 ICONS["x"] = [
@@ -95,7 +104,7 @@ ICONS["x"] = [
 
 /** Check: fita dobrada no vértice; braço longo na luz. */
 const TICK: Pt[] = [[3.4, 8.4], [6.6, 11.6], [12.6, 4.4]];
-ICONS["check"] = [band(2, TICK, 1.25, -1.25), band(1, [[6.6, 11.6], [12.6, 4.4]], 1.25, 0.15)];
+ICONS["check"] = [band(2, TICK, 0.9, -0.9), band(1, [[6.6, 11.6], [12.6, 4.4]], 0.9, 0.1)];
 
 // ---------------------------------------------------------------- file
 
@@ -125,7 +134,7 @@ ICONS["page-single"] = leaf(3, 1.6, 13, 14.4, 2.6);
 
 /** Páginas: duas folhas, a de trás na sombra. */
 ICONS["pages"] = [
-  poly(2, [5.8, 2], [14, 2], [14, 9.4], [11.6, 9.4], [11.6, 5], [5.8, 5]),
+  poly(2, [5.8, 2.8], [13.6, 2.8], [13.6, 9.4], [11.6, 9.4], [11.6, 5], [5.8, 5]),
   ...leaf(2, 5, 11.6, 14.4, 2.6),
 ];
 
@@ -172,11 +181,15 @@ ICONS["trash"] = [
 
 /** Ajustar à página: folha na sombra e quatro cantos de mira na luz. */
 ICONS["fit-page"] = [
-  rect(2, 5, 4.8, 11, 11.4),
-  poly(1, [2, 2], [6, 2], [6, 4], [4, 4], [4, 6], [2, 6]),
-  poly(1, [10, 2], [14, 2], [14, 6], [12, 6], [12, 4], [10, 4]),
-  poly(1, [2, 10], [4, 10], [4, 12], [6, 12], [6, 14], [2, 14]),
-  poly(1, [12, 10], [14, 10], [14, 14], [10, 14], [10, 12], [12, 12]),
+  holed(
+    2,
+    [[4.6, 5.4], [11.4, 5.4], [11.4, 10.8], [4.6, 10.8]],
+    [[6, 6.8], [10, 6.8], [10, 9.4], [6, 9.4]],
+  ),
+  poly(1, [2, 2], [5.6, 2], [5.6, 3.6], [3.6, 3.6], [3.6, 5.6], [2, 5.6]),
+  poly(1, [10.4, 2], [14, 2], [14, 5.6], [12.4, 5.6], [12.4, 3.6], [10.4, 3.6]),
+  poly(1, [2, 10.4], [3.6, 10.4], [3.6, 12.4], [5.6, 12.4], [5.6, 14], [2, 14]),
+  poly(1, [12.4, 10.4], [14, 10.4], [14, 14], [10.4, 14], [10.4, 12.4], [12.4, 12.4]),
 ];
 
 /** Ajustar à largura: fita da largura da página, pontas dobradas para fora. */
@@ -190,8 +203,8 @@ ICONS["fit-width"] = [
 
 /** Girar: arco de papel com a ponta dobrada apontando o sentido. */
 ICONS["rotate"] = [
-  band(2, [[4.6, 10.8], [4.6, 4.8], [11.4, 4.8]], 1.3, -1.3),
-  poly(1, [11.4, 8.2], [9, 3.5], [13.8, 3.5]),
+  band(2, [[11.2, 4.8], [4.8, 4.8], [4.8, 11.2], [11.2, 11.2]], 1.3, -1.3),
+  poly(1, [14.6, 4.8], [10.2, 1.9], [10.2, 7.7]),
 ];
 
 // ---------------------------------------------------------------- anotação
@@ -332,6 +345,55 @@ ICONS["settings"] = [
   rect(1, 10, 11.4, 12.6, 14),
 ];
 
+// ---------------------------------------------------------------- envelope
+
+/**
+ * Caixa óptica: o Phosphor desenha 13 de 16 e o Ori nasceu com 11 — o ícone
+ * parecia encolhido ao lado do vizinho. Cada desenho cresce em volta de (8,8)
+ * até a caixa alvo; a margem de 1 unidade manda mais que o alvo, então quem já
+ * está no limite não cresce. A escala é uniforme porque crescer um eixo só
+ * deforma o desenho, e é por isso que a página (estreita e alta) trava na
+ * altura e fica mais estreita que o quadrado.
+ */
+const ENVELOPE: [number, number] = [13, 12.6];
+/** Piso da mediana do conjunto: a do Phosphor `fill` é 13,0 × 12,5. */
+const ENVELOPE_MIN: [number, number] = [12.5, 12.0];
+
+function box(facets: Facet[]): { x0: number; y0: number; x1: number; y1: number } {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const f of facets) {
+    for (const p of [f.pts, ...(f.holes ?? [])].flat()) {
+      x0 = Math.min(x0, p[0]);
+      y0 = Math.min(y0, p[1]);
+      x1 = Math.max(x1, p[0]);
+      y1 = Math.max(y1, p[1]);
+    }
+  }
+  return { x0, y0, x1, y1 };
+}
+
+function fitToField(facets: Facet[]): Facet[] {
+  const b = box(facets);
+  const margin = Math.min(
+    7 / Math.max(8 - b.x0, 0.01),
+    7 / Math.max(b.x1 - 8, 0.01),
+    7 / Math.max(8 - b.y0, 0.01),
+    7 / Math.max(b.y1 - 8, 0.01),
+  );
+  const s = Math.min(ENVELOPE[0] / (b.x1 - b.x0), ENVELOPE[1] / (b.y1 - b.y0), margin);
+  const at = (v: number) => {  // cresce e volta para a grade 0,2
+    const snapped = Math.round((8 + (v - 8) * s) * 5) / 5;
+    return Math.min(15, Math.max(1, snapped));
+  };
+  const scale = (pts: Pt[]): Pt[] => pts.map(([x, y]) => [at(x), at(y)]);
+  return facets.map((f) => ({ tone: f.tone, pts: scale(f.pts), holes: f.holes?.map(scale) }));
+}
+
+for (const name of Object.keys(ICONS)) ICONS[name] = fitToField(ICONS[name]);
+
 // ---------------------------------------------------------------- escrita
 
 function catalog(): { name: string; category: string; status: string }[] {
@@ -351,6 +413,7 @@ function main(): void {
   const known = new Map(entries.map((e) => [e.name, e]));
   const errs: string[] = [];
   const rows: string[] = [];
+  const boxes: { w: number; h: number }[] = [];
 
   for (const [name, facets] of Object.entries(ICONS)) {
     const entry = known.get(name);
@@ -358,16 +421,34 @@ function main(): void {
     else if (entry.status !== "drawn") errs.push(`${name}: catalog.tsv diz "${entry.status}"`);
     const m = measure(facets);
     if (m.paintError > 0.05) errs.push(`${name}: emenda suja (paintError ${m.paintError.toFixed(2)})`);
+    if (m.ink < INK_BAND[0] || m.ink > INK_BAND[1]) {
+      errs.push(`${name}: tinta ${m.ink.toFixed(1)} fora da faixa ${INK_BAND[0]}–${INK_BAND[1]}`);
+    }
+    const b = box(facets);
+    boxes.push({ w: b.x1 - b.x0, h: b.y1 - b.y0 });
     rows.push(
       `${name.padEnd(16)} ink ${m.ink.toFixed(1).padStart(6)}  lit ${String(m.lit).padStart(3)}` +
         `  L/S/D ${(m.share[1] * 100).toFixed(0).padStart(3)}/${(m.share[2] * 100).toFixed(0).padStart(3)}/${(m.share[3] * 100).toFixed(0).padStart(3)}` +
-        `  min ${m.minFeature.toFixed(1)}`,
+        `  min ${m.minFeature.toFixed(1)}  caixa ${(b.x1 - b.x0).toFixed(1)}×${(b.y1 - b.y0).toFixed(1)}`,
     );
     if (!check) writeFileSync(join(ORI, `${name}.svg`), svg(name, entry?.category ?? "?", facets));
   }
 
   for (const e of entries) {
     if (e.status === "drawn" && !ICONS[e.name]) errs.push(`${e.name}: marcado drawn, sem desenho`);
+  }
+
+  const median = (values: number[]) => {
+    const sorted = [...values].sort((x, y) => x - y);
+    const mid = (sorted.length - 1) / 2;
+    return (sorted[Math.floor(mid)] + sorted[Math.ceil(mid)]) / 2;
+  };
+  const envelope: [number, number] = [median(boxes.map((c) => c.w)), median(boxes.map((c) => c.h))];
+  if (envelope[0] < ENVELOPE_MIN[0] || envelope[1] < ENVELOPE_MIN[1]) {
+    errs.push(
+      `envelope mediano ${envelope[0].toFixed(2)}×${envelope[1].toFixed(2)} abaixo do piso ` +
+        `${ENVELOPE_MIN[0]}×${ENVELOPE_MIN[1]}`,
+    );
   }
   if (!existsSync(ORI)) mkdirSync(ORI, { recursive: true });
   const files = readdirSync(ORI).filter((f) => f.endsWith(".svg"));
@@ -378,6 +459,9 @@ function main(): void {
   console.log(rows.join("\n"));
   const drawn = entries.filter((e) => e.status === "drawn").length;
   console.log(`\n${Object.keys(ICONS).length} desenhados · ${drawn} no catálogo como drawn · ${entries.length} nomes`);
+  console.log(
+    `envelope mediano ${envelope[0].toFixed(2)} × ${envelope[1].toFixed(2)} (Phosphor fill p50 13,0 × 12,5)`,
+  );
   if (errs.length) {
     console.error("\nFALHAS:\n" + errs.map((e) => "  " + e).join("\n"));
     process.exit(1);

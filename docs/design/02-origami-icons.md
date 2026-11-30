@@ -18,9 +18,11 @@ O Ori existe para uma coisa: fazer **ler, anotar, marcar e imprimir** parecer ma
 | Item | Valor | Por quê |
 |---|---|---|
 | Grade mestra | 16 × 16 | 1 unidade = 1 px lógico na barra de ferramentas (`bar_icon()` do `kiri`) |
-| Coordenadas | 0,2 de passo | a grade mestra é 80, para caber meio-unit e o sangramento da dobra |
+| Coordenadas | 0,2 de passo | a grade mestra é 80, para caber meio-unit e o sangramento da dobra; o envelope escala e volta para ela |
 | Margem | 1 unidade em todos os lados | tinta nunca encosta na borda; o teste cobra `[1, 15]` |
-| Campo óptico | diagonal de 10 a 19 | todo ícone ocupa o mesmo campo; `minus` 10,3 e `print` 18,3 marcam os extremos dos 38 |
+| Envelope | caixa de desenho 12,6 × 12,6 | cada desenho cresce até 13 × 12,6 em volta de (8,8), travado pela margem de 1; na bancada a caixa óptica mede 12,8 × 12,5 contra 13,0 × 12,5 do Phosphor `fill`. `gen.ts` reprova abaixo de 12,5 × 12,0 |
+| Tinta por ícone | 12 a 135 unidades² | ancorada no `fill` do Phosphor; ver §6 |
+| Campo óptico | diagonal de 10 a 19 | todo ícone ocupa o mesmo campo; hoje o conjunto vive entre 13,2 (`minus`) e 18,1 (`home`) |
 | Escala | `ceil(scale × size)` | o iced rasteriza o SVG nesse tamanho (`iced_wgpu-0.13/src/image/vector.rs`) `[medido]`: coordenada inteira cai na borda do pixel em 1× e 2× |
 
 Coordenada inteira é a regra de ouro: 2, 3, 9 caem na borda do pixel físico; 2,3 já pede antialias em 1×. O gerador trabalha em passos de 0,2 na grade 80 — o suficiente para a dobra sangrar 0,8 sob a face e ainda ficar no inteiro depois.
@@ -82,23 +84,52 @@ Um nome novo entra `pending` no catálogo, é desenhado, e só então vira `draw
 
 ## 6. O Phosphor como régua
 
-O Phosphor é a referência por três motivos concretos `[Phosphor]`:
+São **duas réguas com dois usos**, e trocá-las é o erro mais fácil de cometer aqui:
 
-- **Grade 24 com detalhe em 8 unidades** = 0,5 unidade na nossa grade 16. É o mesmo compromisso que escolhemos: nada de detalhe abaixo de 1 unidade na grade 16.
-- **Um peso por família, e a família como variável do sistema**, não como arquivo colado. A nossa solução é a mesma, com a cor no lugar do peso.
-- **Densidade de tinta consistente entre ícones de naturezas diferentes** — um `home` e um `print` pesam parecido. É o que mais se nota numa barra: um ícone gordo ao lado de um magro parece defeito.
+| Régua | Arquivo do Phosphor | Mede | Nunca mede |
+|---|---|---|---|
+| Massa | `assets/fill` | tinta a 16 px: plano preenchido compete com plano preenchido | — |
+| Envelope óptico | `assets/regular` | extensão, caixa, alinhamento à grade, comportamento a 16 px | tinta |
 
-Não copiamos traço nenhum. O v1 era `stroke` em `viewBox` 24 misturado com 16, e é justamente o que a v2 recusa — a comparação lado a lado está na folha de contato, na linha "Phosphor × Ori".
+Medir os nossos planos contra o `regular` — contorno de ~1,3 unidade — é comparar bold com regular e chamar a diferença de erro `[medido]`: contra o `regular` a razão mediana por conceito dá 1,87 hoje (1,59 antes do envelope), e essa era a leitura errada. Contra o `fill`, que é o peso com que o nosso plano compete, ela fica em **0,87**.
 
-A faixa de tinta que adotamos mede a área coberta de tinta a 16 px `[medido]`:
+Distribuições medidas a 16 px (`bun scripts/icons/bench.ts`) `[medido]`:
 
-| Faixa | Valor | Lido de |
+| Conjunto | n | p05 | p25 | p50 | p75 | p95 | max |
+|---|---|---|---|---|---|---|---|
+| Phosphor fill | 1512 | 38,8 | 75,1 | 96,3 | 115,5 | 129,1 | 150,4 |
+| Phosphor regular | 37 pares | 11,8 | 32,9 | 40,2 | 52,3 | 60,0 | 65,4 |
+| Ori v2 | 38 | 28,2 | 55,8 | 71,5 | 97,2 | 121,6 | 133,2 |
+
+A comparação conceito a conceito (37 pares: `home`↔`house`, `search`↔`magnifying-glass`, `highlighter`↔`highlighter`, …) dá razão Ori/fill **p50 0,87**, mínimo 0,27 (`check`) e máximo 2,16 (`fit-page`), já com o envelope crescido. Antes do envelope a mesma mediana era 0,84 — crescer a caixa até o tamanho do Phosphor levou a tinta junto, que é a prova de que régua e envelope contavam a mesma história: o ícone não era leve, era pequeno.
+
+Isso é folga, não defeito: a 16 px nenhum ícone nosso desaparece ao lado do equivalente. Não engordamos por régua — o peso subiu onde a caixa subiu, e o ícone mais pesado do conjunto (133,2) fica longe do máximo do `fill` (150,4), com a mediana do Ori (71,5) abaixo do p25 do `fill` (75,1).
+
+### Pares que não medem contra o `fill`
+
+Nove dos 37 pares ficam fora da mediana porque o `-fill` do Phosphor, neles, não é o mesmo desenho preenchido e sim um **distintivo**: um retângulo de 12 × 12 com canto de 1 unidade e o glifo vazado dentro (`M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208…`). Medir o nosso plano contra ele mede o distintivo, não o ícone. O comparador honesto, um por um:
+
+| Conceito | O `-fill` do Phosphor | Comparador honesto |
 |---|---|---|
-| glifos (seta, sinal, status) | 20 – 50 | 38 desenhos, `minus` 23, `check` 30 |
-| folhas e objetos | 90 – 130 | `pages` 112, `print` 126 |
-| mediana da família | ~68 | todos os 38 |
+| `check` | placa 12 × 12 com o sinal vazado | `regular` para traço; nenhum para massa |
+| `minus` | placa 12 × 12 com a barra vazada | `regular` |
+| `plus` | placa 12 × 12 com a cruz vazada | `regular` |
+| `x` | placa 12 × 12 com o X vazado | `regular` |
+| `more` ↔ `dots-three-fill` | pílula 14 × 5 com os três pontos vazados | `regular` |
+| `text-box` ↔ `textbox-fill` | placa com uma barra de texto vazada | nenhum |
+| `underline` ↔ `text-underline-fill` | placa 12 × 12 com o sublinhado vazado | nenhum |
+| `strike` ↔ `text-strikethrough-fill` | placa 12 × 12 com o risco vazado | nenhum |
+| `signature` | rabisco solto, sem placa — outro desenho | `regular` |
 
-A faixa não é meta estética: é sensor. Ícone abaixo de 20 desaparece na barra; acima de 130 vira mancha.
+Só sobre os 28 pares honestos a razão mediana é **0,945** (mínimo 0,48 em `pencil`, máximo 2,16 em `fit-page`). Nove de 37 é um quarto da régua: no limite do aceitável, porque acima disso a régua vira decoração. Na próxima leva o par se escolhe antes do desenho, para não sobrar fora.
+
+### Envelope
+
+O `regular` informa o envelope, e aí a diferença era real: a caixa óptica mediana do Phosphor é 13,0 × 12,5 e a nossa era 11,3 × 12,0 — o ícone não era leve, era pequeno. Fechada nesta passada: cada desenho cresce em volta de (8,8) até 13 × 12,6, travado pela margem de 1 unidade e reencaixado na grade 0,2 (`fitToField` em `gen.ts`). A mediana medida na bancada subiu para **12,8 × 12,5** contra os 13,0 × 12,5 do Phosphor `fill` — dentro de meia unidade nos dois eixos. O medidor fica ao lado do de tinta para não derivar: `gen.ts` reprova abaixo de 12,5 × 12,0.
+
+O que não cresce é o que é estreito por conceito: `bookmark` 7,3 e os chevrons 8,0 de largura. A família de página fica em 10 porque a escala é uniforme e trava na altura — o `file-text` do Phosphor também mede 11 × 13, então é o mesmo envelope, não um defeito.
+
+A faixa que o gerador cobra (e que reprova o ícone, não o commit inteiro) é **12–140** unidades² de tinta: o p95 do `fill` é 129 e o máximo 150, e o solid mais pesado do nosso conjunto é o `circle` com 133,2 — um disco cheio, que não tem como ser mais leve.
 
 ## 7. Pipeline
 
