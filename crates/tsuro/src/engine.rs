@@ -1592,25 +1592,34 @@ mod tests {
             let i = ((y * width + x) * 4) as usize;
             [rgba[i], rgba[i + 1], rgba[i + 2]]
         };
-        let (mut total, mut painted) = (0u32, 0u32);
+        let (mut total, mut painted, mut drop_sum) = (0u32, 0u32, 0u32);
         let (mut ink_before, mut ink_after) = (u8::MAX, u8::MAX);
         for y in ys {
             for x in xs.clone() {
                 let b = at(&before.bitmap.rgba, x, y);
                 let a = at(&after.bitmap.rgba, x, y);
-                total += 1;
-                if (a[2] as i16) < b[2] as i16 - 40 {
-                    painted += 1;
+                // A cobertura conta só o papel: sobre a glifa o azul já está
+                // baixo e não tem de onde cair. Com a tinta pastel (CLA-64)
+                // são as bordas antialiasadas do texto que ficam de fora, não
+                // a faixa marcada.
+                if b[2] > 200 {
+                    total += 1;
+                    drop_sum += u32::from(b[2].saturating_sub(a[2]));
+                    if (a[2] as i16) < b[2] as i16 - 40 {
+                        painted += 1;
+                    }
                 }
                 ink_before = ink_before.min(b[0]);
                 ink_after = ink_after.min(a[0]);
             }
         }
-        assert!(total > 0, "faixa marcada vazia");
+        assert!(total > 0, "faixa marcada sem papel");
         assert!(
             painted * 10 >= total * 9,
-            "amarelo cobre só {painted}/{total} px da faixa marcada"
+            "amarelo cobre só {painted}/{total} px de papel da faixa marcada"
         );
+        let drop = drop_sum / total;
+        assert!(drop >= 60, "faixa clareia só {drop} no azul");
         assert!(
             ink_after <= ink_before.saturating_add(30),
             "tinta coberta: vermelho mínimo {ink_before} → {ink_after}"

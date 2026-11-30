@@ -865,13 +865,14 @@ fn annot_fill_rgb(color: AnnotColor) -> (f32, f32, f32) {
         // Pastel do Kiri (CLA-64): o highlight é multiplicado no bitmap da
         // página, então esta é exatamente a cor que sai sobre o papel e a
         // glifa continua preta — alpha só clarearia o texto. Os cinco ficam
-        // entre 1,5:1 e 1,7:1 contra a folha: marca de caneta, não bloco de
-        // cor, que é como a fundação visual trata cor fora de ação/seleção.
-        AnnotColor::Yellow => (0.922, 0.824, 0.408),
-        AnnotColor::Blue => (0.663, 0.784, 0.918),
-        AnnotColor::Green => (0.737, 0.863, 0.706),
-        AnnotColor::Red => (0.941, 0.741, 0.706),
-        AnnotColor::Orange => (0.961, 0.804, 0.627),
+        // entre 1,2:1 e 1,4:1 contra a folha: marca de caneta pastel, não
+        // bloco de cor, que é como a fundação visual trata cor fora de ação
+        // ou seleção. A glifa sob a marca não paga nada por isso.
+        AnnotColor::Yellow => (0.965, 0.906, 0.659),
+        AnnotColor::Blue => (0.796, 0.875, 0.949),
+        AnnotColor::Green => (0.827, 0.910, 0.808),
+        AnnotColor::Red => (0.953, 0.827, 0.808),
+        AnnotColor::Orange => (0.973, 0.875, 0.769),
     }
 }
 
@@ -1728,7 +1729,7 @@ mod tests {
             let mark = multiply(Color::WHITE, fill);
             let on_paper = ratio(luminance(mark), luminance(Color::WHITE));
             assert!(
-                (1.2..=1.9).contains(&on_paper),
+                (1.2..=1.45).contains(&on_paper),
                 "{color:?}: fill a {on_paper:.2}:1 do papel, fora da faixa pastel"
             );
             let glyph = multiply(Tokens::for_theme(Theme::Light, Lang::Pt).ink, fill);
