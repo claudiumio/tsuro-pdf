@@ -21,11 +21,11 @@ use crate::search::Search;
 #[cfg(target_os = "macos")]
 use crate::session::PermissionsState;
 use crate::session::{
-    display_pt, display_rect, marker_side, page_pt_at, AnnotColor, AnnotKind, AnnotationRow,
-    Message, NavCmd, NoteDraft, OpenSource, PaletteItem, PaletteState, PanelKey, PanelTab,
-    PrintDialog, RangeMode, Ready, RecoveryState, Session, SettingsPanel, SettingsSection,
-    Signatures, Tabs, UpdateState, ViewMode, Zoom, ZoomFactor, ANNOT_ROW, DOC_PAD_BOTTOM,
-    DOC_PAD_TOP, DOC_PAD_X, PAGES_PANEL_W, SIG_PANEL_W, THUMB_ROW,
+    display_pt, display_rect, marker_side, page_pt_at, AnnotColor, AnnotKind, AnnotScope,
+    AnnotationRow, Message, NavCmd, NoteDraft, OpenSource, PaletteItem, PaletteState, PanelKey,
+    PanelTab, PrintDialog, RangeMode, Ready, RecoveryState, Session, SettingsPanel,
+    SettingsSection, Signatures, Tabs, UpdateState, ViewMode, Zoom, ZoomFactor, ANNOT_ROW,
+    DOC_PAD_BOTTOM, DOC_PAD_TOP, DOC_PAD_X, PAGES_PANEL_W, SIG_PANEL_W, THUMB_ROW,
 };
 
 /// Altura da faixa de ferramentas (spec §5). No macOS é a barra unificada,
@@ -3698,17 +3698,21 @@ fn palette_title(item: &PaletteItem) -> String {
 }
 
 fn palette_card(palette: &PaletteState, t: Tokens) -> Element<'_, Message> {
-    let query = text_input(
-        t.lang.pick("Digite um comando…", "Type a command…"),
-        palette.query(),
-    )
-    .id(palette_input_id())
-    .on_input(Message::PaletteQuery)
-    .on_submit(Message::PaletteConfirm)
-    .style(kiri::bar_input_style(t))
-    .padding([8, 10])
-    .size(14)
-    .width(Length::Fill);
+    let placeholder = match palette.scope() {
+        Some(AnnotScope::Page) => t.lang.pick("Buscar nesta página…", "Search on this page…"),
+        Some(AnnotScope::Docs) => t
+            .lang
+            .pick("Buscar em todos os PDFs abertos…", "Search all open PDFs…"),
+        None => t.lang.pick("Digite um comando…", "Type a command…"),
+    };
+    let query = text_input(placeholder, palette.query())
+        .id(palette_input_id())
+        .on_input(Message::PaletteQuery)
+        .on_submit(Message::PaletteConfirm)
+        .style(kiri::bar_input_style(t))
+        .padding([8, 10])
+        .size(14)
+        .width(Length::Fill);
     let mut rows = column![].spacing(2);
     if palette.items().is_empty() {
         rows = rows.push(
@@ -3754,7 +3758,12 @@ fn palette_card(palette: &PaletteState, t: Tokens) -> Element<'_, Message> {
     )
     .max_height(PALETTE_LIST_MAX_H)
     .width(Length::Fill);
-    container(column![query, list].spacing(8))
+    // O escopo fica visível acima do campo: sem ele, digitar esconde o recorte.
+    let mut card = column![];
+    if let Some(scope) = palette.scope() {
+        card = card.push(text(scope.label(t.lang)).size(11).color(t.muted));
+    }
+    container(card.push(query).push(list).spacing(8))
         .width(Length::Fixed(560.0))
         .padding(12)
         .style(kiri::popover_style(t))
