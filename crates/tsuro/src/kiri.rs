@@ -649,38 +649,9 @@ pub fn ori_icon<Message: 'static>(
     size: f32,
     color: Color,
 ) -> iced::Element<'static, Message> {
-    let bytes: &'static [u8] = match file {
-        "folder-open" => include_bytes!("../assets/icons/ori/folder-open.svg"),
-        "search" => include_bytes!("../assets/icons/ori/search.svg"),
-        "chevron-left" => include_bytes!("../assets/icons/ori/chevron-left.svg"),
-        "chevron-right" => include_bytes!("../assets/icons/ori/chevron-right.svg"),
-        "minus" => include_bytes!("../assets/icons/ori/minus.svg"),
-        "plus" => include_bytes!("../assets/icons/ori/plus.svg"),
-        "fit-width" => include_bytes!("../assets/icons/ori/fit-width.svg"),
-        "pages" => include_bytes!("../assets/icons/ori/pages.svg"),
-        "shield" => include_bytes!("../assets/icons/ori/shield.svg"),
-        "home" => include_bytes!("../assets/icons/ori/home.svg"),
-        "more" => include_bytes!("../assets/icons/ori/more.svg"),
-        "print" => include_bytes!("../assets/icons/ori/print.svg"),
-        "settings" => include_bytes!("../assets/icons/ori/settings.svg"),
-        // v2
-        "folder" => include_bytes!("../assets/icons/ori/folder.svg"),
-        "file-text" => include_bytes!("../assets/icons/ori/file-text.svg"),
-        "x" => include_bytes!("../assets/icons/ori/x.svg"),
-        "copy" => include_bytes!("../assets/icons/ori/copy.svg"),
-        "highlighter" => include_bytes!("../assets/icons/ori/highlighter.svg"),
-        "underline" => include_bytes!("../assets/icons/ori/underline.svg"),
-        "strike" => include_bytes!("../assets/icons/ori/strike.svg"),
-        "note" => include_bytes!("../assets/icons/ori/note.svg"),
-        "fit-page" => include_bytes!("../assets/icons/ori/fit-page.svg"),
-        "rotate" => include_bytes!("../assets/icons/ori/rotate.svg"),
-        "undo" => include_bytes!("../assets/icons/ori/undo.svg"),
-        "redo" => include_bytes!("../assets/icons/ori/redo.svg"),
-        "save" => include_bytes!("../assets/icons/ori/save.svg"),
-        "page-single" => include_bytes!("../assets/icons/ori/page-single.svg"),
-        "continuous" => include_bytes!("../assets/icons/ori/continuous.svg"),
-        _ => include_bytes!("../assets/icons/ori/more.svg"),
-    };
+    let bytes = ori_bytes(file)
+        .or_else(|| ori_bytes("more"))
+        .expect("assets/icons/ori/more.svg");
     svg(svg::Handle::from_memory(bytes))
         .width(Length::Fixed(size))
         .height(Length::Fixed(size))
@@ -2247,3 +2218,7 @@ mod print_panel_tests {
         assert_eq!(sending.background, Some(Background::Color(tokens.accent)));
     }
 }
+
+// Tabela gerada em build.rs a partir de assets/icons/ori/*.svg; o diretório é a
+// única fonte, então um ícone novo não precisa de nenhuma lista à mão.
+include!(concat!(env!("OUT_DIR"), "/ori_icons.rs"));

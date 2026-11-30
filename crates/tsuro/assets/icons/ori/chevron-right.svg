@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-  <!-- Ori · chevron-right · Tsuro · gen -->
-  <path fill="none" stroke="currentColor" opacity="0.78" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" d="M8 6L15 12L8 18"/>
-  <path fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="butt" d="M8 6L15 12"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+  <!-- Ori · chevron-right · nav · grade 16 · planos 1.00/0.78/0.56 -->
+  <path opacity="0.78" d="M5.38 2.02L11.36 8L5.38 13.98L3.82 12.42L8.24 8L3.82 3.58Z"/>
+  <path d="M5.38 2.02L11.36 8L8.24 8L3.82 3.58Z"/>
 </svg>

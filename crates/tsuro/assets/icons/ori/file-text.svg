@@ -1,8 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-  <!-- Ori · file-text · Tsuro · gen -->
-  <path fill="currentColor" opacity="0.78" d="M6.5 3H13.5L17.5 7V21H6.5Z"/>
-  <path fill="currentColor" d="M13.5 3L17.5 7H13.5Z"/>
-  <rect x="9" y="10.5" width="6" height="1.8" fill="currentColor"/>
-  <rect x="9" y="13.8" width="6" height="1.8" fill="currentColor"/>
-  <rect x="9" y="17.1" width="4" height="1.8" fill="currentColor"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+  <!-- Ori · file-text · file · grade 16 · planos 1.00/0.78/0.56 -->
+  <path opacity="0.78" d="M9.6 1.6L13 1.6L13 14.4L9.6 14.4Z"/>
+  <path fill-rule="evenodd" d="M3 1.6L10.4 1.6L10.4 14.4L3 14.4ZM4.6 5.6L9.6 5.6L9.6 6.8L4.6 6.8ZM4.6 8.2L9.6 8.2L9.6 9.4L4.6 9.4ZM4.6 10.8L8.6 10.8L8.6 12L4.6 12Z"/>
 </svg>
