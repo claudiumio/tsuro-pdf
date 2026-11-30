@@ -831,8 +831,14 @@ pub fn worst_check_color(
 /// (`annot_pdf_fill`, `annot_pdf_stroke`), para o PDF sair na cor escolhida.
 pub fn annot_fill(color: AnnotColor) -> Color {
     let (r, g, b) = annot_fill_rgb(color);
+    // O alpha é a densidade do banho de cada tinta, não uma regra por tipo: o
+    // amarelo é a tinta mais clara das cinco (#D9A300, 2,28:1 opaca sobre a
+    // folha) e só com 0,75 alcança as outras. Composto em espaço linear, como
+    // o iced pinta: amarelo `227,192,137` (1,73:1), azul 1,59, vermelho 1,47,
+    // verde e laranja 1,31. O amarelo é o default e agora marca mais (CLA-64).
     let alpha = match color {
-        AnnotColor::Yellow | AnnotColor::Blue => 0.45,
+        AnnotColor::Yellow => 0.75,
+        AnnotColor::Blue => 0.45,
         AnnotColor::Green | AnnotColor::Red | AnnotColor::Orange => 0.40,
     };
     Color::from_rgba(r, g, b, alpha)
@@ -865,7 +871,12 @@ pub fn annot_pdf_stroke(color: AnnotColor) -> (u8, u8, u8) {
 
 fn annot_fill_rgb(color: AnnotColor) -> (f32, f32, f32) {
     match color {
-        AnnotColor::Yellow => (1.0, 0.85, 0.25),
+        // Amarelo escurecido (CLA-64): #FFD940 a 0,45 saía em `255,239,199` na
+        // tela — 1,14:1 sobre a folha branca, o mais apagado das cinco cores.
+        // #D9A300 leva o composto a 1,73:1 e mantém o texto `#262626` sob a
+        // marca em 8,75:1. A cópia salva sobe de 1,38:1 para 2,28:1 opaca:
+        // leitor que aplica alpha próprio parte de mais cor.
+        AnnotColor::Yellow => (0.85, 0.64, 0.0),
         AnnotColor::Blue => (0.1, 0.35, 0.9),
         AnnotColor::Green => (0.2, 0.75, 0.3),
         AnnotColor::Red => (0.85, 0.15, 0.2),
@@ -1689,6 +1700,50 @@ mod tests {
             assert_ne!(t.mark_current, t.mark);
             assert_ne!(t.mark_current, t.page);
         }
+    }
+
+    /// CLA-64: o que a tela mostra é o composto do fill translúcido sobre a
+    /// folha, não a tinta pura. O amarelo precisa se separar do papel sem
+    /// afogar o texto que cobre, e a cópia salva precisa continuar visível num
+    /// leitor que aplica alpha próprio.
+    #[test]
+    fn highlight_yellow_separates_from_paper_and_keeps_text_legible() {
+        // O iced compõe alpha em espaço linear: a luminância do que aparece na
+        // tela é a interpolação linear entre a tinta e o papel.
+        fn linear(v: f32) -> f32 {
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        fn luminance(c: Color) -> f32 {
+            0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+        }
+        fn ratio(a: f32, b: f32) -> f32 {
+            (a.max(b) + 0.05) / (a.min(b) + 0.05)
+        }
+
+        let paper = 1.0;
+        let fill = annot_fill(AnnotColor::Yellow);
+        let shown = fill.a * luminance(fill) + (1.0 - fill.a) * paper;
+
+        let on_paper = ratio(shown, paper);
+        assert!(on_paper >= 1.7, "marca sobre a folha em {on_paper:.2}:1");
+        let ink = Tokens::for_theme(Theme::Light, Lang::Pt).ink;
+        let on_mark = ratio(shown, luminance(ink));
+        assert!(on_mark >= 7.0, "texto sobre a marca em {on_mark:.2}:1");
+
+        let (r, g, b) = annot_pdf_fill(AnnotColor::Yellow);
+        let saved = luminance(Color::from_rgb(
+            f32::from(r) / 255.0,
+            f32::from(g) / 255.0,
+            f32::from(b) / 255.0,
+        ));
+        assert!(
+            ratio(saved, paper) >= 2.0,
+            "fill salvo no PDF abaixo de 2:1"
+        );
     }
 
     #[test]
