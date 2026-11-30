@@ -840,16 +840,17 @@ pub fn annot_swatch(color: AnnotColor) -> Color {
     Color::from_rgb(r, g, b)
 }
 
-/// Traço de sublinhado, riscado e âncora de nota. O amarelo de traço é mais
-/// escuro que o de preenchimento: sobre a folha branca o tom original ficava
-/// em 2,37:1, abaixo dos 3:1 que a WCAG 1.4.11 pede para elemento gráfico.
+/// Traço de sublinhado, riscado, âncora de nota e barra de progresso. É o
+/// mesmo matiz do fill num tom médio, não um primário saturado: o pastel do
+/// papel em 2 px some, e a WCAG 1.4.11 pede 3:1 de contraste para elemento
+/// gráfico contra a folha branca e contra o trilho `fill_3` nos dois temas.
 pub fn annot_stroke(color: AnnotColor) -> Color {
     let (r, g, b) = annot_stroke_rgb(color);
     Color::from_rgb(r, g, b)
 }
 
 /// Cor do PDF salvo para highlight e ícone de nota. O arquivo guarda a tinta
-/// opaca: o leitor que pinta highlight com multiply chega ao limão chapado.
+/// opaca: o leitor que pinta highlight com multiply chega ao pastel do papel.
 pub fn annot_pdf_fill(color: AnnotColor) -> (u8, u8, u8) {
     annot_pdf_rgb(annot_fill_rgb(color))
 }
@@ -861,24 +862,26 @@ pub fn annot_pdf_stroke(color: AnnotColor) -> (u8, u8, u8) {
 
 fn annot_fill_rgb(color: AnnotColor) -> (f32, f32, f32) {
     match color {
-        // Limão do pdfcraft/Acrobat (CLA-64): o highlight é multiplicado no
-        // bitmap da página, então a tinta não lava a glifa — branco vira
-        // limão e preto continua preto. Alpha aqui só clarearia o texto.
-        AnnotColor::Yellow => (1.0, 0.94, 0.0),
-        AnnotColor::Blue => (0.1, 0.35, 0.9),
-        AnnotColor::Green => (0.2, 0.75, 0.3),
-        AnnotColor::Red => (0.85, 0.15, 0.2),
-        AnnotColor::Orange => (0.95, 0.55, 0.1),
+        // Pastel do Kiri (CLA-64): o highlight é multiplicado no bitmap da
+        // página, então esta é exatamente a cor que sai sobre o papel e a
+        // glifa continua preta — alpha só clarearia o texto. Os cinco ficam
+        // entre 1,5:1 e 1,7:1 contra a folha: marca de caneta, não bloco de
+        // cor, que é como a fundação visual trata cor fora de ação/seleção.
+        AnnotColor::Yellow => (0.922, 0.824, 0.408),
+        AnnotColor::Blue => (0.663, 0.784, 0.918),
+        AnnotColor::Green => (0.737, 0.863, 0.706),
+        AnnotColor::Red => (0.941, 0.741, 0.706),
+        AnnotColor::Orange => (0.961, 0.804, 0.627),
     }
 }
 
 fn annot_stroke_rgb(color: AnnotColor) -> (f32, f32, f32) {
     match color {
-        AnnotColor::Yellow => (0.7, 0.5, 0.0),
-        AnnotColor::Blue => (0.1, 0.35, 0.9),
-        AnnotColor::Green => (0.15, 0.6, 0.25),
-        AnnotColor::Red => (0.85, 0.15, 0.2),
-        AnnotColor::Orange => (0.9, 0.45, 0.05),
+        AnnotColor::Yellow => (0.659, 0.502, 0.000),
+        AnnotColor::Blue => (0.333, 0.471, 0.682),
+        AnnotColor::Green => (0.369, 0.561, 0.353),
+        AnnotColor::Red => (0.710, 0.392, 0.361),
+        AnnotColor::Orange => (0.710, 0.463, 0.180),
     }
 }
 
@@ -1690,12 +1693,13 @@ mod tests {
         }
     }
 
-    /// CLA-64: o highlight é multiplicado no bitmap da página, não lavado com
-    /// alpha. O critério não é o fill contra o branco — multiply de limão sobre
-    /// branco dá ~1,2:1 e é exatamente o que o Acrobat faz —, e sim a glifa
-    /// continuar escura sob a marca, com a tinta saturada.
+    /// CLA-64: a paleta de marcação é pastel no papel e média no traço. O
+    /// highlight é multiplicado no bitmap, então o fill escolhido é o que sai
+    /// sobre a folha branca e a glifa continua preta; o traço de sublinhado,
+    /// riscado e barra de progresso precisa de 3:1 de contraste não-textual
+    /// contra o papel e contra o trilho nos dois temas.
     #[test]
-    fn highlight_yellow_multiplies_and_keeps_the_glyph_dark() {
+    fn mark_palette_stays_pastel_on_paper_and_readable_as_stroke() {
         fn linear(v: f32) -> f32 {
             if v <= 0.04045 {
                 v / 12.92
@@ -1714,24 +1718,42 @@ mod tests {
         let multiply =
             |dst: Color, ink: Color| Color::from_rgb(dst.r * ink.r, dst.g * ink.g, dst.b * ink.b);
 
-        let (r, g, b) = annot_pdf_fill(AnnotColor::Yellow);
-        let ink = Color::from_rgb(
-            f32::from(r) / 255.0,
-            f32::from(g) / 255.0,
-            f32::from(b) / 255.0,
-        );
-        assert!(
-            ink.b <= 0.15 && ink.g >= 0.9,
-            "tinta saturada: {:.2}, {:.2}, {:.2}",
-            ink.r,
-            ink.g,
-            ink.b
-        );
+        for color in AnnotColor::ALL {
+            let (r, g, b) = annot_pdf_fill(color);
+            let fill = Color::from_rgb(
+                f32::from(r) / 255.0,
+                f32::from(g) / 255.0,
+                f32::from(b) / 255.0,
+            );
+            let mark = multiply(Color::WHITE, fill);
+            let on_paper = ratio(luminance(mark), luminance(Color::WHITE));
+            assert!(
+                (1.2..=1.9).contains(&on_paper),
+                "{color:?}: fill a {on_paper:.2}:1 do papel, fora da faixa pastel"
+            );
+            let glyph = multiply(Tokens::for_theme(Theme::Light, Lang::Pt).ink, fill);
+            let on_mark = ratio(luminance(glyph), luminance(mark));
+            assert!(
+                on_mark >= 7.0,
+                "{color:?}: glifa sob a marca em {on_mark:.2}:1"
+            );
 
-        let mark = multiply(Color::WHITE, ink);
-        let glyph = multiply(Tokens::for_theme(Theme::Light, Lang::Pt).ink, ink);
-        let on_mark = ratio(luminance(glyph), luminance(mark));
-        assert!(on_mark >= 7.0, "glifa sob a marca em {on_mark:.2}:1");
+            let stroke = annot_stroke(color);
+            for (label, surface) in [
+                ("papel", Tokens::for_theme(Theme::Light, Lang::Pt).page),
+                (
+                    "trilho claro",
+                    Tokens::for_theme(Theme::Light, Lang::Pt).track,
+                ),
+                (
+                    "trilho escuro",
+                    Tokens::for_theme(Theme::Dark, Lang::Pt).track,
+                ),
+            ] {
+                let on = ratio(luminance(stroke), luminance(surface));
+                assert!(on >= 3.0, "{color:?}: traço contra {label} em {on:.2}:1");
+            }
+        }
     }
 
     #[test]
