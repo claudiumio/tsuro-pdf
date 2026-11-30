@@ -46,6 +46,14 @@ pub(crate) fn register() -> Task<Message> {
     ])
 }
 
+/// Carrega as quatro faces no sistema de fontes do iced sem mensagem de volta.
+/// O app usa `register` no `boot` para acompanhar cada peso; o catálogo de
+/// componentes (`examples/catalog`) só precisa das faces registradas para o
+/// Inter aparecer na janela.
+pub fn load_faces() -> Task<()> {
+    Task::batch([REGULAR, MEDIUM, SEMIBOLD, BOLD].map(|bytes| font::load(bytes).map(|_| ())))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
