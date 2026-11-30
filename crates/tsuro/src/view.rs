@@ -3819,6 +3819,8 @@ fn menu_theme_button(
 }
 
 /// Progresso Kiri: `PROGRESS_HEIGHT`, fill `accent` proporcional à página visível.
+/// Tinta de marcações (F-MARC-04, issue #131): traço não-interativo de 3px em
+/// 160 faixas, desenhado sobre a barra existente — sem clique, sem `Message` novo.
 fn progress(ready: &Ready, t: Tokens) -> Element<'static, Message> {
     let n = ready.page_count().max(1);
     let done = (ready.visible.index() + 1).min(n);
@@ -3838,14 +3840,83 @@ fn progress(ready: &Ready, t: Tokens) -> Element<'static, Message> {
             Length::Shrink,
         ));
     }
-    container(bar)
+    let base = container(bar)
         .width(Length::Fill)
         .height(Length::Fixed(kiri::PROGRESS_HEIGHT))
         .style(move |_| container::Style {
             background: Some(Background::Color(t.track)),
             ..container::Style::default()
-        })
-        .into()
+        });
+    let marks = ProgressMarks {
+        annotations: ready.annotations.clone(),
+        page_count: n,
+        filled: filled as f32 / 1000.0,
+        tokens: t,
+    };
+    stack![
+        base,
+        Canvas::new(marks)
+            .width(Length::Fill)
+            .height(Length::Fixed(kiri::PROGRESS_HEIGHT)),
+    ]
+    .into()
+}
+
+/// Tinta de presença das marcações na barra de progresso (CLA-57). Uma faixa
+/// por fração de página; bucket com mais de uma marcação vira um traço único.
+/// Marca sobre o preenchimento `accent` ganha borda de 1px `ink` (WCAG 1.4.11);
+/// sobre o trilho, traço puro. Sem hit-test: `Program` não trata eventos.
+struct ProgressMarks {
+    annotations: Vec<crate::session::Annotation>,
+    page_count: u32,
+    filled: f32,
+    tokens: Tokens,
+}
+
+impl Program<Message> for ProgressMarks {
+    type State = ();
+
+    fn draw(
+        &self,
+        _state: &Self::State,
+        renderer: &iced::Renderer,
+        _theme: &iced::Theme,
+        bounds: Rectangle,
+        _cursor: mouse::Cursor,
+    ) -> Vec<Geometry> {
+        const BUCKETS: u32 = 160;
+        const TICK_W: f32 = 3.0;
+        let y = (kiri::PROGRESS_HEIGHT - TICK_W) / 2.0;
+        let mut frame = Frame::new(renderer, bounds.size());
+        let mut occupied = [false; BUCKETS as usize];
+        let mut colors = [None; BUCKETS as usize];
+        for a in &self.annotations {
+            let frac = (a.page.index() + 1) as f32 / self.page_count as f32;
+            let bucket = ((frac * BUCKETS as f32).floor() as usize).min(BUCKETS as usize - 1);
+            occupied[bucket] = true;
+            colors[bucket] = Some(a.color);
+        }
+        let bucket_w = bounds.width / BUCKETS as f32;
+        let accent_end = bounds.width * self.filled;
+        for (i, on) in occupied.iter().enumerate() {
+            if !on {
+                continue;
+            }
+            let x = i as f32 * bucket_w;
+            let color = kiri::annot_stroke(colors[i].unwrap_or(AnnotColor::Yellow));
+            let on_accent = x + TICK_W <= accent_end;
+            if on_accent {
+                let border = Path::rectangle(
+                    Point::new(x - 0.5, y - 0.5),
+                    Size::new(TICK_W + 1.0, TICK_W + 1.0),
+                );
+                frame.fill(&border, self.tokens.ink);
+            }
+            let tick = Path::rectangle(Point::new(x, y), Size::new(TICK_W, TICK_W));
+            frame.fill(&tick, color);
+        }
+        vec![frame.into_geometry()]
+    }
 }
 
 /// Moldura tracejada da dropzone (Stitch). `Border` do iced não tem dash,
