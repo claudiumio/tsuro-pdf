@@ -16,6 +16,9 @@ dist-ssr
 *.local
 target
 
+# Bancada visual: shots e a receita de captura gerados por scripts/verify-toolbar.ts
+.verify/
+
 # Native PDF engine (dev convenience: README asks for Pdfium in cwd or system)
 libpdfium.*
 pdfium.dll
