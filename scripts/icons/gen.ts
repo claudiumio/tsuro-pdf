@@ -510,20 +510,31 @@ const RING_OUT: Pt[] = [
 const RING_IN: Pt[] = [
   [3.8, 5.1], [5.1, 3.8], [8.5, 3.8], [9.8, 5.1], [9.8, 8.5], [8.5, 9.8], [5.1, 9.8], [3.8, 8.5],
 ];
-ICONS["search"] = [
+/** O anel com o arco de cima na luz; a leva de busca acrescenta a marca no vidro. */
+const LENS: Facet[] = [
   holed(2, RING_OUT, RING_IN),
   poly(1, [10.4, 3.2], [9, 1.8], [4.6, 1.8], [1.8, 4.6], [1.8, 9], [3.2, 10.4], [4.45, 9.15], [3.8, 8.5], [3.8, 5.1], [5.1, 3.8], [8.5, 3.8], [9.15, 4.45]),
 ];
+ICONS["search"] = LENS;
 
 // ---------------------------------------------------------------- impressão / segurança / estado
 
+/**
+ * Corpo da impressora, visto de frente: folha na traseira (S), corpo (D) e capa
+ * com a fenda da bandeja. A capa é a face que recebe a luz; quem entrega um
+ * ícone com a máquina apagada passa `cover` na sombra e acende a marca por cima.
+ */
+function press(cover: Tone = 1, sheet = true, tray = false): Facet[] {
+  const out: Facet[] = [];
+  if (sheet) out.push(rect(2, 4.4, 1.2, 11.6, 6.8));
+  if (tray) out.push(rect(2, 4.4, 11.4, 11.6, 15));
+  out.push(rect(3, 3, 7.4, 14, 10.8));
+  out.push(holed(cover, [[3.2, 6], [12.8, 6], [14, 7.2], [14, 12], [2, 12], [2, 7.2]], slot(4, 8.4, 13, 9.8)));
+  return out;
+}
+
 /** Impressora: corpo na luz com fenda escura, folhas dobradas atrás. */
-ICONS["print"] = [
-  rect(2, 4.4, 1.2, 11.6, 6.8),
-  rect(2, 4.4, 11.4, 11.6, 15),
-  rect(3, 3, 7.4, 14, 10.8),
-  holed(1, [[3.2, 6], [12.8, 6], [14, 7.2], [14, 12], [2, 12], [2, 7.2]], slot(4, 8.4, 13, 9.8)),
-];
+ICONS["print"] = press(1, true, true);
 
 /** Escudo: silhueta dobrada ao meio, metade esquerda na luz. */
 ICONS["shield"] = [
@@ -628,6 +639,162 @@ ICONS["settings"] = [
   rect(1, 8.8, 2.6, 11.4, 6.4),
   rect(1, 4.4, 6.6, 7, 10.4),
   rect(1, 10, 11.4, 12.6, 14),
+];
+
+// ---------------------------------------------------------------- forma
+
+/**
+ * Quadrado: uma folha quadrada, com a dobra de cima na luz e a espessura do
+ * papel na sombra funda. Um quadrado chapado e meio a meio pesa 150 de tinta e
+ * estoura a faixa; quem segura a massa é a espessura, não o desenho.
+ */
+ICONS["square"] = [
+  rect(2, 2.6, 2.6, 13.4, 12.4),
+  rect(3, 2.6, 12.4, 13.4, 13.4),
+  rect(1, 2.6, 2.6, 13.4, 4.6),
+];
+
+/** Triângulo: empena dobrada na vertical. */
+ICONS["triangle"] = [
+  poly(2, [8, 1.8], [14.3, 13.9], [1.7, 13.9]),
+  poly(1, [8, 1.8], [8, 13.9], [1.7, 13.9]),
+];
+
+/** Losango: a mesma dobra na vertical. */
+ICONS["diamond"] = [
+  poly(2, [8, 1.6], [14.4, 8], [8, 14.4], [1.6, 8]),
+  poly(1, [8, 1.6], [1.6, 8], [8, 14.4]),
+];
+
+/** Hexágono: seis arestas, dobra na vertical. */
+ICONS["hexagon"] = [
+  poly(2, [8, 1.6], [13.4, 4.8], [13.4, 11.2], [8, 14.4], [2.6, 11.2], [2.6, 4.8]),
+  poly(1, [8, 1.6], [2.6, 4.8], [2.6, 11.2], [8, 14.4]),
+];
+
+/** Linha: fita na diagonal, a metade de cima na luz. */
+const DIAG: Pt[] = [[2.6, 13.4], [13.4, 2.6]];
+ICONS["line"] = [band(2, DIAG, 1.6, -1.6), band(1, DIAG, 1.6, 0)];
+
+/** Moldura: aro de 2,8 com o canto de cima na luz. */
+ICONS["frame"] = [
+  holed(2, [[2, 2], [14, 2], [14, 14], [2, 14]], slot(4.8, 4.8, 11.2, 11.2)),
+  poly(1, [2, 2], [14, 2], [14, 4.8], [4.8, 4.8], [4.8, 14], [2, 14]),
+];
+
+/** Cruz: a forma do sinal, metade esquerda na luz. */
+ICONS["cross"] = [
+  poly(2, [5.8, 1.8], [10.2, 1.8], [10.2, 5.8], [14.2, 5.8], [14.2, 10.2], [10.2, 10.2], [10.2, 14.2], [5.8, 14.2], [5.8, 10.2], [1.8, 10.2], [1.8, 5.8], [5.8, 5.8]),
+  poly(1, [5.8, 1.8], [8, 1.8], [8, 14.2], [5.8, 14.2], [5.8, 10.2], [1.8, 10.2], [1.8, 5.8], [5.8, 5.8]),
+];
+
+/** Estrela: cinco pontas, dobra na vertical. */
+ICONS["star"] = [
+  poly(2, [8, 1.4], [10.1, 5.2], [14.4, 6], [11.3, 9.1], [11.9, 13.4], [8, 11.4], [4.1, 13.4], [4.7, 9.1], [1.6, 6], [5.9, 5.2]),
+  poly(1, [8, 1.4], [5.9, 5.2], [1.6, 6], [4.7, 9.1], [4.1, 13.4], [8, 11.4]),
+];
+
+/** Seta: haste na sombra e ponta na luz, subindo na diagonal. */
+ICONS["arrow"] = [
+  poly(2, [4.1, 14.1], [10.8, 7.3], [12.3, 8.8], [13, 3], [7.2, 3.7], [8.7, 5.2], [1.9, 11.9]),
+  poly(1, [12.3, 8.8], [13, 3], [7.2, 3.7]),
+];
+
+// ---------------------------------------------------------------- impressão · leva
+
+/** Só a máquina, com a capa fechada e a bandeja à frente. */
+ICONS["printer"] = [
+  rect(2, 3.4, 3.2, 12.6, 6.4),
+  rect(3, 2, 6.4, 14, 10.6),
+  holed(1, [[2.4, 6.4], [13.6, 6.4], [14, 7], [14, 9.4], [2, 9.4], [2, 7]], slot(4.2, 7.6, 12.6, 8.8)),
+  poly(1, [3.4, 10.6], [12.6, 10.6], [13.4, 13.6], [2.6, 13.6]),
+];
+
+/**
+ * Silhueta da máquina inteira numa peça só, na sombra: a marca da luz entra por
+ * cima sem emenda, porque não há dois planos translúcidos se sobrepondo.
+ */
+const MACHINE: Pt[] = [[2.4, 6.4], [13.6, 6.4], [14, 7], [14, 10.6], [2, 10.6], [2, 7]];
+
+/** Impressora desligada: a máquina apagada e a tarja da luz por cima. */
+ICONS["printer-off"] = [
+  rect(2, 3.4, 3.2, 12.6, 6.4),
+  holed(2, MACHINE, slot(4.2, 7.8, 12.6, 9.2)),
+  poly(2, [3.4, 10.6], [12.6, 10.6], [13.4, 13.6], [2.6, 13.6]),
+  band(1, [[3, 12.9], [13, 2.9]], 1.4, -1.4),
+];
+
+/** Cópias: três folhas empilhadas, a da frente na luz. */
+ICONS["copies"] = [
+  poly(2, [10, 1.8], [14, 1.8], [14, 6], [12, 6], [12, 3.8], [10, 3.8]),
+  poly(2, [8.4, 3.8], [12, 3.8], [12, 8], [10.4, 8], [10.4, 5.8], [8.4, 5.8]),
+  ...leaf(1.6, 5.8, 9.8, 14.4, 2.2),
+];
+
+/** Pré-visualização: a máquina na sombra e a folha impressa na luz, à frente. */
+ICONS["print-preview"] = [
+  rect(2, 4.4, 1.2, 6.4, 6.4),
+  rect(1, 6.4, 1.2, 11.6, 6.4),
+  holed(2, MACHINE, slot(4.2, 7.8, 12.6, 9.2)),
+  poly(2, [3.4, 10.6], [12.6, 10.6], [13.4, 13.6], [2.6, 13.6]),
+];
+
+/** Intervalo: a folha leva a faixa do meio na luz — o trecho escolhido. */
+ICONS["print-range"] = [...press(1, true, true), rect(1, 4.4, 2.6, 11.6, 4.4)];
+
+/** Cor: a folha vira tira de prova, com os três tons lado a lado. */
+ICONS["print-color"] = [
+  ...press(1, false, true),
+  rect(1, 4.4, 1.2, 6.6, 6.8),
+  rect(2, 6.6, 1.2, 9.2, 6.8),
+  rect(3, 9.2, 1.2, 11.6, 6.8),
+];
+
+/** Frente e verso: a folha leva a seta de duas pontas. */
+ICONS["print-duplex"] = [
+  ...press(1, false, true),
+  rect(2, 4.4, 1.2, 11.6, 6.8),
+  rect(1, 4.4, 1.2, 8, 6.8),
+];
+
+/** Configurar página: a folha com as guias de margem na luz. */
+ICONS["page-setup"] = [
+  rect(2, 3, 2.6, 13, 13.8),
+  band(1, [[6.8, 2.6], [6.8, 13.8]], 0.6, -0.6),
+  band(1, [[3, 7.8], [13, 7.8]], 0.6, -0.6),
+];
+
+// ---------------------------------------------------------------- busca · leva
+
+/** Mais na lupa: o sinal cresce no vazado do vidro. */
+ICONS["search-plus"] = [
+  ...LENS,
+  poly(1, [6, 4.8], [7.6, 4.8], [7.6, 6], [8.8, 6], [8.8, 7.6], [7.6, 7.6], [7.6, 8.8], [6, 8.8], [6, 7.6], [4.8, 7.6], [4.8, 6], [6, 6]),
+];
+
+/** Menos na lupa: uma barra só no vidro. */
+ICONS["search-minus"] = [...LENS, rect(1, 4.8, 6, 8.8, 7.6)];
+
+/** Próxima ocorrência: a lupa com o triângulo apontando para baixo no vidro. */
+ICONS["find-next"] = [...LENS, poly(1, [4.4, 4.6], [9.2, 4.6], [6.8, 9.2])];
+ICONS["find-prev"] = [...LENS, poly(1, [4.4, 9.2], [9.2, 9.2], [6.8, 4.6])];
+
+/** Filtro: funil dobrado, a metade esquerda na luz. */
+ICONS["filter"] = [
+  poly(2, [1.8, 2.6], [14.2, 2.6], [9.4, 8.6], [9.4, 13.6], [6.6, 13.6], [6.6, 8.6]),
+  poly(1, [1.8, 2.6], [8, 2.6], [8, 13.6], [6.6, 13.6], [6.6, 8.6]),
+];
+
+/** Substituir: duas setas em sentidos opostos, a de cima na luz. */
+ICONS["replace"] = [
+  poly(2, [2.6, 9.4], [9.6, 9.4], [9.6, 7.8], [13.4, 10.4], [9.6, 13], [9.6, 11.4], [2.6, 11.4]),
+  poly(1, [13.4, 4.6], [6.4, 4.6], [6.4, 3], [2.6, 5.6], [6.4, 8.2], [6.4, 6.6], [13.4, 6.6]),
+];
+
+/** Diferenciar maiúscula: o "A" na luz e o "a" na sombra. */
+ICONS["match-case"] = [
+  holed(2, [[8, 1.6], [14.2, 13.8], [1.8, 13.8]], [[8, 5.4], [10.4, 11.2], [5.6, 11.2]]),
+  holed(1, [[8, 1.6], [8, 13.8], [1.8, 13.8]], [[8, 5.4], [8, 11.2], [5.6, 11.2]]),
 ];
 
 // ---------------------------------------------------------------- envelope

@@ -9,7 +9,7 @@ Fontes: esta especificação é a regra; `crates/tsuro/assets/icons/ori/catalog.
 O Ori existe para uma coisa: fazer **ler, anotar, marcar e imprimir** parecer mais rápido. Um ícone que não ajuda o leitor a achar a ação em menos de um piscar é decoração, e decoração é custo.
 
 1. **Papel dobrado, não contorno.** Toda figura é um plano fechado, sem traço, sem curva. O que separa duas faces é uma dobra, não uma linha de 1 px.
-2. **Um peso só.** Não existe família `fill`. O estado ativo é dito por cor — `t.accent` para o glifo aceso, `accent_bg` para o botão aceso — como já fazem `bar_button` (`crates/tsuro/src/view.rs:341`) e `seg_icon` (`view.rs:1720`, `view.rs:1956`). Um segundo peso duplicaria 84 arquivos para dizer o que a cor já diz.
+2. **Um peso só.** Não existe família `fill`. O estado ativo é dito por cor — `t.accent` para o glifo aceso, `accent_bg` para o botão aceso — como já fazem `bar_button` (`crates/tsuro/src/view.rs:341`) e `seg_icon` (`view.rs:1720`, `view.rs:1956`). Um segundo peso duplicaria 108 arquivos para dizer o que a cor já diz.
 3. **Silêncio na grade.** Nada de detalhe abaixo de 1 unidade: o que não cabe em 16 px não entra no desenho, e o ícone continua legível a 12 px `[INF]`.
 4. **A régua é o Phosphor.** Não pelas formas — pelo comportamento: alinhamento óptico consistente, um único peso, e a mesma densidade de tinta em qualquer família de ícone. A seção 6 mostra como isso é conferido.
 
@@ -68,7 +68,7 @@ Regras:
 - **Superfície nova entra com a conta feita**: plano da luz ≥ 3:1 contra a superfície e ΔL* da primeira dobra ≥ 8. Abaixo disso o ícone vira silhueta, e a regra é desenhar sem tom (uma cor só) em vez de entregar um ícone sujo.
 - **Plano menor que um pixel perde o tom para o antialias**: `highlighter` e `print` têm plano D de 1 unidade e a 16 px ele sai misturado com o vizinho na sonda — a aresta continua lá, mas a cor do plano só existe de 24 px para cima. Ícone com plano fino se lê pela aresta, não pelo tom.
 - **Superfície de luminância média (L* 45–60) é a pior**: a faixa entre a tinta de contraste e o fundo é curta e os degraus colapsam. Antes de adotar uma cor de superfície para botão com ícone, rodar `bun scripts/icons/surfaces.ts` com ela na lista.
-- **A variante de tons opacos existe como opção medida, e foi recusada**: reproduzir os degraus do papel sobre o accent pede opacidades próprias por superfície — 0,60 e 0,22 no accent claro, 0,73 e 0,43 no escuro —, o que ou duplica os 84 SVG por superfície, ou reescreve o arquivo em tempo de execução. Custa um conjunto de assets por superfície para recuperar uma dobra que a 16 px é decorativa; entra só se o ícone sobre accent precisar da dobra para ser lido.
+- **A variante de tons opacos existe como opção medida, e foi recusada**: reproduzir os degraus do papel sobre o accent pede opacidades próprias por superfície — 0,60 e 0,22 no accent claro, 0,73 e 0,43 no escuro —, o que ou duplica os 108 SVG por superfície, ou reescreve o arquivo em tempo de execução. Custa um conjunto de assets por superfície para recuperar uma dobra que a 16 px é decorativa; entra só se o ícone sobre accent precisar da dobra para ser lido.
 
 ## 4. Composição, e por que ela é exata
 
@@ -80,7 +80,7 @@ O desenho é uma pilha de planos translúcidos. Isso tem duas consequências que
 
 **Três)** Buraco é sempre `evenodd`, nunca um plano pintado por cima. O corte com a cor de fundo some no tema claro ou escuro; o corte `H` mostra o papel de trás em qualquer tema.
 
-O medidor (`scripts/icons/lib.ts`) rasteriza cada ícone a 8×8 por pixel e reprova cinco coisas: emenda suja (`paintError > 0.05`), tinta fora da faixa, detalhe abaixo de 1 unidade (`minFeature`), espessura de bloco abaixo de 1 unidade (`minBand`) e envelope mediano abaixo do piso. Hoje os 84 desenhos passam limpos.
+O medidor (`scripts/icons/lib.ts`) rasteriza cada ícone a 8×8 por pixel e reprova cinco coisas: emenda suja (`paintError > 0.05`), tinta fora da faixa, detalhe abaixo de 1 unidade (`minFeature`), espessura de bloco abaixo de 1 unidade (`minBand`) e envelope mediano abaixo do piso. Hoje os 108 desenhos passam limpos.
 
 ## 5. Taxonomia
 
@@ -94,14 +94,14 @@ O medidor (`scripts/icons/lib.ts`) rasteriza cada ícone a 8×8 por pixel e repr
 | `view` | zoom e página | fit-page, fit-width, rotate |
 | `annotate` | anotação | highlighter, underline, strike, note, pencil, text-box, marker, comment, swatch, eraser, ink — 11 de 11 desenhados |
 | `edit` | edição e histórico | undo, redo, select, select-all, text-select, edit-text, alinhamentos — 9 de 9 desenhados |
-| `search` | busca e filtro | search |
-| `print` | impressão | print |
+| `search` | busca e filtro | search, search-plus, search-minus, filter, replace, find-next, find-prev, match-case — 8 de 8 desenhados |
+| `print` | impressão | print, print-preview, print-range, print-color, print-duplex, page-setup, printer, printer-off, copies — 9 de 9 desenhados |
 | `sign` | assinatura e segurança | signature, shield, shield-check, lock, lock-open, certificate, stamp, verified, seal, redact, encrypted — 11 de 11 desenhados |
 | `status` | estado e aviso | warning, info, check, x |
-| `shape` | objetos e formas | circle, plus, minus |
+| `shape` | objetos e formas | square, circle, triangle, diamond, hexagon, line, frame, cross, star, arrow — 10 de 10 desenhados |
 | `action` | ações genéricas | save, trash, bookmark, settings |
 
-O catálogo tem 145 nomes: 84 `drawn` e 61 `pending` — nome reservado, sem traço, para não inventarmos grafia no meio de uma tela. Nome é kebab-case e igual ao arquivo, sempre.
+O catálogo tem 145 nomes: 108 `drawn` e 37 `pending` — nome reservado, sem traço, para não inventarmos grafia no meio de uma tela. Nome é kebab-case e igual ao arquivo, sempre.
 
 Um nome novo entra `pending` no catálogo, é desenhado, e só então vira `drawn`. Nunca o contrário.
 
@@ -122,19 +122,19 @@ Distribuições medidas a 16 px (`bun scripts/icons/bench.ts`) `[medido]`:
 |---|---|---|---|---|---|---|---|
 | Phosphor fill | 1512 | 38,8 | 75,1 | 96,3 | 115,5 | 129,1 | 150,4 |
 | Phosphor regular | 37 pares | 11,8 | 32,9 | 40,2 | 52,3 | 60,0 | 65,4 |
-| Ori v2 | 38 | 28,2 | 55,8 | 71,5 | 97,2 | 121,6 | 133,2 |
+| Ori v2 | 108 | 35,5 | 55,4 | 71,4 | 95,3 | 121,6 | 136,0 |
 
 A comparação conceito a conceito (37 pares: `home`↔`house`, `search`↔`magnifying-glass`, `highlighter`↔`highlighter`, …) dá razão Ori/fill **p50 0,87**, mínimo 0,27 (`check`) e máximo 2,16 (`fit-page`), já com o envelope crescido. Antes do envelope a mesma mediana era 0,84 — crescer a caixa até o tamanho do Phosphor levou a tinta junto, que é a prova de que régua e envelope contavam a mesma história: o ícone não era leve, era pequeno.
 
-Isso é folga, não defeito: a 16 px nenhum ícone nosso desaparece ao lado do equivalente. Não engordamos por régua — o peso subiu onde a caixa subiu, e o ícone mais pesado do conjunto (133,2) fica longe do máximo do `fill` (150,4), com a mediana do Ori (71,5) abaixo do p25 do `fill` (75,1).
+Isso é folga, não defeito: a 16 px nenhum ícone nosso desaparece ao lado do equivalente. Não engordamos por régua — o peso subiu onde a caixa subiu, e o ícone mais pesado do conjunto (136,0) fica longe do máximo do `fill` (150,4), com a mediana do Ori (71,4) abaixo do p25 do `fill` (75,1).
 
 ### Espessura: os dois números novos
 
 Duas medidas entraram para o julgamento de "lê a 16 px" parar de depender do dump ASCII `[medido]`:
 
-| Medida | O que é | Faixa hoje (84 ícones) | Piso |
+| Medida | O que é | Faixa hoje (108 ícones) | Piso |
 |---|---|---|---|
-| `minBand` | espessura geométrica do plano **ou do recorte** mais fino: maior disco inscrito, em unidades | 1,0 (`continuous`, `page-minus`, `print`) – 6,5 (`circle`) | < 1,0 reprova |
+| `minBand` | espessura geométrica do plano **ou do recorte** mais fino: maior disco inscrito, em unidades | 1,0 (`continuous`, `print`, `print-range`, `print-color`) – 6,5 (`circle`) | < 1,0 reprova |
 | `dominance` | área do maior bloco de tinta sobre a tinta total, no raster de 16 px | 0,18 (`drag-handle`) – 0,91 (`page-number`) | informativa |
 
 `minBand` mede intenção de desenho, não percepção: um plano de 2 unidades lê como 2 unidades. O defeito que o `page-rotate` tinha não era espessura — o anel tinha 2,3 unidades — era **contraste**: um anel claro (1,00) de 1,2–1,4 px sobre uma página na sombra (0,78), dois tons vizinhos separados por 0,22 de alfa. O olho não separa material de furo quando o passo de alfa é esse e a faixa é de um pixel. Por isso o desenho novo é um arco de sombra (0,78) sobre o papel vazio, com a página em 0,56 por dentro: o passo é 0,78, não 0,22. As duas medidas **não** pegam esse caso; quem pega é o olho na folha de contato a 16 px, e é para isso que ela existe.
