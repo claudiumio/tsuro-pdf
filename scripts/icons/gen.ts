@@ -995,8 +995,8 @@ const DEBT_INK = new Set([
   "panel-right", // 72,1 → teto 65,3 de nav
   "external-link", // 69,3 → teto 65,3 de nav
   "more-vertical", // 13,2 → piso 21,8 de nav
-  "page-rotate", // 41,5 → piso 50,8 de page
-  "page-crop", // 47,2 → piso 50,8 de page
+  "page-rotate", // 41,5 → piso 53,0 de page
+  "page-crop", // 47,2 → piso 53,0 de page
 ]);
 // Vão abaixo do piso de 1,5: valor medido → 1,5.
 const DEBT_BAND = new Set([
