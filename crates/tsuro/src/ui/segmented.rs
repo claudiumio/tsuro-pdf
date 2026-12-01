@@ -469,6 +469,33 @@ mod tests {
         Metrics::for_platform(Platform::MacOs)
     }
 
+    fn luma(color: Color) -> f32 {
+        fn channel(v: f32) -> f32 {
+            if v <= 0.039_28 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b)
+    }
+
+    fn contrast(a: Color, b: Color) -> f32 {
+        let (x, y) = (luma(a), luma(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    /// Fundo do trilho de uma variante, direto do `track_style` — a mesma
+    /// fonte que o `view()` pinta, em vez de um mapa repetido no teste.
+    fn track_background(t: Tokens, variant: Variant) -> Color {
+        let style =
+            track_style(t, variant, spec(variant, Size::Regular, mac()))(&iced::Theme::Light);
+        match style.background {
+            Some(Background::Color(color)) => color,
+            _ => unreachable!("o trilho tem fundo"),
+        }
+    }
+
     fn win() -> Metrics {
         Metrics::for_platform(Platform::Windows)
     }
@@ -611,6 +638,23 @@ mod tests {
             style.background,
             Some(Background::Color(Color::TRANSPARENT))
         );
+    }
+
+    /// Banda do desabilitado contra a superfície da pílula: entre 1,4:1 e
+    /// 1,9:1. Abaixo disso o glifo some (vira ausente, não apagado); acima, o
+    /// controle parece que ainda funciona. WCAG isenta controle desabilitado
+    /// do piso de 3:1, então a banda é a regra — medida hoje em 1,47:1 no
+    /// claro e 1,80:1 no escuro.
+    #[test]
+    fn disabled_pager_arrow_stays_inside_the_faint_band() {
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = Tokens::for_theme(theme, Lang::Pt);
+            let ratio = contrast(t.faint, track_background(t, Variant::Pill));
+            assert!(
+                (1.4..=1.9).contains(&ratio),
+                "{theme:?}: `faint` sobre a pílula em {ratio:.2}:1, fora da banda 1,4–1,9"
+            );
+        }
     }
 
     /// O tom é opt-in: grupo nenhum muda de cor sem pedir. A barra pede
