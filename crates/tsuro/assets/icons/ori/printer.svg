@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
   <!-- Ori · printer · print · grade 16 · planos 1.00/0.78/0.56 -->
-  <path opacity="0.78" d="M5.4 1.8L12.6 1.8L12.6 6.6L5.4 6.6Z"/>
-  <path fill-rule="evenodd" d="M2 4.8L14 4.8L14 12.2L2 12.2ZM4.2 7.2L11.8 7.2L11.8 9.2L4.2 9.2Z"/>
-  <path d="M4.6 11L11.4 11L11.4 14.4L4.6 14.4Z"/>
+  <path opacity="0.78" d="M5.6 1.6L12.6 1.6L12.6 5.8L5.6 5.8Z"/>
+  <path fill-rule="evenodd" d="M2.2 4.8L13.8 4.8L13.8 11.2L2.2 11.2ZM3.8 6.4L12.2 6.4L12.2 9.4L3.8 9.4Z"/>
+  <path d="M4.6 10.6L11.4 10.6L11.4 14.2L4.6 14.2Z"/>
 </svg>
