@@ -8,6 +8,7 @@ pub mod positions;
 pub mod prefs;
 pub mod search;
 pub mod session;
+pub mod ui;
 pub mod view;
 
 pub(crate) mod engine;
