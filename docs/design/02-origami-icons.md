@@ -139,6 +139,12 @@ Duas medidas entraram para o julgamento de "lê a 16 px" parar de depender do du
 
 `minBand` mede intenção de desenho, não percepção: um plano de 2 unidades lê como 2 unidades. O defeito que o `page-rotate` tinha não era espessura — o anel tinha 2,3 unidades — era **contraste**: um anel claro (1,00) de 1,2–1,4 px sobre uma página na sombra (0,78), dois tons vizinhos separados por 0,22 de alfa. O olho não separa material de furo quando o passo de alfa é esse e a faixa é de um pixel. Por isso o desenho novo é um arco de sombra (0,78) sobre o papel vazio, com a página em 0,56 por dentro: o passo é 0,78, não 0,22. As duas medidas **não** pegam esse caso; quem pega é o olho na folha de contato a 16 px, e é para isso que ela existe.
 
+### O raster é a régua; o analítico é pré-filtro
+
+Duas implementações da mesma medida discordavam: o `measure()` analítico (8×8 amostras por pixel) e o raster do navegador a 16 px (`bench.ts`). No `page-minus` eram 137,9 contra **141,9** — o ícone estava acima do portão de 140 no número que o app enxerga. Decisão de 01/12: **o raster mede, o analítico orienta**.
+
+`scripts/icons/raster.ts` é o módulo único: `gen.ts` e `bench.ts` chamam o mesmo código, então não existe port divergente. O `gen.ts` mede no navegador o SVG que o código gerou — não o arquivo em disco, que no `--check` é conferido byte a byte contra o gerado — e é esse número que passa ou não no portão de tinta; o analítico continua impresso ao lado (`an`) e uma diferença acima de 15% reprova, porque significa que um dos dois está medindo outra coisa. Hoje a diferença fica entre −5,7% (`eraser`) e +9,1% (`chevron-left`, `chevron-right`) no conjunto de 84, o que não muda nenhuma decisão — é justamente o ruído de amostragem que o raster não tem.
+
 ### Pares que não medem contra o `fill`
 
 Nove dos 37 pares ficam fora da mediana porque o `-fill` do Phosphor, neles, não é o mesmo desenho preenchido e sim um **distintivo**: um retângulo de 12 × 12 com canto de 1 unidade e o glifo vazado dentro (`M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208…`). Medir o nosso plano contra ele mede o distintivo, não o ícone. O comparador honesto, um por um:
