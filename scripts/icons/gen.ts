@@ -706,6 +706,34 @@ ICONS["print"] = [
   holed(1, [[3.2, 6], [12.8, 6], [14, 7.2], [14, 12], [2, 12], [2, 7.2]], slot(4, 8.25, 13, 9.95)),
 ];
 
+/** Impressora: folha entrando na dobra, corpo com a fenda de saída e a bandeja na frente. */
+ICONS["printer"] = [
+  poly(2, [5.4, 1.6], [12.6, 1.6], [12.6, 6.6], [5.4, 6.6]),
+  holed(1, [[2, 4.8], [14, 4.8], [14, 12.2], [2, 12.2]], slot(4.2, 7.2, 11.8, 9.2)),
+  rect(1, 4.6, 11.0, 11.4, 14.4),
+];
+
+/** Intervalo: página com o colchete do trecho escolhido, em dobra. */
+ICONS["print-range"] = [
+  ...leaf(2.6, 2, 13.4, 14, 2.6),
+  rect(2, 4.2, 4.8, 6.2, 11.2),
+  rect(2, 6.2, 4.8, 8.8, 6.8),
+  rect(2, 6.2, 9.2, 8.8, 11.2),
+];
+
+/** Prévia: página pequena dentro do quadro. */
+ICONS["print-preview"] = [
+  holed(1, [[1.6, 2.2], [14.4, 2.2], [14.4, 13.8], [1.6, 13.8]], slot(3.2, 3.8, 12.8, 12.2)),
+  ...leaf(5.4, 6.0, 10.6, 10.6, 1.8),
+];
+
+/** Cópias: três folhas em pilha, a da frente na luz. */
+ICONS["copies"] = [
+  poly(2, [6.6, 2.2], [13.6, 2.2], [13.6, 9.0], [11.8, 9.0], [11.8, 4.0], [6.6, 4.0]),
+  ...leaf(2, 4.6, 10.0, 12.4, 2.0),
+  rect(1, 3.4, 12.4, 11.0, 14.2),
+];
+
 /** Escudo: silhueta dobrada ao meio, metade esquerda na luz. */
 ICONS["shield"] = [
   poly(2, [8, 1.6], [13.6, 3.4], [13.6, 8.6], [8, 14.4], [2.4, 8.6], [2.4, 3.4]),
@@ -975,7 +1003,7 @@ const INK_RANGE: Record<string, [number, number] | null> = {
   overflow: null, // n=2, provisória
   page: [53.0, 158.9], // n=15, mediana 105.9
   sign: [41.0, 123.1], // n=11, mediana 82.1
-  print: null, // n=1, provisória
+  print: [49.2, 147.5], // n=5, mediana 98.3
   search: null, // n=1, provisória
   shape: null, // n=1, provisória
   status: [47.1, 141.4], // n=9, mediana 94.3
