@@ -5,8 +5,9 @@
 //! conteúdo e a divisão proporcional ao rótulo (a lição da aba "Marcações":
 //! partes iguais cortam o rótulo mais longo).
 //!
-//! O chamador passa o conteúdo (texto ou ícone, nunca os dois — spec §5) e a
-//! mensagem; raio, altura, padding, separador e cor de estado saem daqui.
+//! O chamador passa o conteúdo (texto ou ícone, nunca os dois — spec §5), a
+//! mensagem e, quando os vizinhos são de acento, o tom; raio, altura, padding,
+//! separador e cor de estado saem daqui.
 
 use iced::widget::text::Wrapping;
 use iced::widget::{button, container, row, text, Space};
@@ -15,6 +16,7 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Shado
 use crate::kiri::{
     self, control_height, radius, ControlHeight, Metrics, Radius, TextKind, TextStyle, Tokens,
 };
+use crate::ui::button::Tone;
 use crate::ui::{centered, Size, State};
 
 /// Onde o segmentado vive. O lugar decide trilho, raio e cor do selecionado;
@@ -41,20 +43,24 @@ pub enum Width {
     Fill,
 }
 
-/// Conteúdo de um segmento (spec §5: texto ou ícone, nunca os dois).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Content<'a> {
+/// Conteúdo de um segmento. Texto e ícone são exclusivos (spec §5); `Custom`
+/// é a saída para o que o componente não sabe compor — o rótulo estático do
+/// zoom, o botão de marcar com ícone, rótulo e tecla — e mantém com ele a
+/// moldura, o trilho e a cor de estado.
+pub enum Content<'a, M> {
     Text(String),
     Icon(&'a str),
+    Custom(Element<'a, M>),
 }
 
-/// Um segmento: conteúdo, mensagem, seleção, foco e a prévia de estado.
+/// Um segmento: conteúdo, mensagem, seleção, foco, tom e a prévia de estado.
 pub struct Item<'a, M> {
-    content: Content<'a>,
+    content: Content<'a, M>,
     message: Option<M>,
     selected: bool,
     focus: bool,
     preview: Option<State>,
+    tone: Tone,
     tooltip: Option<String>,
 }
 
@@ -67,15 +73,31 @@ impl<'a, M> Item<'a, M> {
         Self::new(Content::Icon(name))
     }
 
-    fn new(content: Content<'a>) -> Self {
+    /// Conteúdo montado pelo chamador. Sem mensagem é rótulo estático dentro
+    /// do trilho; com mensagem é um botão como os outros, com o mesmo trilho
+    /// e a mesma tabela de estado.
+    pub fn custom(element: impl Into<Element<'a, M>>) -> Self {
+        Self::new(Content::Custom(element.into()))
+    }
+
+    fn new(content: Content<'a, M>) -> Self {
         Self {
             content,
             message: None,
             selected: false,
             focus: false,
             preview: None,
+            tone: Tone::Neutral,
             tooltip: None,
         }
+    }
+
+    /// Tom do ícone ou rótulo. O padrão é `Neutral` (`ink`); `Accent` é para
+    /// quando os vizinhos são de acento — na barra, onde o desabilitado
+    /// (`faint`) precisa de um habilitado claramente diferente dele.
+    pub fn tone(mut self, tone: Tone) -> Self {
+        self.tone = tone;
+        self
     }
 
     pub fn selected(mut self, selected: bool) -> Self {
@@ -108,6 +130,19 @@ impl<'a, M> Item<'a, M> {
     pub fn preview(mut self, state: State) -> Self {
         self.preview = Some(state);
         self
+    }
+
+    /// Sem mensagem o segmento não faz nada e nasce desabilitado — é assim que
+    /// a seta do pager fica `faint` no limite do documento.
+    fn disabled(&self) -> bool {
+        matches!(self.preview, Some(State::Disabled))
+            || (self.preview.is_none() && self.message.is_none())
+    }
+
+    /// A cor que o `view()` desenha no conteúdo. Exposta ao crate para o
+    /// chamador medir o estado que montou, sem abrir o widget.
+    pub(crate) fn content_color(&self, tokens: Tokens, variant: Variant) -> Color {
+        content_color(tokens, variant, self.selected, self.disabled(), self.tone)
     }
 }
 
@@ -233,19 +268,19 @@ fn item_element<'a, M: Clone + 'static>(
     spec: Spec,
     item: Item<'a, M>,
 ) -> Element<'a, M> {
+    let color = item.content_color(tokens, variant);
+    let disabled = item.disabled();
     let Item {
         content,
         message,
         selected,
         focus,
         preview,
+        tone,
         tooltip,
     } = item;
     let style = kiri::text_style(TextKind::Body, selected);
-    let disabled =
-        matches!(preview, Some(State::Disabled)) || (preview.is_none() && message.is_none());
-    let color = content_color(tokens, variant, selected, disabled);
-    let (body, weight, padding): (Element<'a, M>, u16, Padding) = match &content {
+    let (body, weight, padding): (Element<'a, M>, u16, Padding) = match content {
         Content::Text(label) => (
             text(label.clone())
                 .size(style.size)
@@ -261,6 +296,14 @@ fn item_element<'a, M: Clone + 'static>(
             kiri::ori_icon(name, spec.icon, color),
             1,
             centered(spec.item, spec.icon),
+        ),
+        Content::Custom(element) => (
+            container(element)
+                .height(Length::Fixed(spec.item))
+                .align_y(Alignment::Center)
+                .into(),
+            1,
+            Padding::from([0.0, spec.h_pad]),
         ),
     };
     let widget = button(body)
@@ -278,18 +321,15 @@ fn item_element<'a, M: Clone + 'static>(
                 spec,
                 selected,
                 matches!(state, State::Focus),
+                tone,
                 state.status(),
             )
         }),
         None => widget.style(move |_theme: &iced::Theme, status: button::Status| {
-            paint(tokens, variant, spec, selected, focus, status)
+            paint(tokens, variant, spec, selected, focus, tone, status)
         }),
     };
-    let handler = if matches!(preview, Some(State::Disabled)) {
-        None
-    } else {
-        message
-    };
+    let handler = if disabled { None } else { message };
     let element: Element<'a, M> = widget.on_press_maybe(handler).into();
     match tooltip {
         Some(label) => crate::ui::tooltip::tip(
@@ -302,10 +342,16 @@ fn item_element<'a, M: Clone + 'static>(
     }
 }
 
-fn content_color(tokens: Tokens, variant: Variant, selected: bool, disabled: bool) -> Color {
+fn content_color(
+    tokens: Tokens,
+    variant: Variant,
+    selected: bool,
+    disabled: bool,
+    tone: Tone,
+) -> Color {
     if disabled {
         tokens.faint
-    } else if selected && variant == Variant::Pill {
+    } else if tone == Tone::Accent || (selected && variant == Variant::Pill) {
         tokens.accent
     } else {
         tokens.ink
@@ -355,6 +401,7 @@ fn paint(
     spec: Spec,
     selected: bool,
     focus: bool,
+    tone: Tone,
     status: button::Status,
 ) -> button::Style {
     use button::Status;
@@ -392,7 +439,7 @@ fn paint(
     };
     button::Style {
         background: Some(Background::Color(background)),
-        text_color: content_color(tokens, variant, selected, disabled),
+        text_color: content_color(tokens, variant, selected, disabled, tone),
         border,
         shadow: Shadow::default(),
     }
@@ -467,10 +514,26 @@ mod tests {
     fn selected_uses_the_variant_surface_and_pill_uses_the_accent_tint() {
         let t = Tokens::for_theme(Theme::Dark, Lang::Pt);
         let spec = spec(Variant::Track, Size::Regular, mac());
-        let selected = paint(t, Variant::Track, spec, true, false, button::Status::Active);
+        let selected = paint(
+            t,
+            Variant::Track,
+            spec,
+            true,
+            false,
+            Tone::Neutral,
+            button::Status::Active,
+        );
         assert_eq!(selected.background, Some(Background::Color(t.elevated)));
 
-        let pill = paint(t, Variant::Pill, spec, true, false, button::Status::Active);
+        let pill = paint(
+            t,
+            Variant::Pill,
+            spec,
+            true,
+            false,
+            Tone::Neutral,
+            button::Status::Active,
+        );
         assert_eq!(pill.background, Some(Background::Color(t.accent_bg)));
         assert_eq!(pill.text_color, t.accent);
     }
@@ -485,10 +548,19 @@ mod tests {
             spec,
             false,
             false,
+            Tone::Neutral,
             button::Status::Hovered,
         );
         assert_eq!(hover.background, Some(Background::Color(t.hover)));
-        let focus = paint(t, Variant::Sheet, spec, false, true, button::Status::Active);
+        let focus = paint(
+            t,
+            Variant::Sheet,
+            spec,
+            false,
+            true,
+            Tone::Neutral,
+            button::Status::Active,
+        );
         assert_eq!(focus.border.color, t.accent);
         assert_eq!(focus.border.width, 2.0);
     }
@@ -504,6 +576,85 @@ mod tests {
         assert_eq!(style.border.radius, 3.0.into());
     }
 
+    /// Seta do pager no limite do documento: sem mensagem o segmento nasce
+    /// desabilitado e o conteúdo vai a `faint` — o mesmo tom do `paint` no
+    /// estado `Disabled`, para a seta parecer morta sem sumir.
+    #[test]
+    fn disabled_segment_fades_the_content_to_faint() {
+        let t = Tokens::for_theme(Theme::Dark, Lang::Pt);
+        assert_eq!(
+            content_color(t, Variant::Pill, false, true, Tone::Neutral),
+            t.faint
+        );
+        assert_eq!(
+            content_color(t, Variant::Pill, false, false, Tone::Neutral),
+            t.ink,
+            "sem o desabilitado o ícone continua em `ink`"
+        );
+        assert_eq!(
+            content_color(t, Variant::Pill, false, true, Tone::Accent),
+            t.faint,
+            "o tom do acento não vence o desabilitado: o limite fica `faint`"
+        );
+        let spec = spec(Variant::Pill, Size::Regular, mac());
+        let style = paint(
+            t,
+            Variant::Pill,
+            spec,
+            false,
+            false,
+            Tone::Neutral,
+            button::Status::Disabled,
+        );
+        assert_eq!(style.text_color, t.faint);
+        assert_eq!(
+            style.background,
+            Some(Background::Color(Color::TRANSPARENT))
+        );
+    }
+
+    /// O tom é opt-in: grupo nenhum muda de cor sem pedir. A barra pede
+    /// `Accent` porque o desabilitado (`faint`) precisa de um habilitado que
+    /// se leia como outra coisa.
+    #[test]
+    fn content_tone_defaults_to_ink_and_accent_is_opt_in() {
+        let t = Tokens::for_theme(Theme::Light, Lang::Pt);
+        assert_eq!(
+            Item::<()>::text("Páginas")
+                .on_press(())
+                .content_color(t, Variant::Track),
+            t.ink
+        );
+        assert_eq!(
+            Item::<()>::text("Páginas")
+                .on_press(())
+                .content_color(t, Variant::Pill),
+            t.ink
+        );
+        assert_eq!(
+            Item::<()>::icon("minus")
+                .on_press(())
+                .tone(Tone::Accent)
+                .content_color(t, Variant::Pill),
+            t.accent
+        );
+        assert_eq!(
+            Item::<()>::icon("minus")
+                .on_press(())
+                .tone(Tone::Accent)
+                .content_color(t, Variant::Track),
+            t.accent,
+            "o tom vale no trilho também, não só na pílula"
+        );
+        assert_eq!(
+            Item::<()>::icon("minus")
+                .tone(Tone::Accent)
+                .on_press_maybe(None)
+                .content_color(t, Variant::Pill),
+            t.faint
+        );
+    }
+
     #[test]
     fn every_state_builds_the_segment() {
         let t = Tokens::for_theme(Theme::Light, Lang::Pt);
@@ -514,7 +665,11 @@ mod tests {
             State::Focus,
             State::Disabled,
         ] {
-            let items = vec![Item::text("Páginas").preview(state)];
+            let items = vec![
+                Item::text("Páginas").preview(state),
+                Item::custom(container(text("100%")).padding(Padding::from([0.0, 6.0])))
+                    .on_press(()),
+            ];
             let _: Element<'_, ()> = segmented(t, Variant::Track, items).view();
         }
     }
