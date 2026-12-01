@@ -823,27 +823,30 @@ const INK_RANGE: Record<string, [number, number] | null> = {
  * a regra reprova hoje. A lista é catraca — sai daqui quando o ícone for
  * redesenhado, e a auditoria reprova se um nome listado passar a passar.
  */
-// A leva 4 entrou antes da régua existir: estes quatro ficam medidos e reprovados
-// contra a faixa de 104, para a correção ser revisão de categoria ou de desenho,
-// e nunca perdão.
+// Dívida só para desenho anterior à régua, e cada linha diz quanto falta para sair:
+// valor medido a 16 px → alvo. Desenho novo entra conforme ou não entra, nunca aqui.
 const DEBT_INK = new Set([
-  "highlighter",
-  "pencil",
-  "swatch",
-  "home",
-  "more",
-  "panel-left",
-  "panel-right",
-  "external-link",
-  "more-vertical",
-  "page-rotate",
-  "page-crop",
-  "download",
-  "upload",
-  "pin",
-  "keyboard",
+  "swatch", // 125,3 → teto 107,3 de annotate
+  "home", // 103,5 → teto 65,3 de nav
+  "more", // 12,8 → piso 21,8 de nav
+  "panel-left", // 72,2 → teto 65,3 de nav
+  "panel-right", // 72,1 → teto 65,3 de nav
+  "external-link", // 69,3 → teto 65,3 de nav
+  "more-vertical", // 13,2 → piso 21,8 de nav
+  "page-rotate", // 41,5 → piso 50,8 de page
+  "page-crop", // 47,2 → piso 50,8 de page
+  "download", // 40,9 → piso 48,5 de file (leva 4)
+  "upload", // 40,9 → piso 48,5 de file (leva 4)
+  "pin", // 34,7 → piso 48,5 de file (leva 4)
+  "keyboard", // 91,8 → teto 87,2 de action (leva 4)
 ]);
-const DEBT_BAND = new Set(["check", "continuous", "page-plus", "print"]);
+// Vão abaixo do piso de 1,5: valor medido → 1,5.
+const DEBT_BAND = new Set([
+  "check", // 1,2 → 1,5
+  "continuous", // 1,0 → 1,5
+  "page-plus", // 1,4 → 1,5
+  "print", // 1,0 → 1,5
+]);
 
 /**
  * Distância do limite em que a auditoria avisa em vez de decidir: um ícone a

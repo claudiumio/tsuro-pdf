@@ -223,7 +223,7 @@ Nenhum plano nem recorte abaixo de **1,5 unidade**; o alvo publicado é **2,0**.
 
 ### Dívida aberta
 
-A régua entrou em 01/12/2026 e reprovou o que já estava mergeado: **15 ícones fora da faixa de tinta** e **4 abaixo do vão**. Quatro desses quinze são da leva 4, que entrou antes de a régua existir — `download` e `upload` em 40,9 e `pin` em 34,7 contra o piso 48,5 da categoria `file`, e o `keyboard` em 91,8 contra o teto 87,2 de `action`. Eles ficam numa lista de dívida no `gen.ts`, e a lista é catraca — o ícone sai dela quando é revisado, e a auditoria reprova se um nome listado passar a passar. Nenhum desenho novo entra devendo.
+A régua entrou em 01/12/2026 e reprovou o que já estava mergeado: **15 ícones fora da faixa de tinta** e **4 abaixo do vão**. Quatro desses quinze são da leva 4, que entrou antes de a régua existir — `download` e `upload` em 40,9 e `pin` em 34,7 contra o piso 48,5 da categoria `file`, e o `keyboard` em 91,8 contra o teto 87,2 de `action`. Eles ficam numa lista de dívida no `gen.ts`, e cada linha diz o que falta — o valor medido e o alvo, `pin` de 34,7 até o piso 48,5 de `file`. A lista é catraca: o ícone sai dela quando é revisado, a auditoria reprova se um nome listado passar a passar, e **dívida só vale para desenho anterior à régua** — desenho novo entra conforme ou não entra, e pedido para aliviar pela dívida é recusado. Os quatro da leva 4 são o lote seguinte à leva 6 e vêm antes do `rotate`.
 
 ## 8. Pipeline
 
