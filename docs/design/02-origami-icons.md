@@ -80,7 +80,7 @@ O desenho é uma pilha de planos translúcidos. Isso tem duas consequências que
 
 **Três)** Buraco é sempre `evenodd`, nunca um plano pintado por cima. O corte com a cor de fundo some no tema claro ou escuro; o corte `H` mostra o papel de trás em qualquer tema.
 
-O medidor (`scripts/icons/lib.ts`) rasteriza cada ícone a 8×8 por pixel e reprova cinco coisas: emenda suja (`paintError > 0.05`), tinta fora da faixa, detalhe abaixo de 1 unidade (`minFeature`), espessura de bloco abaixo de 1 unidade (`minBand`) e envelope mediano abaixo do piso. Hoje os 64 desenhos passam limpos.
+O medidor (`scripts/icons/lib.ts`) rasteriza cada ícone a 8×8 por pixel e reprova cinco coisas: emenda suja (`paintError > 0.05`), tinta fora da faixa, detalhe abaixo de 1 unidade (`minFeature`), espessura de bloco abaixo de 1 unidade (`minBand`) e envelope mediano abaixo do piso. Hoje os 84 desenhos passam limpos.
 
 ## 5. Taxonomia
 
@@ -89,7 +89,7 @@ O medidor (`scripts/icons/lib.ts`) rasteriza cada ícone a 8×8 por pixel e repr
 | Categoria | Cobre | Exemplos desenhados |
 |---|---|---|
 | `nav` | chrome, navegação, direção | home, chevrons, setas, painéis, menu, link, tela cheia — 19 de 19 desenhados |
-| `file` | arquivo e biblioteca | folder, folder-open, file-text, page-single, pages, continuous, copy |
+| `file` | arquivo e biblioteca | folder, folder-open, file, file-text, file-plus, file-image, save, save-as, open, recent, bookmark, archive, download/upload, duplicate, pin — 20 de 20 desenhados |
 | `page` | documento e leitura | page-single, pages, continuous, miniaturas, primeiro/último, recorte, dividir, juntar, selecionar — 14 de 14 desenhados |
 | `view` | zoom e página | fit-page, fit-width, rotate |
 | `annotate` | anotação | highlighter, underline, strike, note, text-box |
@@ -99,9 +99,9 @@ O medidor (`scripts/icons/lib.ts`) rasteriza cada ícone a 8×8 por pixel e repr
 | `sign` | assinatura e segurança | signature, shield, lock |
 | `status` | estado e aviso | warning, info, check, x |
 | `shape` | objetos e formas | circle, plus, minus |
-| `action` | ações genéricas | save, trash, bookmark, settings |
+| `action` | ações genéricas | check, x, mais, menos, refresh, help, keyboard, sun, moon, share, flag, settings — 12 de 12 desenhados |
 
-O catálogo tem 145 nomes: 38 `drawn` e o resto `pending` — nome reservado, sem traço, para não inventarmos grafia no meio de uma tela. Nome é kebab-case e igual ao arquivo, sempre.
+O catálogo tem 145 nomes: 84 `drawn` e 61 `pending` — nome reservado, sem traço, para não inventarmos grafia no meio de uma tela. Nome é kebab-case e igual ao arquivo, sempre.
 
 Um nome novo entra `pending` no catálogo, é desenhado, e só então vira `drawn`. Nunca o contrário.
 
