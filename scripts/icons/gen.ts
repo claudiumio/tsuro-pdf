@@ -853,7 +853,11 @@ const DEBT_BAND = new Set([
  * 0,1 px² do piso está sendo julgado por ruído de raster, e a saída é revisar a
  * categoria ou o limite — nunca ajustar o desenho até passar.
  */
-const EDGE_MARGIN = 2.0;
+// Margem de fronteira proporcional ao limite: 5% dele, com piso de 1,0 px².
+// O ruído medido do raster é 0,3 px² entre rodadas do mesmo desenho, então o
+// piso mantém a margem em ~3x o ruído mesmo numa categoria de tinta baixa, e os
+// 5% mantêm a mesma folga relativa em ícones de escalas diferentes.
+const inkMargin = (limit: number) => Math.max(0.05 * limit, 1.0);
 const EDGE_MARGIN_BAND = 0.2;
 
 /** Teto da diferença entre o analítico e o raster: acima disso um dos dois está mentindo. */
@@ -965,13 +969,13 @@ function main(): void {
     const category = known.get(name)?.category ?? "";
     const range = INK_RANGE[category];
     if (range === undefined) errs.push(`${name}: categoria "${category}" sem faixa no INK_RANGE`);
-    if (range && (Math.abs(r.ink - range[0]) <= EDGE_MARGIN || Math.abs(r.ink - range[1]) <= EDGE_MARGIN)) {
+    if (range && (Math.abs(r.ink - range[0]) <= inkMargin(range[0]) || Math.abs(r.ink - range[1]) <= inkMargin(range[1]))) {
       nearEdge.push(`${name}: tinta ${r.ink.toFixed(1)} a ${Math.min(Math.abs(r.ink - range[0]), Math.abs(r.ink - range[1])).toFixed(1)} do limite ${range[0]}–${range[1]}`);
     }
     if (range && (r.ink < range[0] || r.ink > range[1])) {
       const off = r.ink < range[0] ? range[0] - r.ink : r.ink - range[1];
       if (DEBT_INK.has(name)) debtInk.push(name);
-      else if (off > EDGE_MARGIN) {
+      else if (off > inkMargin(r.ink < range[0] ? range[0] : range[1])) {
         errs.push(`${name}: tinta ${r.ink.toFixed(1)} fora da faixa da categoria ${range[0]}–${range[1]}`);
       }
     }
