@@ -237,6 +237,12 @@ function main(): void {
           g.imageSmoothingEnabled = false;
           g.drawImage(off, 0, 0, S * Z, S * Z);
         };
+        img.onerror = () => {
+          const g = c.getContext("2d");
+          g.fillStyle = "#c0392b";
+          g.fillRect(0, 0, S * Z, S * Z);
+          document.body.dataset.rasterFailed = String(Number(document.body.dataset.rasterFailed ?? 0) + 1);
+        };
         img.src = c.dataset.src;
       }
     </script>`;
