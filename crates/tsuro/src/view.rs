@@ -27,6 +27,8 @@ use crate::session::{
     SettingsSection, Signatures, Tabs, UpdateState, ViewMode, Zoom, ZoomFactor, ANNOT_ROW,
     DOC_PAD_BOTTOM, DOC_PAD_TOP, DOC_PAD_X, PAGES_PANEL_W, SIG_PANEL_W, THUMB_ROW,
 };
+use crate::ui::button::Tone;
+use crate::ui::segmented::{segmented, Item as SegmentItem, Variant as SegVariant};
 
 /// Altura da faixa de ferramentas (spec §5). No macOS é a barra unificada,
 /// `kiri::Metrics::bar_height` (botão + respiro em cima e embaixo); nas outras
@@ -326,25 +328,37 @@ fn control_active(
         .style(control_style(t, active))
 }
 
-/// Ícone dos botões da barra: o alvo do botão menos 12 de padding (16 no
-/// macOS). Os segmentos usam o mesmo tamanho: 24 de conteúdo, 16 de ícone.
-fn bar_icon() -> f32 {
-    kiri::Metrics::current().icon()
-}
-
-/// Botão-ícone 28×28 da barra (casa, abrir, painéis, ⋯).
+/// Botão-ícone da barra (casa, abrir, painéis, ⋯): alvo, pílula, ícone e a
+/// pintura de estado saem do `ui::button::bar`; o chamador diz só o ícone, se
+/// está ativo e o que acontece no clique.
 fn bar_button(
     t: Tokens,
-    file: &str,
+    file: &'static str,
     active: bool,
-) -> iced::widget::button::Button<'static, Message> {
-    button(kiri::ori_icon(file, bar_icon(), t.accent))
-        .padding(6)
-        .style(kiri::bar_btn_style(t, active))
+    message: Message,
+) -> Element<'static, Message> {
+    crate::ui::button::bar(t, file)
+        .selected(active)
+        .on_press(message)
+        .view()
+}
+
+/// Mensagem das setas do pager: `None` no limite do documento, para a seta
+/// nascer desabilitada — "anterior" na primeira página, "próxima" na última
+/// (e as duas com uma página só). `page` é 0-based, como `PageNo`.
+fn pager_message(total: u32, page: PageNo, next: bool) -> Option<Message> {
+    if (next && page.index() + 1 >= total) || (!next && page.index() == 0) {
+        return None;
+    }
+    Some(Message::Nav(if next {
+        NavCmd::Next
+    } else {
+        NavCmd::Previous
+    }))
 }
 
 fn seg_icon(file: &str, t: Tokens) -> Element<'static, Message> {
-    kiri::ori_icon(file, bar_icon(), t.accent)
+    kiri::ori_icon(file, kiri::Metrics::current().icon(), t.accent)
 }
 
 /// Botão-ícone dentro de segmentos: o conteúdo do controle (24 no macOS)
@@ -353,58 +367,22 @@ fn control_seg(
     t: Tokens,
     btn: iced::widget::button::Button<'_, Message>,
 ) -> iced::widget::button::Button<'_, Message> {
-    let pad = (kiri::Metrics::current().control - bar_icon()) / 2.0;
+    let icon = kiri::Metrics::current().icon();
+    let pad = (kiri::Metrics::current().control - icon) / 2.0;
     btn.padding(Padding::from([pad, pad]))
         .style(kiri::bar_btn_style(t, false))
 }
 
-/// Dica (tooltip) de ícone/botão: fundo `kiri::tooltip_style`, para o rótulo
-/// não boiar solto sobre o conteúdo (issue reportada nos dois temas).
-/// `snap_within_viewport` já é `true` por padrão no `Tooltip` do iced 0.13 —
-/// a pílula do HUD, perto do rodapé, não é cortada pela borda da janela.
+/// Dica (tooltip) de ícone/botão: a pílula do `ui::tooltip` (19 de altura,
+/// 11/13 w500, padding 3/6, raio 6, gap 6). `snap_within_viewport` já é
+/// `true` por padrão no `Tooltip` do iced 0.13 — a pílula do HUD, perto do
+/// rodapé, não é cortada pela borda da janela.
 fn tip<'a>(
     t: Tokens,
     content: impl Into<Element<'a, Message>>,
-    label: &'static str,
+    label: impl Into<String>,
 ) -> Element<'a, Message> {
-    let style = kiri::tooltip_text_style();
-    tooltip::Tooltip::new(
-        content,
-        container(
-            text(label)
-                .size(style.size)
-                .line_height(style.line_height)
-                .font(style.font()),
-        )
-        .padding(Padding::from([3, 6]))
-        .style(kiri::tooltip_style(t)),
-        tooltip::Position::Bottom,
-    )
-    .gap(6)
-    .into()
-}
-
-/// Dica com texto dinâmico (nome/caminho do documento): mesmo estilo da `tip`.
-fn tip_owned<'a>(
-    t: Tokens,
-    content: impl Into<Element<'a, Message>>,
-    label: String,
-) -> Element<'a, Message> {
-    let style = kiri::tooltip_text_style();
-    tooltip::Tooltip::new(
-        content,
-        container(
-            text(label)
-                .size(style.size)
-                .line_height(style.line_height)
-                .font(style.font()),
-        )
-        .padding(Padding::from([3, 6]))
-        .style(kiri::tooltip_style(t)),
-        tooltip::Position::Bottom,
-    )
-    .gap(6)
-    .into()
+    crate::ui::tooltip::tip(t, content, label, tooltip::Position::Bottom)
 }
 
 /// Texto da dica de identidade: nome inteiro + caminho (abas e pílula).
@@ -419,7 +397,7 @@ fn identity_tip(path: &std::path::Path) -> String {
 fn open_button(t: Tokens) -> Element<'static, Message> {
     tip(
         t,
-        bar_button(t, "folder", false).on_press(Message::PickFile),
+        bar_button(t, "folder", false, Message::PickFile),
         t.lang.pick("Abrir PDF", "Open PDF"),
     )
 }
@@ -429,7 +407,7 @@ fn open_button(t: Tokens) -> Element<'static, Message> {
 fn home_button(t: Tokens, message: Message) -> Element<'static, Message> {
     tip(
         t,
-        bar_button(t, "home", false).on_press(message),
+        bar_button(t, "home", false, message),
         t.lang.pick("Início", "Home"),
     )
 }
@@ -465,7 +443,7 @@ fn update_badge(t: Tokens, update: &UpdateState) -> Option<Element<'static, Mess
 fn settings_button(t: Tokens, open: bool) -> Element<'static, Message> {
     tip(
         t,
-        bar_button(t, "settings", open).on_press(Message::ToggleSettings),
+        bar_button(t, "settings", open, Message::ToggleSettings),
         t.lang.pick("Configurações", "Settings"),
     )
 }
@@ -618,19 +596,19 @@ fn search_nav<'a>(ready: &'a Ready, t: Tokens) -> Element<'a, Message> {
     if !ready.search.hits().is_empty() {
         nav = nav.push(tip(
             t,
-            control_seg(
-                t,
-                button(seg_icon("chevron-left", t)).on_press(Message::SearchPrev),
-            ),
+            crate::ui::button::icon(t, "chevron-left")
+                .tone(Tone::Accent)
+                .on_press(Message::SearchPrev)
+                .view(),
             t.lang
                 .pick("Anterior (Shift+Enter)", "Previous (Shift+Enter)"),
         ));
         nav = nav.push(tip(
             t,
-            control_seg(
-                t,
-                button(seg_icon("chevron-right", t)).on_press(Message::SearchNext),
-            ),
+            crate::ui::button::icon(t, "chevron-right")
+                .tone(Tone::Accent)
+                .on_press(Message::SearchNext)
+                .view(),
             t.lang.pick("Próximo (Enter)", "Next (Enter)"),
         ));
     }
@@ -665,7 +643,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                     .style(kiri::bar_dot_style(t)),
             );
         }
-        let doc_pill = tip_owned(
+        let doc_pill = tip(
             t,
             container(
                 doc_row.push(
@@ -756,32 +734,21 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                 .width(Length::Fixed(total_w))
                 .align_x(Alignment::Center),
                 Space::with_width(Length::Fixed(4.0)),
-                container(
-                    row![
-                        tip(
-                            t,
-                            control_seg(
-                                t,
-                                button(seg_icon("chevron-left", t))
-                                    .on_press(Message::Nav(NavCmd::Previous))
-                            ),
-                            t.lang.pick("Página anterior", "Previous page")
-                        ),
-                        tip(
-                            t,
-                            control_seg(
-                                t,
-                                button(seg_icon("chevron-right", t))
-                                    .on_press(Message::Nav(NavCmd::Next))
-                            ),
-                            t.lang.pick("Próxima página", "Next page")
-                        ),
-                    ]
-                    .spacing(0)
-                    .align_y(Alignment::Center)
+                segmented(
+                    t,
+                    SegVariant::Pill,
+                    vec![
+                        SegmentItem::icon("chevron-left")
+                            .tone(Tone::Accent)
+                            .tooltip(t.lang.pick("Página anterior", "Previous page"))
+                            .on_press_maybe(pager_message(n, ready.visible, false)),
+                        SegmentItem::icon("chevron-right")
+                            .tone(Tone::Accent)
+                            .tooltip(t.lang.pick("Próxima página", "Next page"))
+                            .on_press_maybe(pager_message(n, ready.visible, true)),
+                    ],
                 )
-                .padding(2)
-                .style(kiri::seg_style(t)),
+                .view(),
             ]
             .spacing(2)
             .align_y(Alignment::Center),
@@ -796,18 +763,15 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
         let out = Zoom::Manual(ZoomFactor::new(current / 1.1));
         let into = Zoom::Manual(ZoomFactor::new(current * 1.1));
 
-        let zoom_seg = container(
-            row![
-                tip(
-                    t,
-                    control_seg(
-                        t,
-                        button(seg_icon("minus", t)).on_press(Message::SetZoom(out))
-                    ),
-                    t.lang.pick("Diminuir zoom (-)", "Zoom out (-)")
-                ),
-                tip(
-                    t,
+        let zoom_seg = segmented(
+            t,
+            SegVariant::Pill,
+            vec![
+                SegmentItem::icon("minus")
+                    .tone(Tone::Accent)
+                    .tooltip(t.lang.pick("Diminuir zoom (-)", "Zoom out (-)"))
+                    .on_press(Message::SetZoom(out)),
+                SegmentItem::custom(
                     container(
                         text(format!("{}%", (current * 100.0).round() as i32))
                             .size(body.size)
@@ -816,34 +780,27 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                             .color(t.muted),
                     )
                     .padding(Padding::from([0, 6])),
-                    t.lang.pick("Zoom atual", "Current zoom"),
-                ),
-                tip(
-                    t,
-                    control_seg(
-                        t,
-                        button(seg_icon("plus", t)).on_press(Message::SetZoom(into))
-                    ),
-                    t.lang.pick("Aumentar zoom (+)", "Zoom in (+)")
-                ),
-                tip(
-                    t,
-                    control_seg(
-                        t,
-                        button(seg_icon("fit-width", t)).on_press(Message::SetZoom(Zoom::Width))
-                    ),
-                    t.lang.pick("Ajustar à largura", "Fit width")
-                ),
-            ]
-            .spacing(0)
-            .align_y(Alignment::Center),
+                )
+                .tooltip(t.lang.pick("Zoom atual", "Current zoom")),
+                SegmentItem::icon("plus")
+                    .tone(Tone::Accent)
+                    .tooltip(t.lang.pick("Aumentar zoom (+)", "Zoom in (+)"))
+                    .on_press(Message::SetZoom(into)),
+                SegmentItem::icon("fit-width")
+                    .tone(Tone::Accent)
+                    .tooltip(t.lang.pick("Ajustar à largura", "Fit width"))
+                    .on_press(Message::SetZoom(Zoom::Width)),
+            ],
         )
-        .padding(2)
-        .style(kiri::seg_style(t));
+        .view();
 
         // Copiar/fechar/fit-page vivem no menu ⋯ (`overflow_menu`).
-        let shield =
-            bar_button(t, "shield", ready.signatures_open).on_press(Message::ToggleSignatures);
+        let shield = bar_button(
+            t,
+            "shield",
+            ready.signatures_open,
+            Message::ToggleSignatures,
+        );
         let dot = match &ready.signatures {
             Signatures::Read(analysis) => kiri::worst_check_color(
                 t,
@@ -891,7 +848,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
         let mut right = row![
             tip(
                 t,
-                bar_button(t, "pages", ready.pages_open).on_press(Message::TogglePages),
+                bar_button(t, "pages", ready.pages_open, Message::TogglePages),
                 t.lang.pick("Páginas", "Pages")
             ),
             shield_el,
@@ -903,7 +860,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
         }
         right = right.push(tip(
             t,
-            bar_button(t, "more", ready.overflow_open).on_press(Message::ToggleOverflow),
+            bar_button(t, "more", ready.overflow_open, Message::ToggleOverflow),
             t.lang.pick("Mais opções", "More options"),
         ));
 
@@ -1015,7 +972,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                                 ..button::Style::default()
                             };
                         let mut swatches = row![].spacing(2).align_y(Alignment::Center);
-                        swatches = swatches.push(tip_owned(
+                        swatches = swatches.push(tip(
                             t,
                             button(text(t.lang.pick("padrão", "default")).size(11))
                                 .padding(Padding::from([1, 4]))
@@ -1040,7 +997,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                                     },
                                     ..button::Style::default()
                                 };
-                            swatches = swatches.push(tip_owned(
+                            swatches = swatches.push(tip(
                                 t,
                                 button(Space::with_width(Length::Fixed(14.0)))
                                     .height(Length::Fixed(14.0))
@@ -2951,10 +2908,14 @@ fn settings_header<'a>(settings: &'a SettingsPanel, t: Tokens) -> Element<'a, Me
         ),
         Space::with_width(Length::Fill),
         field,
-        button(kiri::ori_icon("x", bar_icon(), t.muted))
-            .padding(6)
-            .style(kiri::bar_btn_style(t, false))
-            .on_press(Message::ToggleSettings),
+        button(kiri::ori_icon(
+            "x",
+            kiri::Metrics::current().icon(),
+            t.muted
+        ))
+        .padding(6)
+        .style(kiri::bar_btn_style(t, false))
+        .on_press(Message::ToggleSettings),
     ]
     .spacing(8)
     .align_y(Alignment::Center)
@@ -4076,10 +4037,10 @@ fn empty_browser(empty: &EmptyState, tabs_open: bool, t: Tokens) -> Element<'_, 
     if let Some(parent) = empty.parent() {
         folders_head = folders_head.push(tip(
             t,
-            control_seg(
-                t,
-                button(seg_icon("chevron-left", t)).on_press(Message::BrowseTo(parent)),
-            ),
+            crate::ui::button::icon(t, "chevron-left")
+                .tone(Tone::Accent)
+                .on_press(Message::BrowseTo(parent))
+                .view(),
             t.lang.pick("Voltar", "Back"),
         ));
     }
@@ -4336,7 +4297,7 @@ fn home_card<'a>(
     .spacing(8)
     .align_y(Alignment::Center)
     .padding(Padding::from([8, 4]));
-    tip_owned(
+    tip(
         t,
         button(column![preview, footer])
             .width(Length::Fixed(HOME_CARD_W))
@@ -4451,7 +4412,7 @@ fn tab_strip(tabs: &Tabs, t: Tokens) -> Element<'_, Message> {
     for (index, doc) in tabs.docs().iter().enumerate() {
         let label = short_name(doc.source.path());
         let active = tabs.home().is_none() && index == tabs.active_index();
-        let name = tip_owned(
+        let name = tip(
             t,
             button(styled(
                 label,
@@ -6506,6 +6467,50 @@ mod tests {
         assert!(short.chars().count() <= 30);
         assert!(short.contains('…'));
         assert!(short.ends_with(".pdf"), "elipse no meio, fim intacto");
+    }
+
+    /// As setas do pager nascem desabilitadas no limite do documento: sem isso
+    /// o clique na primeira/última página não fazia nada e a seta parecia viva.
+    #[test]
+    fn pager_arrows_disable_at_the_document_limits() {
+        use crate::page::PageNo;
+        use crate::session::{Message, NavCmd};
+        use crate::ui::button::Tone;
+        use crate::ui::segmented::{Item as SegmentItem, Variant as SegVariant};
+        let arrow = |total: u32, page: u32, next: bool| {
+            super::pager_message(total, PageNo::from_index(page), next).map(|m| match m {
+                Message::Nav(NavCmd::Next) => "próxima",
+                Message::Nav(NavCmd::Previous) => "anterior",
+                _ => "outra",
+            })
+        };
+        assert_eq!(arrow(10, 0, false), None, "anterior na primeira página");
+        assert_eq!(arrow(10, 9, true), None, "próxima na última página");
+        assert_eq!(arrow(10, 0, true), Some("próxima"));
+        assert_eq!(arrow(10, 9, false), Some("anterior"));
+        assert_eq!(arrow(1, 0, true), None, "uma página: próxima morta");
+        assert_eq!(arrow(1, 0, false), None, "uma página: anterior morta");
+
+        // O estado tem que se ver: no limite a seta é `faint`, fora dele é o
+        // `accent` dos vizinhos da barra — se as duas ficassem iguais, o
+        // desabilitado não diria nada.
+        let t = settings_tokens();
+        let color = |total: u32, page: u32, next: bool| {
+            SegmentItem::icon(if next {
+                "chevron-right"
+            } else {
+                "chevron-left"
+            })
+            .tone(Tone::Accent)
+            .on_press_maybe(super::pager_message(total, PageNo::from_index(page), next))
+            .content_color(t, SegVariant::Pill)
+        };
+        assert_eq!(color(10, 0, false), t.faint, "‹ na primeira página");
+        assert_eq!(color(10, 9, true), t.faint, "› na última página");
+        assert_eq!(color(1, 0, false), t.faint, "uma página: ‹");
+        assert_eq!(color(1, 0, true), t.faint, "uma página: ›");
+        assert_eq!(color(10, 0, true), t.accent, "› viva fora do limite");
+        assert_eq!(color(10, 9, false), t.accent, "‹ viva fora do limite");
     }
 
     #[test]
