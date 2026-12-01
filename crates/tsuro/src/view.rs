@@ -772,7 +772,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                     .on_press(Message::SetZoom(out)),
                 SegmentItem::custom(
                     container(
-                        text(format!("{}%", (current * 100.0).round() as i32))
+                        text(format!("{}%", ready.zoom_percent()))
                             .size(body.size)
                             .line_height(body.line_height)
                             .font(iced::Font::MONOSPACE)
