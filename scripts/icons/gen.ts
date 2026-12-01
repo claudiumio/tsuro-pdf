@@ -127,8 +127,8 @@ ICONS["arrow-down"] = flipV(ICONS["arrow-up"]);
 
 /** Painel: moldura na sombra com a trilha na luz; o vão é fundo, não tinta. */
 ICONS["panel-left"] = [
-  holed(2, [[2, 2.6], [14, 2.6], [14, 13.4], [2, 13.4]], [[5.6, 4.2], [12.4, 4.2], [12.4, 11.8], [5.6, 11.8]]),
-  rect(1, 3.2, 3.8, 5.2, 12.2),
+  holed(2, [[2, 2.6], [14, 2.6], [14, 13.4], [2, 13.4]], [[3.5, 4.1], [12.5, 4.1], [12.5, 11.9], [3.5, 11.9]]),
+  rect(1, 3.5, 4.1, 5.1, 11.9),
 ];
 ICONS["panel-right"] = mirror(ICONS["panel-left"]);
 
@@ -529,11 +529,10 @@ ICONS["comment"] = [
   band(1, [[4.8, 8.0], [9.2, 8.0]], 0.9, -0.9),
 ];
 
-/** Amostra: cartão com a faixa de cor na luz e a legenda na sombra. */
+/** Amostra: chapa de cor dobrada para fora do cartão; a dobra é fenda, não risco. */
 ICONS["swatch"] = [
-  chamfer(1, 2.6, 2.6, 13.4, 7.4, [1.0, 1.0, 0, 0]),
-  holed(2, [[2.6, 7.4], [13.4, 7.4], [13.4, 12.2], [2.6, 12.2]], slot(4.2, 9.0, 10.0, 10.4)),
-  chamfer(3, 2.6, 12.2, 13.4, 13.4, [0, 0, 1.0, 1.0]),
+  chamfer(1, 2.6, 2.6, 13.4, 5.6, [1.0, 1.0, 0, 0]),
+  holed(2, [[2.6, 8.0], [13.4, 8.0], [13.4, 13.4], [2.6, 13.4]], slot(4.2, 10.1, 10.6, 11.6)),
 ];
 
 /** Borracha: bloco em perspectiva, frente com a manga recortada. */
@@ -639,9 +638,9 @@ function sector(cx: number, cy: number, r0: number, r1: number, from: number, to
 ICONS["page-plus"] = leaf(2.2, 2, 13.8, 14, 2.8, [cross(7.6, 8, 2.0, 1.4)]);
 ICONS["page-minus"] = leaf(2.2, 2, 13.8, 14, 2.8, [slot(4.8, 7.1, 11.2, 8.9)]);
 ICONS["page-rotate"] = [
-  rect(3, 6, 4.8, 10, 11.2),
-  poly(2, ...sector(8, 8, 4.2, 6.2, 180, 360, 4)),
-  poly(1, [11.7, 7.2], [14.7, 7.2], [13.2, 10.6]),
+  rect(3, 5.4, 5.0, 10.4, 13.4),
+  poly(2, ...sector(8, 8, 4.2, 6.6, 180, 360, 4)),
+  poly(1, [10.8, 6.5], [14.4, 6.5], [12.6, 10.7]),
 ];
 
 /** Primeira e última página: barra no batente, triângulo apontando para ela. */
@@ -653,8 +652,8 @@ ICONS["page-last"] = mirror(ICONS["page-first"]);
 
 /** Corte: dois cantos em L opostos, a marca de recorte. */
 ICONS["page-crop"] = [
-  band(2, [[2.6, 9.6], [2.6, 2.6], [9.6, 2.6]], 0.95, -0.95),
-  band(1, [[13.4, 6.4], [13.4, 13.4], [6.4, 13.4]], 0.95, -0.95),
+  band(2, [[2.6, 9.6], [2.6, 2.6], [9.6, 2.6]], 1.3, -1.3),
+  band(1, [[13.4, 6.4], [13.4, 13.4], [6.4, 13.4]], 1.3, -1.3),
 ];
 
 /** Dividir: a página partida em duas, a direita na luz. */
@@ -1013,15 +1012,10 @@ const INK_RANGE: Record<string, [number, number] | null> = {
 // Dívida só para desenho anterior à régua, e cada linha diz quanto falta para sair:
 // valor medido a 16 px → alvo. Desenho novo entra conforme ou não entra, nunca aqui.
 const DEBT_INK = new Set([
-  "swatch", // 125,3 → teto 107,3 de annotate
   "home", // 103,5 → alvo pendente: amostra insuficiente da categoria comando
   "more", // 12,8 → alvo pendente: amostra insuficiente do balde overflow
-  "panel-left", // 72,2 → teto 65,6 de nav-directional
-  "panel-right", // 72,1 → teto 65,6 de nav-directional
   "external-link", // 69,3 → alvo pendente: amostra insuficiente da categoria comando
   "more-vertical", // 13,2 → alvo pendente: amostra insuficiente do balde overflow
-  "page-rotate", // 41,5 → piso 53,0 de page
-  "page-crop", // 47,2 → piso 53,0 de page
 ]);
 // Vão abaixo do piso de 1,5: valor medido → 1,5.
 const DEBT_BAND = new Set<string>([]);
