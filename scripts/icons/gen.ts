@@ -362,7 +362,7 @@ ICONS["rotate"] = [
 ];
 
 /** Octógono da linguagem: o disco do Ori nunca é curva. */
-function oct(cx: number, cy: number, r: number): Pt[] {
+function octagon(cx: number, cy: number, r: number): Pt[] {
   const k = r * 0.42;
   return [
     [cx - k, cy - r], [cx + k, cy - r], [cx + r, cy - k], [cx + r, cy + k],
@@ -373,7 +373,7 @@ function oct(cx: number, cy: number, r: number): Pt[] {
 /** Zoom: lente octogonal com o cabo na diagonal; só a marca do vidro muda. */
 function lens(marks: Facet[]): Facet[] {
   return [
-    holed(2, oct(6.4, 6.4, 5.0), oct(6.4, 6.4, 3.2)),
+    holed(2, octagon(6.4, 6.4, 5.0), octagon(6.4, 6.4, 3.2)),
     band(2, [[10.0, 10.0], [13.8, 13.8]], 2.2, -2.2),
     ...marks,
   ];
@@ -410,8 +410,8 @@ ICONS["scroll"] = [
   holed(
     2,
     [[4.6, 3.2], [11.4, 3.2], [11.4, 12.8], [4.6, 12.8]],
-    slot(6.2, 5.2, 9.8, 6.4),
-    slot(6.2, 7.8, 9.8, 9.0),
+    slot(6.2, 5.2, 9.8, 7.0),
+    slot(6.2, 8.6, 9.8, 10.4),
   ),
   chamfer(1, 2.6, 1.4, 13.4, 4.4, 1.1),
   chamfer(1, 2.6, 11.6, 13.4, 14.6, 1.1),
@@ -801,7 +801,7 @@ ICONS["info"] = [
  */
 function statusDisc(...marks: Pt[][]): Facet[] {
   return [
-    holed(2, oct(8, 8, 6.2), ...marks),
+    holed(2, octagon(8, 8, 6.2), ...marks),
     poly(1, [5.4, 1.8], [10.6, 1.8], [10.6, 3.2], [8, 3.6], [5.4, 3.2]),
   ];
 }
@@ -850,7 +850,7 @@ ICONS["unsaved"] = [
     slot(4.6, 8.6, 9.4, 9.8),
   ),
   rect(1, 2.4, 2.6, 4.0, 13.4),
-  poly(1, ...oct(11.8, 4.4, 2.4)),
+  poly(1, ...octagon(11.8, 4.4, 2.4)),
 ];
 
 /** Círculo: octógono dobrado ao meio. */
