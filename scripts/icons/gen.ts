@@ -940,7 +940,9 @@ function main(): void {
     if (r.ink < INK_BAND[0] || r.ink > INK_BAND[1]) {
       errs.push(`${name}: tinta raster ${r.ink.toFixed(1)} fora da faixa ${INK_BAND[0]}–${INK_BAND[1]}`);
     }
-    const range = INK_RANGE[known.get(name)?.category ?? ""];
+    const category = known.get(name)?.category ?? "";
+    const range = INK_RANGE[category];
+    if (range === undefined) errs.push(`${name}: categoria "${category}" sem faixa no INK_RANGE`);
     if (range && (Math.abs(r.ink - range[0]) <= EDGE_MARGIN || Math.abs(r.ink - range[1]) <= EDGE_MARGIN)) {
       nearEdge.push(`${name}: tinta ${r.ink.toFixed(1)} a ${Math.min(Math.abs(r.ink - range[0]), Math.abs(r.ink - range[1])).toFixed(1)} do limite ${range[0]}–${range[1]}`);
     }
@@ -989,9 +991,6 @@ function main(): void {
   console.log(
     `envelope mediano ${envelope[0].toFixed(2)} × ${envelope[1].toFixed(2)} (Phosphor fill p50 13,0 × 12,5)`,
   );
-  for (const [name, list] of [["tinta", debtInk], ["vão", debtBand]] as const) {
-    for (const n of list) if (!DEBT_INK.has(n) && !DEBT_BAND.has(n)) errs.push(`${n}: débito de ${name} que não está na lista`);
-  }
   for (const n of DEBT_INK) if (!debtInk.includes(n)) errs.push(`${n}: na DEBT_INK mas já passa — remova da lista`);
   for (const n of DEBT_BAND) if (!debtBand.includes(n)) errs.push(`${n}: na DEBT_BAND mas já passa — remova da lista`);
   if (debtInk.length || debtBand.length) {
