@@ -128,7 +128,7 @@ O `Ori v2` é medido na bancada (`bun scripts/icons/bench.ts`) sobre os 104 dese
 
 A comparação conceito a conceito (37 pares: `home`↔`house`, `search`↔`magnifying-glass`, `highlighter`↔`highlighter`, …) dá razão Ori/fill **p50 0,87**, mínimo 0,27 (`check`) e máximo 2,16 (`fit-page`), já com o envelope crescido. Antes do envelope a mesma mediana era 0,84 — crescer a caixa até o tamanho do Phosphor levou a tinta junto, que é a prova de que régua e envelope contavam a mesma história: o ícone não era leve, era pequeno.
 
-Isso é folga, não defeito: a 16 px nenhum ícone nosso desaparece ao lado do equivalente. Não engordamos por régua — o peso subiu onde a caixa subiu, e a mediana do Ori (68,2) fica abaixo do p25 do `fill` (75,1), com o p95 (122,9) também abaixo do p95 do `fill` (129,1). No topo da faixa o `fill` deixa de ser teto folgado: o `page-minus` chegou a 141,9 na bancada e foi reprovado, consertado em #234 — hoje ele mede 136,0 e o maior do conjunto é ele.
+Isso é folga, não defeito: a 16 px nenhum ícone nosso desaparece ao lado do equivalente. Não engordamos por régua — o peso subiu onde a caixa subiu, e a mediana do Ori (68,9) fica abaixo do p25 do `fill` (75,1), com o p95 (121,6) também abaixo do p95 do `fill` (129,1). No topo da faixa o `fill` deixa de ser teto folgado: o `page-minus` chegou a 141,9 na bancada e foi reprovado, consertado em #234 — hoje ele mede 136,0 e o maior do conjunto é ele.
 
 ### Duas réguas para a mesma tinta
 
