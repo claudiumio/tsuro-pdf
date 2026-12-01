@@ -22,6 +22,46 @@ const BASE = (arg("base") ?? join(homedir(), ".capy", "work", "ori", "phosphor",
 const FILL = (arg("fill") ?? join(BASE, "fill")).replace(/^~/, homedir());
 const REGULAR = (arg("regular") ?? join(BASE, "regular")).replace(/^~/, homedir());
 const OUT = (arg("out") ?? join(ROOT, "target", "icons")).replace(/^~/, homedir());
+
+const PAIRS: [string, string][] = [
+  ["home", "house"],
+  ["folder", "folder"],
+  ["folder-open", "folder-open"],
+  ["file-text", "file-text"],
+  ["page-single", "file"],
+  ["pages", "files"],
+  ["copy", "copy"],
+  ["search", "magnifying-glass"],
+  ["print", "printer"],
+  ["save", "floppy-disk"],
+  ["trash", "trash"],
+  ["bookmark", "bookmark-simple"],
+  ["pencil", "pencil-simple"],
+  ["undo", "arrow-counter-clockwise"],
+  ["redo", "arrow-clockwise"],
+  ["check", "check"],
+  ["x", "x"],
+  ["plus", "plus"],
+  ["minus", "minus"],
+  ["more", "dots-three"],
+  ["settings", "sliders-horizontal"],
+  ["lock", "lock-simple"],
+  ["shield", "shield"],
+  ["warning", "warning"],
+  ["info", "info"],
+  ["circle", "circle"],
+  ["signature", "signature"],
+  ["highlighter", "highlighter"],
+  ["underline", "text-underline"],
+  ["strike", "text-strikethrough"],
+  ["note", "note"],
+  ["text-box", "textbox"],
+  ["fit-page", "corners-out"],
+  ["fit-width", "arrows-horizontal"],
+  ["rotate", "arrows-clockwise"],
+  ["chevron-left", "caret-left"],
+  ["continuous", "scroll"],
+];
 const q = (a: number[], p: number): number => a[Math.floor((a.length - 1) * p)] ?? 0;
 const quantiles = (rows: Row[]): string => {
   const ink = rows.filter((r) => r.ink >= 0).map((r) => r.ink).sort((a, b) => a - b);
