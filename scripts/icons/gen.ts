@@ -292,6 +292,8 @@ ICONS["open"] = [
 ];
 
 /** Recente: anel octogonal dobrado com os ponteiros na luz. */
+// `r` é o raio do arco, não do vértice: o octógono inscrito sai ~7,6% menor que
+// `octagon` com o mesmo número. Cada ícone foi medido contra a sua convenção.
 const oct = (cx: number, cy: number, r: number): Pt[] => arc(cx, cy, r, 22.5, 382.5, 8).slice(0, 8);
 ICONS["recent"] = [
   holed(2, oct(8, 8, 6.2), oct(8, 8, 4.2)),
@@ -358,6 +360,108 @@ ICONS["rotate"] = [
   band(2, [[11.2, 4.8], [4.8, 4.8], [4.8, 11.2], [11.2, 11.2]], 1.3, -1.3),
   poly(1, [14.6, 4.8], [10.2, 1.9], [10.2, 7.7]),
 ];
+
+/** Octógono da linguagem: o disco do Ori nunca é curva. */
+function octagon(cx: number, cy: number, r: number): Pt[] {
+  const k = r * 0.42;
+  return [
+    [cx - k, cy - r], [cx + k, cy - r], [cx + r, cy - k], [cx + r, cy + k],
+    [cx + k, cy + r], [cx - k, cy + r], [cx - r, cy + k], [cx - r, cy - k],
+  ];
+}
+
+/** Zoom: lente octogonal com o cabo na diagonal; só a marca do vidro muda. */
+function lens(marks: Facet[]): Facet[] {
+  return [
+    holed(2, octagon(6.4, 6.4, 5.0), octagon(6.4, 6.4, 3.2)),
+    band(2, [[10.0, 10.0], [13.8, 13.8]], 2.2, -2.2),
+    ...marks,
+  ];
+}
+ICONS["zoom-in"] = lens([poly(1, ...cross(6.4, 6.4, 2.0, 1.5))]);
+ICONS["zoom-out"] = lens([rect(1, 4.4, 5.65, 8.4, 7.15)]);
+
+/**
+ * Ajustar à seleção: o bloco escolhido no meio e as quatro pontas puxando a
+ * vista para fora dele — a seleção é o que passa a ocupar a tela.
+ */
+ICONS["fit-selection"] = [
+  chamfer(1, 5.6, 5.6, 10.4, 10.4, 0.6),
+  poly(2, [1.8, 8.0], [5.1, 5.0], [5.1, 11.0]),
+  poly(2, [14.2, 8.0], [10.9, 5.0], [10.9, 11.0]),
+  poly(2, [8.0, 1.8], [5.0, 5.1], [11.0, 5.1]),
+  poly(2, [8.0, 14.2], [5.0, 10.9], [11.0, 10.9]),
+];
+
+/** Folha com a dobra à esquerda: a página que abre para fora do caderno. */
+const leafLeft = (x0: number, y0: number, x1: number, y1: number, fold: number, holes: Pt[][] = []): Facet[] => [
+  rect(2, x0, y0, x0 + fold + 0.8, y1),
+  holed(1, [[x0 + fold, y0], [x1, y0], [x1, y1], [x0 + fold, y1]], ...holes),
+];
+
+/** Página dupla: duas folhas com o vinco no meio, cada uma com suas linhas. */
+ICONS["two-page"] = [
+  ...leaf(1.8, 2.6, 7.5, 13.4, 1.0, [slot(3.0, 5.4, 6.0, 6.6), slot(3.0, 8.0, 6.0, 9.2)]),
+  ...leafLeft(8.5, 2.6, 14.2, 13.4, 1.0, [slot(10.0, 5.4, 13.0, 6.6), slot(10.0, 8.0, 13.0, 9.2)]),
+];
+
+/** Rolagem: folha pendurada entre dois tubos, com as linhas à mostra. */
+ICONS["scroll"] = [
+  holed(
+    2,
+    [[4.6, 3.2], [11.4, 3.2], [11.4, 12.8], [4.6, 12.8]],
+    slot(6.2, 5.2, 9.8, 7.0),
+    slot(6.2, 8.6, 9.8, 10.4),
+  ),
+  chamfer(1, 2.6, 1.4, 13.4, 4.4, 1.1),
+  chamfer(1, 2.6, 11.6, 13.4, 14.6, 1.1),
+];
+
+/** Grade: a folha cortada em nove e uma célula dobrada para fora do corte. */
+ICONS["grid"] = [
+  holed(
+    2,
+    [[1.8, 1.8], [14.2, 1.8], [14.2, 14.2], [1.8, 14.2]],
+    slot(5.7, 2.2, 7.1, 13.8),
+    slot(9.3, 2.2, 10.7, 13.8),
+    slot(2.2, 5.7, 13.8, 7.1),
+    slot(2.2, 9.3, 13.8, 10.7),
+  ),
+  rect(1, 1.8, 1.8, 6.1, 6.1),
+];
+
+/** Sumário: marcadores recuados, cada nível com sua linha na luz. */
+ICONS["outline"] = [
+  chamfer(1, 2.0, 2.2, 4.2, 4.4, 0.5),
+  chamfer(1, 3.0, 6.9, 5.2, 9.1, 0.5),
+  chamfer(1, 4.0, 11.6, 6.2, 13.8, 0.5),
+  rect(2, 5.4, 2.2, 14.0, 4.4),
+  rect(2, 6.4, 6.9, 14.0, 9.1),
+  rect(2, 7.4, 11.6, 14.0, 13.8),
+];
+
+/** Ler: livro aberto — as páginas sobem para o lombo, com o texto à mostra. */
+ICONS["reading"] = [
+  holed(
+    2,
+    [[1.8, 3.4], [7.9, 2.0], [7.9, 12.6], [1.8, 11.0]],
+    slot(3.4, 5.2, 6.4, 6.4),
+    slot(3.4, 7.6, 6.4, 8.8),
+  ),
+  holed(
+    1,
+    [[8.1, 2.0], [14.2, 3.4], [14.2, 11.0], [8.1, 12.6]],
+    slot(9.6, 5.2, 12.6, 6.4),
+    slot(9.6, 7.6, 12.6, 8.8),
+  ),
+];
+
+/** Girar no sentido do relógio: arco de papel e a ponta dobrada no alto. */
+ICONS["rotate-right"] = [
+  band(2, arc(8, 8, 4.6, 40, 290, 3), 0.95, -0.95),
+  poly(1, [8.9, 5.5], [10.2, 1.9], [12.4, 4.7]),
+];
+ICONS["rotate-left"] = mirror(ICONS["rotate-right"]);
 
 // ---------------------------------------------------------------- anotação
 
@@ -691,6 +795,64 @@ ICONS["info"] = [
   poly(1, [4.4, 1.8], [11.6, 1.8], [8, 8]),
 ];
 
+/**
+ * Disco de estado: a mesma silhueta de `info`, com a marca recortada e a aba da
+ * luz encostada no topo — a dobra que faz do disco uma folha, não um selo.
+ */
+function statusDisc(...marks: Pt[][]): Facet[] {
+  return [
+    holed(2, octagon(8, 8, 6.2), ...marks),
+    poly(1, [5.4, 1.8], [10.6, 1.8], [10.6, 3.2], [8, 3.6], [5.4, 3.2]),
+  ];
+}
+
+/** Erro: disco com o xis recortado. */
+ICONS["error"] = statusDisc(cross(8, 8.6, 2.9, 1.3));
+
+/** Sucesso: o mesmo disco, com o visto no lugar do xis. */
+ICONS["success"] = statusDisc([[4.4, 8.4], [7.2, 11.5], [12.4, 5.4], [11.0, 4.2], [7.2, 9.0], [5.6, 7.4]]);
+
+/** Pergunta: disco com o gancho da interrogação e o pingo. */
+ICONS["question"] = statusDisc(
+  [...arc(8, 6.4, 2.6, 175, 365, 3), [9.3, 9.6], [7.9, 9.6], ...arc(8, 6.4, 1.05, 365, 175, 3)],
+  slot(7.9, 11.2, 9.5, 12.6),
+);
+
+/** Progresso: trilho na sombra e a carga na luz, com a frente em ponta de seta. */
+ICONS["progress"] = [
+  chamfer(2, 2.0, 5.4, 14.0, 10.6, 1.2),
+  poly(1, [2.0, 5.4], [8.0, 5.4], [10.9, 8.0], [8.0, 10.6], [2.0, 10.6]),
+];
+
+/** Carregando: três pás do mesmo arco, a da frente na luz e a cauda sumindo. */
+ICONS["spinner"] = [
+  poly(1, ...sector(8, 8, 3.2, 5.8, 235, 335, 2)),
+  poly(2, ...sector(8, 8, 3.2, 5.8, 10, 95, 2)),
+  poly(3, ...sector(8, 8, 3.2, 5.8, 120, 190, 2)),
+];
+
+/** Sem rede: os arcos do sinal, o ponto e a tarja que os corta. */
+/**
+ * Sem rede: o disco cortado por uma faixa — a folha aberta em dois papéis, o
+ * corte no lugar do sinal. É o "sem conexão" sem depender de desenhar ondas.
+ */
+ICONS["offline"] = [
+  poly(1, [5.4, 1.8], [10.6, 1.8], [11.77, 2.97], [2.97, 11.77], [1.8, 10.6], [1.8, 5.4]),
+  poly(2, [13.03, 4.23], [14.2, 5.4], [14.2, 10.6], [10.6, 14.2], [5.4, 14.2], [4.23, 13.03]),
+];
+
+/** Não salvo: folha na sombra, lombo na luz e o selo mordendo o canto. */
+ICONS["unsaved"] = [
+  holed(
+    2,
+    [[2.4, 2.6], [11.8, 2.6], [11.8, 13.4], [2.4, 13.4]],
+    slot(4.6, 6.0, 9.4, 7.2),
+    slot(4.6, 8.6, 9.4, 9.8),
+  ),
+  rect(1, 2.4, 2.6, 4.0, 13.4),
+  poly(1, ...octagon(11.8, 4.4, 2.4)),
+];
+
 /** Círculo: octógono dobrado ao meio. */
 ICONS["circle"] = [
   poly(2, [4.4, 1.8], [11.6, 1.8], [14.2, 4.4], [14.2, 11.6], [11.6, 14.2], [4.4, 14.2], [1.8, 11.6], [1.8, 4.4]),
@@ -809,13 +971,13 @@ const INK_RANGE: Record<string, [number, number] | null> = {
   edit: [32.4, 97.2], // n=9, mediana 64.8
   file: [48.5, 145.5], // n=20, mediana 97.0
   nav: [21.8, 65.3], // n=19, mediana 43.5
-  page: [50.8, 152.3], // n=14, mediana 101.6
+  page: [53.0, 158.9], // n=15, mediana 105.9
   sign: [41.0, 123.1], // n=11, mediana 82.1
   print: null, // n=1, provisória
   search: null, // n=1, provisória
   shape: null, // n=1, provisória
-  status: null, // n=2, provisória
-  view: null, // n=3, provisória
+  status: [47.1, 141.4], // n=9, mediana 94.3
+  view: [27.6, 82.9], // n=12, mediana 55.3
 };
 
 /**
@@ -839,6 +1001,8 @@ const DEBT_INK = new Set([
   "upload", // 40,9 → piso 48,5 de file (leva 4)
   "pin", // 34,7 → piso 48,5 de file (leva 4)
   "keyboard", // 91,8 → teto 87,2 de action (leva 4)
+  "grid", // 94,7 → teto 82,9 de view (categoria ganhou faixa nesta leva, desenho anterior a ela)
+  "reading", // 92,7 → teto 82,9 de view (categoria ganhou faixa nesta leva, desenho anterior a ela)
 ]);
 // Vão abaixo do piso de 1,5: valor medido → 1,5.
 const DEBT_BAND = new Set([

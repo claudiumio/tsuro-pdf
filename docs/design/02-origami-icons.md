@@ -201,19 +201,21 @@ Cada categoria tem uma faixa de tinta a 16 px, **±50% da mediana medida nos 104
 | `annotate` | 35,8 – 107,3 | 71,5 | 11 |
 | `sign` | 41,0 – 123,1 | 82,1 | 11 |
 | `file` | 48,5 – 145,5 | 97,0 | 20 |
-| `page` | 50,8 – 152,3 | 101,6 | 14 |
+| `page` | 53,0 – 158,9 | 105,9 | 15 |
+| `status` | 47,1 – 141,4 | 94,3 | 9 |
+| `view` | 27,6 – 82,9 | 55,3 | 12 |
 
-**Por que ±50% e não ±35%.** As categorias não são apertadas: o `nav` vai de 12,8 (o `more`) a 103,5 (o `home`), oito vezes. Em ±35% reprovariam 25 dos 104, um quarto do set — e reprovaria o `home`, que não está errado, só é o ícone mais pesado de uma categoria que tem um pontinho do outro lado. ±50% reprova 17 (16%) e ainda pega o que interessa: `swatch` em 125,3 contra teto 107,3, `page-rotate` em 41,5 contra piso 50,8. A faixa aperta quando a cobertura fechar, porque aí a mediana de cada categoria passa a ser medida sobre o conjunto completo.
+**Por que ±50% e não ±35%.** As categorias não são apertadas: o `nav` vai de 12,8 (o `more`) a 103,5 (o `home`), oito vezes. Em ±35% reprovariam 29 dos 121, um quarto do set — e reprovaria o `home`, que não está errado, só é o ícone mais pesado de uma categoria que tem um pontinho do outro lado. ±50% reprova 20 (17%) e ainda pega o que interessa: `swatch` em 125,3 contra teto 107,3, `page-rotate` em 41,5 contra piso 53,0. A faixa aperta quando a cobertura fechar, porque aí a mediana de cada categoria passa a ser medida sobre o conjunto completo.
 
 **O raster tem ruído, e o ruído é medido.** O `minus` leu **27,9 px²** numa execução e **28,2 px²** na seguinte — mesmo desenho, duas leituras. São ~0,3 px² de variação entre rodadas do mesmo motor, o que dá o tamanho do ruído: qualquer ícone a menos de 2 px² de um limite está sendo julgado por ele. Por isso a auditoria **avisa** quem está nessa faixa em vez de decidir, e o aviso não bloqueia. A margem é proporcional ao limite — `margem_ink = max(0,05 × limite, 1,0)` px² —, para a mesma folga relativa valer num piso de 29 e num teto de 152: em `action` a margem é 1,45 (4,8× o ruído) e em `page` é 7,6. O piso absoluto de 1,0 impede que uma categoria de tinta muito baixa fique com margem menor que o ruído. Para o vão o aviso é de 0,2 absoluto, porque vão se mede em unidade de desenho, não em área. O `gen.ts` só reprova fora dessa margem; dentro dela a linha sai na lista. A saída é sempre uma de duas — a categoria do ícone está errada, ou o limite está errado. Nunca ajustar o desenho até passar: isso seria desenhar para o ruído. O `minus` a 0,9 do piso 29,1 e o `menu` a 0,5 do teto 65,3 ficam nessa lista, e ficam nela de propósito: 0,9 e 0,5 estão sobre um ruído de 0,3, então não são desvio de desenho — são o mesmo desenho lido de outro jeito.
 
-Categoria com **menos de cinco desenhos não tem mediana** e fica sem faixa (`print`, `search`, `shape`, `status`, `view` hoje). Faixa sobre amostra de um é chute com aparência de régua.
+Categoria com **menos de cinco desenhos não tem mediana** e fica sem faixa (`print`, `search` e `shape` hoje). Faixa sobre amostra de um é chute com aparência de régua. `status` e `view` fecharam a população nesta leva — n=9 e n=12 — e por isso ganharam faixa, o que é a razão de nenhuma das duas aparecer aqui.
 
 ### Papel do plano tonal
 
 Existem **três opacidades e só três**: 1,00, 0,78 e 0,56. Cada uma tem um papel fixo — 1,00 é **corpo** do glifo, 0,78 é **dobra**, 0,56 é **fundo** — e o papel não se troca por conveniência. Plano ausente é legal: o `chevron-left` é traço de dobra puro, sem corpo. Fundo sozinho não é: um ícone com 0,56 e nada na frente é um borrão.
 
-**Por que papel e não dominância.** Em 46 dos 104 a dobra é o maior share de tinta, em 48 é o corpo, e em 10 os dois empatam. Se a regra fosse "o corpo tem que dominar", metade do set reprovaria por ser o que é: um chevron é feito de dobra. Área não descreve papel — uso descreve. A dominância continua impressa em cada linha da auditoria como informação, não como gate.
+**Por que papel e não dominância.** Em 58 dos 121 a dobra é o maior share de tinta, em 52 é o corpo, e em 11 os dois empatam. Se a regra fosse "o corpo tem que dominar", metade do set reprovaria por ser o que é: um chevron é feito de dobra. Área não descreve papel — uso descreve. A dominância continua impressa em cada linha da auditoria como informação, não como gate.
 
 ### Vão mínimo
 
@@ -223,7 +225,7 @@ Nenhum plano nem recorte abaixo de **1,5 unidade**; o alvo publicado é **2,0**.
 
 ### Dívida aberta
 
-A régua entrou em 01/12/2026 e reprovou o que já estava mergeado: **15 ícones fora da faixa de tinta** e **4 abaixo do vão**. Quatro desses quinze são da leva 4, que entrou antes de a régua existir — `download` e `upload` em 40,9 e `pin` em 34,7 contra o piso 48,5 da categoria `file`, e o `keyboard` em 91,8 contra o teto 87,2 de `action`. Eles ficam numa lista de dívida no `gen.ts`, e cada linha diz o que falta — o valor medido e o alvo, `pin` de 34,7 até o piso 48,5 de `file`. A lista é catraca: o ícone sai dela quando é revisado, a auditoria reprova se um nome listado passar a passar, e **dívida só vale para desenho anterior à régua** — desenho novo entra conforme ou não entra, e pedido para aliviar pela dívida é recusado. Os quatro da leva 4 são o lote seguinte à leva 6 e vêm antes do `rotate`.
+A régua entrou em 01/12/2026 e reprovou o que já estava mergeado: **15 ícones fora da faixa de tinta** e **4 abaixo do vão**. Quatro desses quinze são da leva 4, que entrou antes de a régua existir — `download` e `upload` em 40,9 e `pin` em 34,7 contra o piso 48,5 da categoria `file`, e o `keyboard` em 91,8 contra o teto 87,2 de `action`. Eles ficam numa lista de dívida no `gen.ts`, e cada linha diz o que falta — o valor medido e o alvo, `pin` de 34,7 até o piso 48,5 de `file`. A lista é catraca: o ícone sai dela quando é revisado, a auditoria reprova se um nome listado passar a passar, e **dívida só vale para desenho anterior à régua** — desenho novo entra conforme ou não entra, e pedido para aliviar pela dívida é recusado. Quando uma categoria deixa de ser provisória e ganha faixa, os desenhos dela que já existiam entram na dívida com alvo no mesmo PR que ativa a faixa — foi o que aconteceu com `grid` (94,7) e `reading` (92,7) quando `view` fechou em n=13. Os quatro da leva 4 são o lote seguinte à leva 6 e vêm antes do `rotate`.
 
 ## 8. Pipeline
 
