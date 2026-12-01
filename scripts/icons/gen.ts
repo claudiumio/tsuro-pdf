@@ -373,9 +373,9 @@ function sector(cx: number, cy: number, r0: number, r1: number, from: number, to
 ICONS["page-plus"] = leaf(2.2, 2, 13.8, 14, 2.8, [cross(8, 8, 3.2, 1.2)]);
 ICONS["page-minus"] = leaf(2.2, 2, 13.8, 14, 2.8, [slot(4.8, 7.4, 11.2, 8.6)]);
 ICONS["page-rotate"] = [
-  rect(2, 2.2, 2.6, 13.8, 13.6),
-  band(1, [[11.6, 10.6], [12.8, 8], [11.8, 5.4], [9.4, 4.2], [6.8, 4.4], [5, 6]], 1.15, -1.15),
-  poly(1, [5, 8.4], [2.8, 5.6], [7.6, 5.4]),
+  rect(3, 6, 4.8, 10, 11.2),
+  poly(2, ...sector(8, 8, 4.2, 6.2, 180, 360, 4)),
+  poly(1, [11.7, 7.2], [14.7, 7.2], [13.2, 10.6]),
 ];
 
 /** Primeira e última página: barra no batente, triângulo apontando para ela. */
@@ -411,9 +411,9 @@ ICONS["page-select"] = [
 ];
 
 /** Número da página: o "1" recortado na folha. */
-ICONS["page-number"] = leaf(2.6, 2, 13.4, 14, 2.8, [
-    slot(7, 6.2, 9, 12.6),
-    [[9, 6.2], [6.6, 7.8], [6.6, 9.2], [9, 7.6]],
+ICONS["page-number"] = leaf(2.4, 2, 13.6, 14, 0.8, [
+    slot(7.2, 4.9, 10.2, 12.3),
+    [[7.2, 4.9], [4.3, 6.6], [4.3, 9], [7.2, 7.3]],
   ]);
 
 // ---------------------------------------------------------------- busca
@@ -506,6 +506,9 @@ const ENVELOPE: [number, number] = [13, 12.6];
 /** Piso da mediana do conjunto: a do Phosphor `fill` é 13,0 × 12,5. */
 const ENVELOPE_MIN: [number, number] = [12.5, 12.0];
 
+/** Piso de espessura: nenhum plano nem recorte abaixo de 1 unidade (some a 16 px). */
+const BAND_MIN = 1.0;
+
 function box(facets: Facet[]): { x0: number; y0: number; x1: number; y1: number } {
   let x0 = Infinity;
   let y0 = Infinity;
@@ -571,12 +574,15 @@ function main(): void {
     if (m.ink < INK_BAND[0] || m.ink > INK_BAND[1]) {
       errs.push(`${name}: tinta ${m.ink.toFixed(1)} fora da faixa ${INK_BAND[0]}–${INK_BAND[1]}`);
     }
+    if (m.minBand < BAND_MIN) {
+      errs.push(`${name}: bloco de ${m.minBand.toFixed(1)} abaixo do piso ${BAND_MIN}`);
+    }
     const b = box(facets);
     boxes.push({ w: b.x1 - b.x0, h: b.y1 - b.y0 });
     rows.push(
       `${name.padEnd(16)} ink ${m.ink.toFixed(1).padStart(6)}  lit ${String(m.lit).padStart(3)}` +
         `  L/S/D ${(m.share[1] * 100).toFixed(0).padStart(3)}/${(m.share[2] * 100).toFixed(0).padStart(3)}/${(m.share[3] * 100).toFixed(0).padStart(3)}` +
-        `  min ${m.minFeature.toFixed(1)}  caixa ${(b.x1 - b.x0).toFixed(1)}×${(b.y1 - b.y0).toFixed(1)}`,
+        `  bloco ${m.minBand.toFixed(1)}  dom ${m.dominance.toFixed(2)}  min ${m.minFeature.toFixed(1)}  caixa ${(b.x1 - b.x0).toFixed(1)}×${(b.y1 - b.y0).toFixed(1)}`,
     );
     if (!check) writeFileSync(join(ORI, `${name}.svg`), svg(name, entry?.category ?? "?", facets));
   }
