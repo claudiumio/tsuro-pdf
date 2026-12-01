@@ -20,8 +20,8 @@ O Ori existe para uma coisa: fazer **ler, anotar, marcar e imprimir** parecer ma
 | Grade mestra | 16 × 16 | 1 unidade = 1 px lógico na barra de ferramentas (`bar_icon()` do `kiri`) |
 | Coordenadas | 0,2 de passo | a grade mestra é 80, para caber meio-unit e o sangramento da dobra; o envelope escala e volta para ela |
 | Margem | 1 unidade em todos os lados | tinta nunca encosta na borda; o teste cobra `[1, 15]` |
-| Envelope | caixa de desenho 12,6 × 12,6 | cada desenho cresce até 13 × 12,6 em volta de (8,8), travado pela margem de 1; na bancada a caixa óptica mede 12,8 × 12,5 contra 13,0 × 12,5 do Phosphor `fill`. `gen.ts` reprova abaixo de 12,5 × 12,0 |
-| Tinta por ícone | 12 a 135 unidades² | ancorada no `fill` do Phosphor; ver §6 |
+| Envelope | caixa de desenho 12,6 × 12,6 | cada desenho cresce até 13 × 12,6 em volta de (8,8), travado pela margem de 1; na bancada a caixa óptica mede 12,8 × 12,6 contra 13,0 × 12,5 do Phosphor `fill`. `gen.ts` reprova abaixo de 12,5 × 12,0 |
+| Tinta por ícone | 12 a 140 unidades² | ancorada no `fill` do Phosphor; ver §6 |
 | Campo óptico | diagonal de 10 a 19 | todo ícone ocupa o mesmo campo; hoje o conjunto vive entre 13,0 (`more-vertical`) e 18,1 (`home`) |
 | Escala | `ceil(scale × size)` | o iced rasteriza o SVG nesse tamanho (`iced_wgpu-0.13/src/image/vector.rs`) `[medido]`: coordenada inteira cai na borda do pixel em 1× e 2× |
 
@@ -122,20 +122,26 @@ Distribuições medidas a 16 px (`bun scripts/icons/bench.ts`) `[medido]`:
 |---|---|---|---|---|---|---|---|
 | Phosphor fill | 1512 | 38,8 | 75,1 | 96,3 | 115,5 | 129,1 | 150,4 |
 | Phosphor regular | 37 pares | 11,8 | 32,9 | 40,2 | 52,3 | 60,0 | 65,4 |
-| Ori v2 | 38 | 28,2 | 55,8 | 71,5 | 97,2 | 121,6 | 133,2 |
+| Ori v2 | 84 | 34,7 | 44,0 | 68,2 | 97,2 | 122,9 | 141,9 |
+
+O `Ori v2` é medido na bancada sobre os 84 desenhos do catálogo. A linha estava em n=38 desde antes da terceira leva, que atualizou §4 e esqueceu esta tabela — a coluna `n` só vale se for reposicionada a cada leva.
 
 A comparação conceito a conceito (37 pares: `home`↔`house`, `search`↔`magnifying-glass`, `highlighter`↔`highlighter`, …) dá razão Ori/fill **p50 0,87**, mínimo 0,27 (`check`) e máximo 2,16 (`fit-page`), já com o envelope crescido. Antes do envelope a mesma mediana era 0,84 — crescer a caixa até o tamanho do Phosphor levou a tinta junto, que é a prova de que régua e envelope contavam a mesma história: o ícone não era leve, era pequeno.
 
-Isso é folga, não defeito: a 16 px nenhum ícone nosso desaparece ao lado do equivalente. Não engordamos por régua — o peso subiu onde a caixa subiu, e o ícone mais pesado do conjunto (133,2) fica longe do máximo do `fill` (150,4), com a mediana do Ori (71,5) abaixo do p25 do `fill` (75,1).
+Isso é folga, não defeito: a 16 px nenhum ícone nosso desaparece ao lado do equivalente. Não engordamos por régua — o peso subiu onde a caixa subiu, e a mediana do Ori (68,2) fica abaixo do p25 do `fill` (75,1), com o p95 (122,9) também abaixo do p95 do `fill` (129,1). No topo da faixa, porém, o `fill` já não é teto folgado: o `page-minus` mede 141,9 na bancada e passa do teto de 140 — está reprovado, e o conserto é trabalho separado.
+
+### Duas réguas para a mesma tinta
+
+O número que vale é o da bancada. O `gen.ts` mede a área analítica de cada polígono e serve de pré-filtro de desenvolvimento: roda em segundos e reprova o desenho errado antes de virar SVG. O `bench.ts` rasteriza o SVG a 16 px no navegador e conta pixel, que é o que o olho vê. As duas divergem por desenho porque a analítica ignora a cobertura parcial de borda: no conjunto a diferença fica dentro de ±3%, e é só ela que separa o `page-minus` de 137,9 no `gen.ts` e 141,9 na bancada. Todo número publicado — este doc, PR, relatório — é o da bancada; o analítico não é portão. Por consequência o teto de 140 vale no raster, e o `page-minus` está reprovado hoje: o conserto dele é trabalho separado, não desta leva.
 
 ### Espessura: os dois números novos
 
 Duas medidas entraram para o julgamento de "lê a 16 px" parar de depender do dump ASCII `[medido]`:
 
-| Medida | O que é | Faixa hoje (64 ícones) | Piso |
+| Medida | O que é | Faixa hoje (84 ícones) | Piso |
 |---|---|---|---|
-| `minBand` | espessura geométrica do plano **ou do recorte** mais fino: maior disco inscrito, em unidades | 1,0 (`continuous`, `page-minus`, `print`) – 3,5 (`circle`) | < 1,0 reprova |
-| `dominance` | área do maior bloco de tinta sobre a tinta total, no raster de 16 px | 0,18 (`drag-handle`) – 0,91 (`page-number`) | informativa |
+| `minBand` | espessura geométrica do plano **ou do recorte** mais fino: maior disco inscrito, em unidades | 1,0 (`continuous`, `page-minus`, `print`) – 6,5 (`circle`) | < 1,0 reprova |
+| `dominance` | área do maior bloco de tinta sobre a tinta total, no raster de 16 px | 0,18 (`drag-handle`) – 0,93 (`help`) | informativa |
 
 `minBand` mede intenção de desenho, não percepção: um plano de 2 unidades lê como 2 unidades. O defeito que o `page-rotate` tinha não era espessura — o anel tinha 2,3 unidades — era **contraste**: um anel claro (1,00) de 1,2–1,4 px sobre uma página na sombra (0,78), dois tons vizinhos separados por 0,22 de alfa. O olho não separa material de furo quando o passo de alfa é esse e a faixa é de um pixel. Por isso o desenho novo é um arco de sombra (0,78) sobre o papel vazio, com a página em 0,56 por dentro: o passo é 0,78, não 0,22. As duas medidas **não** pegam esse caso; quem pega é o olho na folha de contato a 16 px, e é para isso que ela existe.
 
@@ -159,11 +165,11 @@ Só sobre os 28 pares honestos a razão mediana é **0,945** (mínimo 0,48 em `p
 
 ### Envelope
 
-O `regular` informa o envelope, e aí a diferença era real: a caixa óptica mediana do Phosphor é 13,0 × 12,5 e a nossa era 11,3 × 12,0 — o ícone não era leve, era pequeno. Fechada nesta passada: cada desenho cresce em volta de (8,8) até 13 × 12,6, travado pela margem de 1 unidade e reencaixado na grade 0,2 (`fitToField` em `gen.ts`). A mediana medida na bancada subiu para **12,8 × 12,5** contra os 13,0 × 12,5 do Phosphor `fill` — dentro de meia unidade nos dois eixos. O medidor fica ao lado do de tinta para não derivar: `gen.ts` reprova abaixo de 12,5 × 12,0.
+O `regular` informa o envelope, e aí a diferença era real: a caixa óptica mediana do Phosphor é 13,0 × 12,5 e a nossa era 11,3 × 12,0 — o ícone não era leve, era pequeno. Fechada nesta passada: cada desenho cresce em volta de (8,8) até 13 × 12,6, travado pela margem de 1 unidade e reencaixado na grade 0,2 (`fitToField` em `gen.ts`). A mediana medida na bancada subiu para **12,8 × 12,6** contra os 13,0 × 12,5 do Phosphor `fill` — dentro de meia unidade nos dois eixos. O medidor fica ao lado do de tinta para não derivar: `gen.ts` reprova abaixo de 12,5 × 12,0.
 
 O que não cresce é o que é estreito por conceito: `bookmark` 7,3 e os chevrons 8,0 de largura. A família de página fica em 10 porque a escala é uniforme e trava na altura — o `file-text` do Phosphor também mede 11 × 13, então é o mesmo envelope, não um defeito.
 
-A faixa que o gerador cobra (e que reprova o ícone, não o commit inteiro) é **12–140** unidades² de tinta: o p95 do `fill` é 129 e o máximo 150, e o solid mais pesado do nosso conjunto é o `circle` com 133,2 — um disco cheio, que não tem como ser mais leve.
+A faixa que o gerador cobra (e que reprova o ícone, não o commit inteiro) é **12–140** unidades² de tinta: o p95 do `fill` é 129 e o máximo 150. Hoje um ícone fica acima do teto — o `page-minus`, com 141,9 na bancada — e está anotado como pendência separada; o solid mais pesado que respeita o portão é o `circle` com 133,2, um disco cheio, que não tem como ser mais leve.
 
 ## 7. Pipeline
 

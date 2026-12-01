@@ -270,7 +270,7 @@ ICONS["file-plus"] = [poly(2, ...FILE_FOLD), holed(1, FILE_FACE, cross(6.2, 8, 2
 /** Arquivo de imagem: montanha e sol recortados na folha. */
 ICONS["file-image"] = [
   poly(2, ...FILE_FOLD),
-  holed(1, FILE_FACE, [[4.2, 11.8], [6.2, 8.3], [8.2, 11.8]], [[5.6, 3.15], [6.85, 4.4], [5.6, 5.65], [4.35, 4.4]]),
+  holed(1, FILE_FACE, [[3.8, 10.9], [6.2, 7.3], [8.6, 10.9]], [[5.6, 3.15], [6.85, 4.4], [5.6, 5.65], [4.35, 4.4]]),
 ];
 
 /** Salvar como: a folha na luz, a seta descendo para a bandeja da sombra. */
@@ -322,11 +322,10 @@ ICONS["upload"] = flipV(ICONS["download"]);
 /** Duplicar: a mesma folha duas vezes, lado a lado. */
 ICONS["duplicate"] = [...leaf(1.8, 2.6, 7.4, 13.4, 1.8), ...leaf(8.6, 2.6, 14.2, 13.4, 1.8)];
 
-/** Fixar: percevejo de lado — cabeça e agulha na luz, corpo na sombra. */
+/** Fixar: percevejo na diagonal — a cabeça larga na luz, a agulha afilada na sombra. */
 ICONS["pin"] = [
-  poly(2, [5.6, 3.8], [10.4, 3.8], [9.2, 9], [6.8, 9]),
-  rect(1, 5.2, 2.2, 10.8, 4.2),
-  rect(1, 7.3, 8.6, 8.7, 14),
+  poly(2, [10, 4.3], [5.2, 9.4], [3.6, 12.4], [6.6, 10.8], [11.7, 6]),
+  poly(1, [14.4, 6.2], [9.9, 1.6], [8, 3.5], [12.5, 8]),
 ];
 
 // ---------------------------------------------------------------- página / vista
