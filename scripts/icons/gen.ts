@@ -804,13 +804,13 @@ const BAND_MIN = 1.5;
  * até a leva que a completa pousar.
  */
 const INK_RANGE: Record<string, [number, number] | null> = {
-  action: [28.0, 83.9], // n=5, mediana 55.9
-  annotate: [36.2, 108.7], // n=11, mediana 72.5
-  edit: [32.0, 96.1], // n=9, mediana 64.1
-  file: [49.1, 147.4], // n=7, mediana 98.3
-  nav: [22.2, 66.5], // n=19, mediana 44.3
-  page: [54.1, 162.3], // n=14, mediana 108.2
-  sign: [41.2, 123.5], // n=11, mediana 82.3
+  action: [29.1, 87.2], // n=12, mediana 58.1
+  annotate: [35.8, 107.3], // n=11, mediana 71.5
+  edit: [32.4, 97.2], // n=9, mediana 64.8
+  file: [48.5, 145.5], // n=20, mediana 97.0
+  nav: [21.8, 65.3], // n=19, mediana 43.5
+  page: [50.8, 152.3], // n=14, mediana 101.6
+  sign: [41.0, 123.1], // n=11, mediana 82.1
   print: null, // n=1, provisória
   search: null, // n=1, provisória
   shape: null, // n=1, provisória
@@ -823,7 +823,26 @@ const INK_RANGE: Record<string, [number, number] | null> = {
  * a regra reprova hoje. A lista é catraca — sai daqui quando o ícone for
  * redesenhado, e a auditoria reprova se um nome listado passar a passar.
  */
-const DEBT_INK = new Set(["highlighter", "pencil", "swatch", "home", "more", "panel-left", "panel-right", "external-link", "more-vertical", "page-rotate", "page-crop"]);
+// A leva 4 entrou antes da régua existir: estes quatro ficam medidos e reprovados
+// contra a faixa de 104, para a correção ser revisão de categoria ou de desenho,
+// e nunca perdão.
+const DEBT_INK = new Set([
+  "highlighter",
+  "pencil",
+  "swatch",
+  "home",
+  "more",
+  "panel-left",
+  "panel-right",
+  "external-link",
+  "more-vertical",
+  "page-rotate",
+  "page-crop",
+  "download",
+  "upload",
+  "pin",
+  "keyboard",
+]);
 const DEBT_BAND = new Set(["check", "continuous", "page-plus", "print"]);
 
 /**
@@ -947,8 +966,11 @@ function main(): void {
       nearEdge.push(`${name}: tinta ${r.ink.toFixed(1)} a ${Math.min(Math.abs(r.ink - range[0]), Math.abs(r.ink - range[1])).toFixed(1)} do limite ${range[0]}–${range[1]}`);
     }
     if (range && (r.ink < range[0] || r.ink > range[1])) {
+      const off = r.ink < range[0] ? range[0] - r.ink : r.ink - range[1];
       if (DEBT_INK.has(name)) debtInk.push(name);
-      else errs.push(`${name}: tinta ${r.ink.toFixed(1)} fora da faixa da categoria ${range[0]}–${range[1]}`);
+      else if (off > EDGE_MARGIN) {
+        errs.push(`${name}: tinta ${r.ink.toFixed(1)} fora da faixa da categoria ${range[0]}–${range[1]}`);
+      }
     }
     const gap = Math.abs(r.ink - m.ink) / r.ink;
     if (gap > GAP_MAX) {

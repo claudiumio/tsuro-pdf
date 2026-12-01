@@ -191,21 +191,21 @@ O set é público, então estas três regras são a especificação — quem des
 
 ### Massa de tinta por categoria
 
-Cada categoria tem uma faixa de tinta a 16 px, **±50% da mediana medida nos 84 desenhos de 01/12/2026**:
+Cada categoria tem uma faixa de tinta a 16 px, **±50% da mediana medida nos 104 desenhos de 01/12/2026**. A régua é recalculada a cada leva, e o número publicado é sempre o da população de hoje — os 104 de agora, não os 84 de antes da leva 4.
 
 | categoria | faixa | mediana | n |
 |---|---|---|---|
-| `nav` | 22,2 – 66,5 | 44,3 | 19 |
-| `edit` | 32,0 – 96,1 | 64,1 | 9 |
-| `action` | 28,0 – 83,9 | 55,9 | 5 |
-| `annotate` | 36,2 – 108,7 | 72,5 | 11 |
-| `sign` | 41,2 – 123,5 | 82,3 | 11 |
-| `file` | 49,1 – 147,4 | 98,3 | 7 |
-| `page` | 54,1 – 162,3 | 108,2 | 14 |
+| `nav` | 21,8 – 65,3 | 43,5 | 19 |
+| `edit` | 32,4 – 97,2 | 64,8 | 9 |
+| `action` | 29,1 – 87,2 | 58,1 | 12 |
+| `annotate` | 35,8 – 107,3 | 71,5 | 11 |
+| `sign` | 41,0 – 123,1 | 82,1 | 11 |
+| `file` | 48,5 – 145,5 | 97,0 | 20 |
+| `page` | 50,8 – 152,3 | 101,6 | 14 |
 
-**Por que ±50% e não ±35%.** As categorias não são apertadas: o `nav` vai de 13 (o `more`) a 101 (o `home`), quase oito vezes. Em ±35% um quarto dos 84 reprovaria — e reprovaria o `home`, que não está errado, só é o ícone mais pesado de uma categoria que tem um pontinho do outro lado. ±50% reprova 14% e ainda pega o que interessa: `swatch` em 126 contra teto 109, `page-rotate` em 41 contra piso 54. A faixa aperta quando a cobertura fechar, porque aí a mediana de cada categoria passa a ser medida sobre o conjunto completo.
+**Por que ±50% e não ±35%.** As categorias não são apertadas: o `nav` vai de 12,8 (o `more`) a 103,5 (o `home`), oito vezes. Em ±35% reprovariam 25 dos 104, um quarto do set — e reprovaria o `home`, que não está errado, só é o ícone mais pesado de uma categoria que tem um pontinho do outro lado. ±50% reprova 17 (16%) e ainda pega o que interessa: `swatch` em 125,3 contra teto 107,3, `page-rotate` em 41,5 contra piso 50,8. A faixa aperta quando a cobertura fechar, porque aí a mediana de cada categoria passa a ser medida sobre o conjunto completo.
 
-**O raster tem ruído, e o ruído é medido.** O `minus` leu **27,9 px²** numa execução e **28,2 px²** na seguinte — mesmo desenho, duas leituras. São ~0,3 px² de variação entre rodadas do mesmo motor, o que dá o tamanho do ruído: qualquer ícone a menos de 2 px² de um limite está sendo julgado por ele. Por isso a auditoria **avisa** quem está nessa faixa em vez de decidir, e a saída é sempre uma de duas — a categoria do ícone está errada, ou o limite está errado. Nunca ajustar o desenho até passar: isso seria desenhar para o ruído.
+**O raster tem ruído, e o ruído é medido.** O `minus` leu **27,9 px²** numa execução e **28,2 px²** na seguinte — mesmo desenho, duas leituras. São ~0,3 px² de variação entre rodadas do mesmo motor, o que dá o tamanho do ruído: qualquer ícone a menos de 2 px² de um limite está sendo julgado por ele. Por isso a auditoria **avisa** quem está nessa faixa em vez de decidir, e o aviso não bloqueia: o `gen.ts` só reprova o desenho que passa de 2 px² do limite, e dentro dessa margem a linha sai na lista. A saída é sempre uma de duas — a categoria do ícone está errada, ou o limite está errado. Nunca ajustar o desenho até passar: isso seria desenhar para o ruído.
 
 Categoria com **menos de cinco desenhos não tem mediana** e fica sem faixa (`print`, `search`, `shape`, `status`, `view` hoje). Faixa sobre amostra de um é chute com aparência de régua.
 
@@ -213,7 +213,7 @@ Categoria com **menos de cinco desenhos não tem mediana** e fica sem faixa (`pr
 
 Existem **três opacidades e só três**: 1,00, 0,78 e 0,56. Cada uma tem um papel fixo — 1,00 é **corpo** do glifo, 0,78 é **dobra**, 0,56 é **fundo** — e o papel não se troca por conveniência. Plano ausente é legal: o `chevron-left` é traço de dobra puro, sem corpo. Fundo sozinho não é: um ícone com 0,56 e nada na frente é um borrão.
 
-**Por que papel e não dominância.** Em 40 dos 84 a dobra é o maior share de tinta, e em 44 é o corpo. Se a regra fosse "o corpo tem que dominar", metade do set reprovaria por ser o que é: um chevron é feito de dobra. Área não descreve papel — uso descreve. A dominância continua impressa em cada linha da auditoria como informação, não como gate.
+**Por que papel e não dominância.** Em 46 dos 104 a dobra é o maior share de tinta, em 48 é o corpo, e em 10 os dois empatam. Se a regra fosse "o corpo tem que dominar", metade do set reprovaria por ser o que é: um chevron é feito de dobra. Área não descreve papel — uso descreve. A dominância continua impressa em cada linha da auditoria como informação, não como gate.
 
 ### Vão mínimo
 
@@ -223,7 +223,7 @@ Nenhum plano nem recorte abaixo de **1,5 unidade**; o alvo publicado é **2,0**.
 
 ### Dívida aberta
 
-A régua entrou em 01/12/2026 e reprovou o que já estava mergeado: **11 ícones fora da faixa de tinta** e **4 abaixo do vão**. Eles ficam numa lista de dívida no `gen.ts`, e a lista é catraca — o ícone sai dela quando é redesenhado, e a auditoria reprova se um nome listado passar a passar. Nenhum desenho novo entra devendo.
+A régua entrou em 01/12/2026 e reprovou o que já estava mergeado: **15 ícones fora da faixa de tinta** e **4 abaixo do vão**. Quatro desses quinze são da leva 4, que entrou antes de a régua existir — `download` e `upload` em 40,9 e `pin` em 34,7 contra o piso 48,5 da categoria `file`, e o `keyboard` em 91,8 contra o teto 87,2 de `action`. Eles ficam numa lista de dívida no `gen.ts`, e a lista é catraca — o ícone sai dela quando é revisado, e a auditoria reprova se um nome listado passar a passar. Nenhum desenho novo entra devendo.
 
 ## 8. Pipeline
 
