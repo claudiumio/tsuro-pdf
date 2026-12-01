@@ -632,6 +632,10 @@ mod tests {
     /// substituiu no grupo de marcar e na barra de seleção — fundo, fio, raio
     /// e a cor de texto herdada pelo rótulo. Se um dos dois mudar sozinho, o
     /// grupo volta a divergir sem ninguém ver.
+    ///
+    /// O último usuário de `bar_mark_style` é o selo de atualização. Quando ele
+    /// passar para esta variante, a função pode sair: os valores esperados viram
+    /// literais aqui, com os mesmos números, em vez de o teste ser apagado.
     #[test]
     fn mark_track_paints_the_same_as_the_style_it_replaced() {
         for theme in [Theme::Light, Theme::Dark] {
