@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-  <!-- Ori · copy · Tsuro · gen -->
-  <path fill="currentColor" d="M10 3H20.5V13.5H10Z"/>
-  <path fill="currentColor" opacity="0.78" d="M3.5 10.5H14V21H3.5Z"/>
-  <path fill="currentColor" opacity="0.56" d="M3.5 19.4H14V21H3.5Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+  <!-- Ori · copy · file · grade 16 · planos 1.00/0.78/0.56 -->
+  <path opacity="0.78" d="M2 2L8.2 2L9.6 3.4L9.6 10L2 10Z"/>
+  <path opacity="0.78" d="M9.8 5.6L13 5.6L13 14.6L9.8 14.6Z"/>
+  <path d="M5 5.6L10.6 5.6L10.6 14.6L5 14.6Z"/>
 </svg>

@@ -1,0 +1,164 @@
+# Ori — catálogo. Fonte única da taxonomia: nome (kebab-case, igual ao arquivo),
+# categoria, estado. O gerador (scripts/icons/gen.ts) recusa SVG fora daqui e
+# nome `drawn` sem desenho; o teste (crates/tsuro/tests/ori_language.rs) cobra o
+# mesmo do outro lado. `pending` é nome reservado, ainda sem traço.
+#
+# nav        navegação e chrome
+# file       arquivo e biblioteca
+# page       páginas e documento
+# view       visualização e zoom
+# annotate   anotação e marcação
+# edit       edição e histórico
+# search     busca e filtro
+#                  print           pending
+# sign       assinatura e segurança
+# status     estado e aviso
+# shape      objetos e formas
+# action     ações genéricas
+#
+# nome             categoria       estado
+home               nav             drawn
+chevron-left       nav             drawn
+chevron-right      nav             drawn
+chevron-up         nav             pending
+chevron-down       nav             pending
+arrow-left         nav             pending
+arrow-right        nav             pending
+arrow-up           nav             pending
+arrow-down         nav             pending
+panel-left         nav             pending
+panel-right        nav             pending
+external-link      nav             pending
+fullscreen         nav             pending
+fullscreen-exit    nav             pending
+menu               nav             pending
+more               nav             drawn
+more-vertical      nav             pending
+drag-handle        nav             pending
+link               nav             pending
+folder             file            drawn
+folder-open        file            drawn
+folder-plus        file            pending
+file               file            pending
+file-text          file            drawn
+file-plus          file            pending
+file-image         file            pending
+save               file            drawn
+save-as            file            pending
+open               file            pending
+recent             file            pending
+bookmark           file            drawn
+bookmark-plus      file            pending
+archive            file            pending
+download           file            pending
+upload             file            pending
+copy               file            drawn
+trash              file            drawn
+duplicate          file            pending
+pin                file            pending
+page-single        page            drawn
+pages              page            drawn
+continuous         page            drawn
+thumbnails         page            pending
+page-plus          page            pending
+page-minus         page            pending
+page-first         page            pending
+page-last          page            pending
+page-rotate        page            pending
+page-crop          page            pending
+page-split         page            pending
+page-merge         page            pending
+page-select        page            pending
+page-number        page            pending
+zoom-in            view            pending
+zoom-out           view            pending
+fit-page           view            drawn
+fit-width          view            drawn
+fit-selection      view            pending
+rotate             view            drawn
+rotate-left        view            pending
+rotate-right       view            pending
+two-page           view            pending
+scroll             view            pending
+grid               view            pending
+outline            view            pending
+reading            view            pending
+highlighter        annotate        drawn
+underline          annotate        drawn
+strike             annotate        drawn
+note               annotate        drawn
+pencil             annotate        drawn
+marker             annotate        pending
+text-box           annotate        drawn
+comment            annotate        pending
+swatch             annotate        pending
+eraser             annotate        pending
+ink                annotate        pending
+undo               edit            drawn
+redo               edit            drawn
+select             edit            pending
+select-all         edit            pending
+text-select        edit            pending
+edit-text          edit            pending
+align-left         edit            pending
+align-center       edit            pending
+align-right        edit            pending
+search             search          drawn
+search-plus        search          pending
+search-minus       search          pending
+filter             search          pending
+replace            search          pending
+find-next          search          pending
+find-prev          search          pending
+match-case         search          pending
+print              print           drawn
+print-preview      print           pending
+print-range        print           pending
+print-color        print           pending
+print-duplex       print           pending
+page-setup         print           pending
+printer            print           pending
+printer-off        print           pending
+copies             print           pending
+shield             sign            drawn
+shield-check       sign            pending
+signature          sign            drawn
+certificate        sign            pending
+stamp              sign            pending
+lock               sign            drawn
+lock-open          sign            pending
+verified           sign            pending
+seal               sign            pending
+redact             sign            pending
+encrypted          sign            pending
+info               status          drawn
+warning            status          drawn
+error              status          pending
+success            status          pending
+question           status          pending
+progress           status          pending
+spinner            status          pending
+offline            status          pending
+unsaved            status          pending
+square             shape           pending
+circle             shape           drawn
+triangle           shape           pending
+diamond            shape           pending
+hexagon            shape           pending
+line               shape           pending
+frame              shape           pending
+cross              shape           pending
+star               shape           pending
+arrow              shape           pending
+check              action          drawn
+x                  action          drawn
+plus               action          drawn
+minus              action          drawn
+refresh            action          pending
+settings           action          drawn
+help               action          pending
+keyboard           action          pending
+sun                action          pending
+moon               action          pending
+share              action          pending
+flag               action          pending

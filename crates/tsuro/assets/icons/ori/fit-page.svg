@@ -1,10 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-  <!-- Ori · fit-page · Tsuro · gen -->
-  <path fill="currentColor" opacity="0.78" d="M8 4H16V17H8Z"/>
-  <path fill="currentColor" d="M13.5 4L16 6.5H13.5Z"/>
-  <path fill="currentColor" opacity="0.56" d="M8 15.4H16V17H8Z"/>
-  <path fill="none" stroke="currentColor" opacity="0.78" stroke-width="2" d="M3.5 7V3.5H7"/>
-  <path fill="none" stroke="currentColor" opacity="0.78" stroke-width="2" d="M17 3.5H20.5V7"/>
-  <path fill="none" stroke="currentColor" opacity="0.78" stroke-width="2" d="M3.5 17V20.5H7"/>
-  <path fill="none" stroke="currentColor" opacity="0.78" stroke-width="2" d="M17 20.5H20.5V17"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+  <!-- Ori · fit-page · view · grade 16 · planos 1.00/0.78/0.56 -->
+  <path opacity="0.78" fill-rule="evenodd" d="M4.4 5.2L11.6 5.2L11.6 11L4.4 11ZM6 6.8L10.2 6.8L10.2 9.4L6 9.4Z"/>
+  <path d="M1.6 1.6L5.4 1.6L5.4 3.4L3.4 3.4L3.4 5.4L1.6 5.4Z"/>
+  <path d="M10.6 1.6L14.4 1.6L14.4 5.4L12.6 5.4L12.6 3.4L10.6 3.4Z"/>
+  <path d="M1.6 10.6L3.4 10.6L3.4 12.6L5.4 12.6L5.4 14.4L1.6 14.4Z"/>
+  <path d="M12.6 10.6L14.4 10.6L14.4 14.4L10.6 14.4L10.6 12.6L12.6 12.6Z"/>
 </svg>

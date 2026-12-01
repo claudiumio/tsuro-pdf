@@ -1,0 +1,190 @@
+# Ori: a linguagem de ícones do Tsuro
+
+Estado: v2, aprovada em 2026-11-30. Substitui o lote de 28 traços herdados do v1, que misturava `viewBox` 24 com 16 e desenhava com `stroke`.
+
+Fontes: esta especificação é a regra; `crates/tsuro/assets/icons/ori/catalog.tsv` é a lista; `scripts/icons/` é a oficina; `crates/tsuro/tests/ori_language.rs` é o fiscal. Cada número marcado `[medido]` saiu de um script deste repositório; `[INF]` é inferência nossa; `[Phosphor]` vem do Phosphor Icons (MIT), usado como régua e nunca copiado.
+
+## 1. Princípios
+
+O Ori existe para uma coisa: fazer **ler, anotar, marcar e imprimir** parecer mais rápido. Um ícone que não ajuda o leitor a achar a ação em menos de um piscar é decoração, e decoração é custo.
+
+1. **Papel dobrado, não contorno.** Toda figura é um plano fechado, sem traço, sem curva. O que separa duas faces é uma dobra, não uma linha de 1 px.
+2. **Um peso só.** Não existe família `fill`. O estado ativo é dito por cor — `t.accent` para o glifo aceso, `accent_bg` para o botão aceso — como já fazem `bar_button` (`crates/tsuro/src/view.rs:341`) e `seg_icon` (`view.rs:1720`, `view.rs:1956`). Um segundo peso duplicaria 38 arquivos para dizer o que a cor já diz.
+3. **Silêncio na grade.** Nada de detalhe abaixo de 1 unidade: o que não cabe em 16 px não entra no desenho, e o ícone continua legível a 12 px `[INF]`.
+4. **A régua é o Phosphor.** Não pelas formas — pelo comportamento: alinhamento óptico consistente, um único peso, e a mesma densidade de tinta em qualquer família de ícone. A seção 6 mostra como isso é conferido.
+
+## 2. Grade
+
+| Item | Valor | Por quê |
+|---|---|---|
+| Grade mestra | 16 × 16 | 1 unidade = 1 px lógico na barra de ferramentas (`bar_icon()` do `kiri`) |
+| Coordenadas | 0,2 de passo | a grade mestra é 80, para caber meio-unit e o sangramento da dobra; o envelope escala e volta para ela |
+| Margem | 1 unidade em todos os lados | tinta nunca encosta na borda; o teste cobra `[1, 15]` |
+| Envelope | caixa de desenho 12,6 × 12,6 | cada desenho cresce até 13 × 12,6 em volta de (8,8), travado pela margem de 1; na bancada a caixa óptica mede 12,8 × 12,5 contra 13,0 × 12,5 do Phosphor `fill`. `gen.ts` reprova abaixo de 12,5 × 12,0 |
+| Tinta por ícone | 12 a 135 unidades² | ancorada no `fill` do Phosphor; ver §6 |
+| Campo óptico | diagonal de 10 a 19 | todo ícone ocupa o mesmo campo; hoje o conjunto vive entre 13,2 (`minus`) e 18,1 (`home`) |
+| Escala | `ceil(scale × size)` | o iced rasteriza o SVG nesse tamanho (`iced_wgpu-0.13/src/image/vector.rs`) `[medido]`: coordenada inteira cai na borda do pixel em 1× e 2× |
+
+Coordenada inteira é a regra de ouro: 2, 3, 9 caem na borda do pixel físico; 2,3 já pede antialias em 1×. O gerador trabalha em passos de 0,2 na grade 80 — o suficiente para a dobra sangrar 0,8 sob a face e ainda ficar no inteiro depois.
+
+O ícone é dimensionado para a barra (`Size::Fixed`, 14 a 16 px conforme o chamador) e nunca é ampliado: em 20, 22 ou 44 px (os chamadores de `view.rs:1387`, `view.rs:1598`, `view.rs:2932`) ele escala vetorial e continua exato, porque tudo é polígono e não existe traço para afinar.
+
+## 3. Tom
+
+Três tons de tinta sobre a mesma cor (`currentColor`), mais o corte:
+
+| Tom | Nome | Opacidade | Papel |
+|---|---|---|---|
+| **L** | luz | 1,00 | face que recebe a luz; é a face opaca, e é ela que desenha a aresta |
+| **S** | sombra | 0,78 | face frontal ou virada para longe |
+| **D** | fundo | 0,56 | reentrância, espessura da folha, lado de dentro |
+| **H** | corte | — | buraco de verdade (`fill-rule="evenodd"`); o fundo aparece, como papel removido |
+
+Regras de tom:
+
+- **Todo ícone tem as duas coisas**: pelo menos um plano opaco e pelo menos um plano translúcido. Sem isso não há dobra, é um glifo — o teste recusa (`ori_language.rs`, `every_icon_is_a_sixteen_grid_of_closed_planes`).
+- **No máximo seis planos por ícone.** Acima disso, o desenho está contando história demais para 16 px.
+- **Um só tom translúcido por ícone**, salvo quando a peça tem espessura real (o `D` é a borda da folha, não uma segunda sombra).
+- **Nunca `stroke`, `transform`, gradiente ou `url(#…)`.** A gramática é fechada: o teste falha em qualquer um deles.
+
+### Tom sobre superfície preenchida
+
+Os três tons são **alpha sobre `currentColor`**, então a cor final compõe com o que está atrás, não com o papel: sobre fundo neutro o degrau da dobra é grande, sobre superfície preenchida o preenchimento atravessa e o degrau encolhe. Medido no raster a 16 px (`bun scripts/icons/surfaces.ts`) `[medido]`:
+
+| Superfície | L | S | D | ΔL* dobra | ΔL* fundo | Contraste L/fundo |
+|---|---|---|---|---|---|---|
+| Papel claro (`window_bg` #FFFFFF, tinta #262626) | #262626 | #565656 | #858585 | 21 | 41 | 15,13:1 |
+| Papel escuro (`window_bg` #1E1E1E, tinta #FFFFFF) | #FFFFFF | #CECECE | #9C9C9C | 17 | 36 | 16,67:1 |
+| Accent cheio, tema claro (#1F7D76, tinta #FFFFFF) | #FFFFFF | #CEE2E1 | #9CC6C3 | 11 | 23 | 4,94:1 |
+| Accent cheio, tema escuro (#4DB8B0, tinta #0B1514) | #0B1514 | #1A3936 | #285D59 | 16 | 30 | 7,78:1 |
+
+![Os três tons do Ori sobre papel claro, papel escuro e accent cheio nos dois temas](img/ori-superficies.png)
+
+**A rampa alpha basta, e o número diz por quê.** Sobre o accent o degrau da dobra cai para cerca de metade (11 e 23 de L* contra 21 e 41 no papel), mas o plano da luz mantém **4,94:1** contra o accent claro e **7,78:1** contra o escuro — a WCAG 1.4.11 pede 3:1 para componente de interface — e a aresta continua dura, porque é polígono e não traço. A 16 px a dobra lê como vinco sutil em vez de sumir; não vale um conjunto de assets por superfície para recuperar os outros 10 de L*.
+
+Regras:
+
+- **Tom é cor, nunca estado.** Ativo e inativo são `accent` contra `ink` (D-2); nenhum estado muda de tom. Em superfície preenchida o tom é decoração e não carrega informação — se um dia precisar carregar, o desenho está errado, não o tom.
+- **Superfície nova entra com a conta feita**: plano da luz ≥ 3:1 contra a superfície e ΔL* da primeira dobra ≥ 8. Abaixo disso o ícone vira silhueta, e a regra é desenhar sem tom (uma cor só) em vez de entregar um ícone sujo.
+- **Plano menor que um pixel perde o tom para o antialias**: `highlighter` e `print` têm plano D de 1 unidade e a 16 px ele sai misturado com o vizinho na sonda — a aresta continua lá, mas a cor do plano só existe de 24 px para cima. Ícone com plano fino se lê pela aresta, não pelo tom.
+- **Superfície de luminância média (L* 45–60) é a pior**: a faixa entre a tinta de contraste e o fundo é curta e os degraus colapsam. Antes de adotar uma cor de superfície para botão com ícone, rodar `bun scripts/icons/surfaces.ts` com ela na lista.
+- **A variante de tons opacos existe como opção medida, e foi recusada**: reproduzir os degraus do papel sobre o accent pede opacidades próprias por superfície — 0,60 e 0,22 no accent claro, 0,73 e 0,43 no escuro —, o que ou duplica os 38 SVG por superfície, ou reescreve o arquivo em tempo de execução. Custa um conjunto de assets por superfície para recuperar uma dobra que a 16 px é decorativa; entra só se o ícone sobre accent precisar da dobra para ser lido.
+
+## 4. Composição, e por que ela é exata
+
+O desenho é uma pilha de planos translúcidos. Isso tem duas consequências que valem ser escritas, porque os dois erros custam uma linha escura de 1 px em toda a família:
+
+**Um)** Aresta coincidente entre dois planos translúcidos vira meia-cobertura. `L` (1,00) sobre `S` (0,78) na mesma borda compõe 0,695 no pixel da emenda — um fio mais escuro que os dois lados. Por isso **a face opaca sangra 0,8 unidade por baixo da translúcida**: quem decide a aresta é o plano opaco, e a emenda sai limpa `[medido]`.
+
+**Dois)** Dois translúcidos coincidentes são benignos: `S` sobre `D` na mesma aresta dá o valor do `D`, sem fio. Por isso o gerador aceita `S`/`D` encostados e recusa `L` sobre `L` ou `S` sobre `S` (`paintError` no medidor).
+
+**Três)** Buraco é sempre `evenodd`, nunca um plano pintado por cima. O corte com a cor de fundo some no tema claro ou escuro; o corte `H` mostra o papel de trás em qualquer tema.
+
+O medidor (`scripts/icons/lib.ts`) rasteriza cada ícone a 8×8 por pixel e reprova três coisas: emenda suja (`paintError > 0.05`), tinta fora da faixa e detalhe abaixo de 1 unidade (`minFeature`). Hoje os 38 desenhos passam limpos.
+
+## 5. Taxonomia
+
+`catalog.tsv` é a fonte única. Uma linha por nome: `nome  categoria  estado`. O gerador recusa SVG fora do catálogo e nome `drawn` sem desenho; o teste cobra o mesmo do outro lado, então a lista e o diretório não podem divergir em silêncio.
+
+| Categoria | Cobre | Exemplos desenhados |
+|---|---|---|
+| `nav` | chrome, navegação, direção | home, chevron-left/right, more |
+| `file` | arquivo e biblioteca | folder, folder-open, file-text, page-single, pages, continuous, copy |
+| `page` | documento e leitura | (reservado) |
+| `view` | zoom e página | fit-page, fit-width, rotate |
+| `annotate` | anotação | highlighter, underline, strike, note, text-box |
+| `edit` | edição e histórico | pencil, undo, redo |
+| `search` | busca e filtro | search |
+| `print` | impressão | print |
+| `sign` | assinatura e segurança | signature, shield, lock |
+| `status` | estado e aviso | warning, info, check, x |
+| `shape` | objetos e formas | circle, plus, minus |
+| `action` | ações genéricas | save, trash, bookmark, settings |
+
+O catálogo tem 145 nomes: 38 `drawn` e o resto `pending` — nome reservado, sem traço, para não inventarmos grafia no meio de uma tela. Nome é kebab-case e igual ao arquivo, sempre.
+
+Um nome novo entra `pending` no catálogo, é desenhado, e só então vira `drawn`. Nunca o contrário.
+
+## 6. O Phosphor como régua
+
+São **duas réguas com dois usos**, e trocá-las é o erro mais fácil de cometer aqui:
+
+| Régua | Arquivo do Phosphor | Mede | Nunca mede |
+|---|---|---|---|
+| Massa | `assets/fill` | tinta a 16 px: plano preenchido compete com plano preenchido | — |
+| Envelope óptico | `assets/regular` | extensão, caixa, alinhamento à grade, comportamento a 16 px | tinta |
+
+Medir os nossos planos contra o `regular` — contorno de ~1,3 unidade — é comparar bold com regular e chamar a diferença de erro `[medido]`: contra o `regular` a razão mediana por conceito dá 1,87 hoje (1,59 antes do envelope), e essa era a leitura errada. Contra o `fill`, que é o peso com que o nosso plano compete, ela fica em **0,87**.
+
+Distribuições medidas a 16 px (`bun scripts/icons/bench.ts`) `[medido]`:
+
+| Conjunto | n | p05 | p25 | p50 | p75 | p95 | max |
+|---|---|---|---|---|---|---|---|
+| Phosphor fill | 1512 | 38,8 | 75,1 | 96,3 | 115,5 | 129,1 | 150,4 |
+| Phosphor regular | 37 pares | 11,8 | 32,9 | 40,2 | 52,3 | 60,0 | 65,4 |
+| Ori v2 | 38 | 28,2 | 55,8 | 71,5 | 97,2 | 121,6 | 133,2 |
+
+A comparação conceito a conceito (37 pares: `home`↔`house`, `search`↔`magnifying-glass`, `highlighter`↔`highlighter`, …) dá razão Ori/fill **p50 0,87**, mínimo 0,27 (`check`) e máximo 2,16 (`fit-page`), já com o envelope crescido. Antes do envelope a mesma mediana era 0,84 — crescer a caixa até o tamanho do Phosphor levou a tinta junto, que é a prova de que régua e envelope contavam a mesma história: o ícone não era leve, era pequeno.
+
+Isso é folga, não defeito: a 16 px nenhum ícone nosso desaparece ao lado do equivalente. Não engordamos por régua — o peso subiu onde a caixa subiu, e o ícone mais pesado do conjunto (133,2) fica longe do máximo do `fill` (150,4), com a mediana do Ori (71,5) abaixo do p25 do `fill` (75,1).
+
+### Pares que não medem contra o `fill`
+
+Nove dos 37 pares ficam fora da mediana porque o `-fill` do Phosphor, neles, não é o mesmo desenho preenchido e sim um **distintivo**: um retângulo de 12 × 12 com canto de 1 unidade e o glifo vazado dentro (`M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208…`). Medir o nosso plano contra ele mede o distintivo, não o ícone. O comparador honesto, um por um:
+
+| Conceito | O `-fill` do Phosphor | Comparador honesto |
+|---|---|---|
+| `check` | placa 12 × 12 com o sinal vazado | `regular` para traço; nenhum para massa |
+| `minus` | placa 12 × 12 com a barra vazada | `regular` |
+| `plus` | placa 12 × 12 com a cruz vazada | `regular` |
+| `x` | placa 12 × 12 com o X vazado | `regular` |
+| `more` ↔ `dots-three-fill` | pílula 14 × 5 com os três pontos vazados | `regular` |
+| `text-box` ↔ `textbox-fill` | placa com uma barra de texto vazada | nenhum |
+| `underline` ↔ `text-underline-fill` | placa 12 × 12 com o sublinhado vazado | nenhum |
+| `strike` ↔ `text-strikethrough-fill` | placa 12 × 12 com o risco vazado | nenhum |
+| `signature` | rabisco solto, sem placa — outro desenho | `regular` |
+
+Só sobre os 28 pares honestos a razão mediana é **0,945** (mínimo 0,48 em `pencil`, máximo 2,16 em `fit-page`). Nove de 37 é um quarto da régua: no limite do aceitável, porque acima disso a régua vira decoração. Na próxima leva o par se escolhe antes do desenho, para não sobrar fora.
+
+### Envelope
+
+O `regular` informa o envelope, e aí a diferença era real: a caixa óptica mediana do Phosphor é 13,0 × 12,5 e a nossa era 11,3 × 12,0 — o ícone não era leve, era pequeno. Fechada nesta passada: cada desenho cresce em volta de (8,8) até 13 × 12,6, travado pela margem de 1 unidade e reencaixado na grade 0,2 (`fitToField` em `gen.ts`). A mediana medida na bancada subiu para **12,8 × 12,5** contra os 13,0 × 12,5 do Phosphor `fill` — dentro de meia unidade nos dois eixos. O medidor fica ao lado do de tinta para não derivar: `gen.ts` reprova abaixo de 12,5 × 12,0.
+
+O que não cresce é o que é estreito por conceito: `bookmark` 7,3 e os chevrons 8,0 de largura. A família de página fica em 10 porque a escala é uniforme e trava na altura — o `file-text` do Phosphor também mede 11 × 13, então é o mesmo envelope, não um defeito.
+
+A faixa que o gerador cobra (e que reprova o ícone, não o commit inteiro) é **12–140** unidades² de tinta: o p95 do `fill` é 129 e o máximo 150, e o solid mais pesado do nosso conjunto é o `circle` com 133,2 — um disco cheio, que não tem como ser mais leve.
+
+## 7. Pipeline
+
+```
+catalog.tsv ──► scripts/icons/gen.ts ──► assets/icons/ori/*.svg ──► build.rs ──► tabela embutida
+                      │
+                      ├── lib.ts      geometria (poly, rect, chamfer, holed, mirror, band, ribbon, arm)
+                      │               + medidor (measure: tinta, luz, tom, minFeature, paintError)
+                      ├── sheet.ts    folha de contato (claro, escuro, tamanhos, régua Phosphor)
+                      ├── dump.ts     olho de texto: dumps ASCII para revisão sem imagem
+                      └── bench.ts    régua de tinta contra um diretório de referência
+```
+
+- `bun run icons` desenha e audita; `bun run icons:sheet` gera a folha de contato.
+- **`build.rs` é o único acoplamento entre o diretório e o Rust**: ele lê `assets/icons/ori/*.svg` e emite `ori_bytes(name)` em `$OUT_DIR/ori_icons.rs`. Um ícone novo entra em uso só de existir — não há `match` de 28 braços para editar, que era a causa de o crate parar de compilar quando o diretório mudava.
+- `kiri::ori_icon(file, size, color)` continua sendo a porta única: pega os bytes, aplica `currentColor` e devolve `Size::Fixed`. Nome desconhecido cai em `more.svg`.
+
+## 8. O que nunca fazer
+
+- Desenhar curva, traço ou `stroke` — a linguagem é plano.
+- Copiar o SVG de outra biblioteca para dentro de `assets/icons/ori/`; o catálogo e a autoria são nossos.
+- Deixar `L` e `S` coincidirem na aresta (o fio de 0,695).
+- Passar de 6 planos, ou descer abaixo de 20 / subir acima de 130 de tinta.
+- Escrever cor no SVG: tudo é `currentColor`, e o tom é opacidade.
+- Editar um SVG à mão. O arquivo é saída do gerador; a fonte é o `gen.ts`.
+
+## 9. Decisões
+
+| # | Decisão | Alternativa recusada | Por quê |
+|---|---|---|---|
+| D-1 | Grade 16, um peso | grade 24 + variante óptica, como o Phosphor | 1 unidade = 1 px na barra; a variante óptica só paga em famílias de 1000 ícones |
+| D-2 | Estado por cor, não por peso | família `fill` paralela | `accent` já é o sinal de ativo em `bar_button` e `seg_icon`; dois pesos duplicariam o diretório |
+| D-3 | Sem orelha de cachorro (dog-ear) | canto dobrado clássico | a orelha exige buraco e aresta coincidente, e sai com fio de 1 px em 16 px; a dobra virou faixa lateral (`leaf`) e canto cortado |
+| D-4 | Folha de contato opcional lê Phosphor de um caminho | embutir os SVGs do Phosphor no repo | são bytes de terceiros; o script recebe `--phosphor=<dir>` e não versiona nada |
+| D-5 | Tom é opacidade sobre `currentColor` | três cores fixas | o app troca de tema; tons fixos quebrariam no claro (o v1 gravava `#5ec9c1` e afins) |
