@@ -121,9 +121,10 @@ jobs:
     if: needs.gate.outputs.build == 'true'
     runs-on: windows-latest
     env:
-      # Vazio enquanto o projeto não for aceito no SignPath Foundation. Sem
-      # token, os passos de assinatura são pulados e a release sai como sai hoje.
-      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+      # Ligado só quando o projeto estiver aceito na SignPath Foundation e os
+      # quatro valores existirem. É um booleano, não o token: o segredo entra
+      # apenas no step que o envia à SignPath.
+      SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_SIGNING_POLICY_SLUG != '' }}
     outputs:
       signed: ${{ steps.sign.outcome == 'success' }}
     steps:
@@ -159,7 +160,7 @@ jobs:
       # sem assinatura válida.
       - name: Subir instalador para assinatura
         id: unsigned
-        if: env.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_PROJECT_SLUG != ''
+        if: env.SIGNPATH == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nsis-unsigned
@@ -167,7 +168,7 @@ jobs:
           if-no-files-found: error
       - name: Assinar com SignPath Foundation
         id: sign
-        if: env.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_PROJECT_SLUG != ''
+        if: env.SIGNPATH == 'true'
         uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -181,7 +182,7 @@ jobs:
           wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: dist/signed
       - name: Publicar o instalador assinado
-        if: env.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_PROJECT_SLUG != ''
+        if: env.SIGNPATH == 'true'
         shell: bash
         run: |
           if ! find dist/signed -name '*.exe' | grep -q .; then

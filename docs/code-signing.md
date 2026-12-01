@@ -19,6 +19,7 @@ Every artifact is built by GitHub Actions from the tagged commit on `main`, and 
 
 - The signed artifact is `dist/TsuroPDF-{version}-x86_64-pc-windows-msvc-setup.exe`, produced by `scripts/bundle-windows.ps1`.
 - `.github/workflows/release.yml` uploads that build artifact, submits the signing request to SignPath, and waits for an approver.
+- SignPath's open-source policy requires a human approval for every signing request. The workflow waits up to one hour for it; if no approver answers in that time, the release fails rather than publishing an unsigned file as if it were signed.
 - After signing, the workflow reads the Authenticode status of the published file and fails the release unless it is `Valid`.
 - `SHA256SUMS` is computed from the signed file, so the checksum a user verifies is the checksum of what was signed.
 
@@ -29,4 +30,4 @@ Every artifact is built by GitHub Actions from the tagged commit on `main`, and 
 
 ## Privacy policy
 
-TsuroPDF collects no telemetry and writes nothing outside your own machine. The only network request it makes is an unauthenticated `GET` to `https://api.github.com/repos/claudiumio/tsuro-pdf/releases/latest`, once per session, to learn whether a newer release exists; it sends no user data. This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+TsuroPDF collects no telemetry and writes nothing outside your own machine. It contacts GitHub, and only in these two cases: once per session it sends an unauthenticated `GET` to `https://api.github.com/repos/claudiumio/tsuro-pdf/releases/latest` to learn whether a newer release exists, and when you accept an update it downloads that release's installer and its `SHA256SUMS` from `https://github.com/claudiumio/tsuro-pdf/releases/download/...` so it can verify the checksum and install it. Those requests carry no user data and go to no one else. This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
