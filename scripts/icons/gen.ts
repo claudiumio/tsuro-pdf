@@ -334,6 +334,40 @@ ICONS["pencil"] = [
   poly(1, [11.4, 3], [12.6, 4.2], [11.4, 5.4], [10.2, 4.2]),
 ];
 
+/** Marcador: tampa na luz, corpo na sombra e bico de feltro. */
+ICONS["marker"] = [
+  rect(2, 4.8, 4.0, 11.2, 10.2),
+  chamfer(1, 4.2, 1.8, 11.8, 5.6, 1.2),
+  poly(3, [6.2, 10.2], [9.8, 10.2], [9.4, 13.4], [6.6, 12.6]),
+];
+
+/** Comentário: balão dobrado com duas linhas na luz. */
+ICONS["comment"] = [
+  poly(2, [2.4, 2.4], [13.6, 2.4], [13.6, 10.4], [7.8, 10.4], [4.2, 13.8], [4.2, 10.4], [2.4, 10.4]),
+  band(1, [[4.8, 5.4], [11.2, 5.4]], 0.9, -0.9),
+  band(1, [[4.8, 8.0], [9.2, 8.0]], 0.9, -0.9),
+];
+
+/** Amostra: cartão com a faixa de cor na luz e a legenda na sombra. */
+ICONS["swatch"] = [
+  chamfer(1, 2.6, 2.6, 13.4, 7.4, [1.0, 1.0, 0, 0]),
+  holed(2, [[2.6, 7.4], [13.4, 7.4], [13.4, 12.2], [2.6, 12.2]], slot(4.2, 9.0, 10.0, 10.4)),
+  chamfer(3, 2.6, 12.2, 13.4, 13.4, [0, 0, 1.0, 1.0]),
+];
+
+/** Borracha: bloco em perspectiva, frente com a manga recortada. */
+ICONS["eraser"] = [
+  poly(1, [2.6, 7.6], [6.2, 3.4], [13.4, 3.4], [9.8, 7.6]),
+  holed(2, [[2.6, 7.6], [9.8, 7.6], [9.8, 13.4], [2.6, 13.4]], slot(3.8, 11.0, 8.6, 12.2)),
+  poly(3, [9.8, 7.6], [13.4, 3.4], [13.4, 9.2], [9.8, 13.4]),
+];
+
+/** Tinta: gota dobrada ao meio. */
+ICONS["ink"] = [
+  poly(2, [8, 1.6], [11.9, 6.6], [12.6, 9.6], [11.3, 12.4], [8, 14.0], [4.7, 12.4], [3.4, 9.6], [4.1, 6.6]),
+  poly(1, [8, 1.6], [4.1, 6.6], [3.4, 9.6], [4.7, 12.4], [8, 14.0]),
+];
+
 // ---------------------------------------------------------------- edição
 
 /** Desfazer: fita em L com a ponta dobrada apontando para trás. */
@@ -351,6 +385,57 @@ ICONS["thumbnails"] = [
   rect(2, 8.6, 3, 13, 7.4),
   rect(2, 3, 8.6, 7.4, 13),
   rect(3, 8.6, 8.6, 13, 13),
+];
+
+/** Selecionar: cursor dobrado, a face da esquerda na luz. */
+ICONS["select"] = [
+  poly(2, [3.6, 1.8], [11.0, 9.2], [7.8, 9.6], [9.8, 13.2], [7.9, 14.1], [6.0, 10.4], [3.6, 12.9]),
+  poly(1, [3.6, 1.8], [6.0, 10.4], [3.6, 12.9]),
+];
+
+/** Selecionar tudo: moldura em cantos com o conteúdo selecionado na luz. */
+ICONS["select-all"] = [
+  band(2, [[2.2, 4.6], [2.2, 2.2], [4.6, 2.2]], 0.8, -0.8),
+  band(2, [[11.4, 2.2], [13.8, 2.2], [13.8, 4.6]], 0.8, -0.8),
+  band(2, [[13.8, 11.4], [13.8, 13.8], [11.4, 13.8]], 0.8, -0.8),
+  band(2, [[4.6, 13.8], [2.2, 13.8], [2.2, 11.4]], 0.8, -0.8),
+  chamfer(1, 4.8, 4.8, 11.2, 11.2, 0.6),
+];
+
+/** Selecionar texto: cursor em I sobre as linhas. */
+ICONS["text-select"] = [
+  rect(2, 2.2, 4.6, 13.8, 6.0),
+  rect(2, 2.2, 9.4, 13.8, 10.8),
+  poly(1, [6.4, 2.2], [9.6, 2.2], [9.6, 3.6], [8.8, 3.6], [8.8, 12.4], [9.6, 12.4], [9.6, 13.8], [6.4, 13.8], [6.4, 12.4], [7.2, 12.4], [7.2, 3.6], [6.4, 3.6]),
+];
+
+/** Editar texto: linhas e o lápis escrevendo a última. */
+ICONS["edit-text"] = [
+  rect(2, 2.4, 1.8, 9.6, 4.0),
+  rect(2, 2.4, 5.4, 9.6, 7.6),
+  rect(2, 2.4, 9.0, 7.4, 11.2),
+  band(1, [[13.6, 8.2], [9.6, 12.2]], 1.35, -1.35),
+  poly(1, [8.65, 11.25], [10.55, 13.15], [7.6, 14.0]),
+];
+
+/** Alinhar: quatro linhas, a primeira na luz, encostadas na margem. */
+ICONS["align-left"] = [
+  rect(1, 2.2, 2.0, 13.8, 4.2),
+  rect(2, 2.2, 5.4, 10.4, 7.6),
+  rect(2, 2.2, 8.8, 13.8, 11.0),
+  rect(2, 2.2, 12.2, 6.8, 14.4),
+];
+ICONS["align-center"] = [
+  rect(1, 2.2, 2.0, 13.8, 4.2),
+  rect(2, 4.0, 5.4, 12.0, 7.6),
+  rect(2, 3.0, 8.8, 13.0, 11.0),
+  rect(2, 5.2, 12.2, 10.8, 14.4),
+];
+ICONS["align-right"] = [
+  rect(1, 2.2, 2.0, 13.8, 4.2),
+  rect(2, 5.6, 5.4, 13.8, 7.6),
+  rect(2, 3.2, 8.8, 13.8, 11.0),
+  rect(2, 7.2, 12.2, 13.8, 14.4),
 ];
 
 /** Cruz de buraco: a marca é recorte de papel, não plano pintado. */
@@ -450,6 +535,59 @@ ICONS["shield"] = [
 ICONS["lock"] = [
   holed(2, [[3, 7.4], [13, 7.4], [13, 14], [3, 14]], slot(7, 9.6, 9, 12)),
   band(1, [[5.8, 7.6], [5.8, 4.8], [10.2, 4.8], [10.2, 7.6]], 1.2, -1.2),
+];
+
+/** Cadeado aberto: a alça sobe à esquerda e solta a ponta à direita. */
+ICONS["lock-open"] = [
+  holed(2, [[3, 7.4], [12.2, 7.4], [12.2, 14], [3, 14]], slot(6.8, 9.8, 8.4, 12.2)),
+  band(1, [[5.4, 7.6], [5.4, 4.6], [7.2, 3.0], [11.0, 3.0], [12.8, 4.2]], 1.3, -1.3),
+];
+
+/** Escudo com visto: a silhueta na sombra e a marca na luz. */
+const CHECK: Pt[] = [[4.8, 7.8], [7.4, 10.6], [11.6, 5.4]];
+ICONS["shield-check"] = [
+  poly(2, [8, 1.6], [13.6, 3.4], [13.6, 8.6], [8, 14.4], [2.4, 8.6], [2.4, 3.4]),
+  band(1, CHECK, 1.0, -1.0),
+];
+
+/** Verificado: selo octogonal com o visto na luz. */
+ICONS["verified"] = [
+  poly(2, [8, 1.8], [12.4, 3.4], [14.2, 8], [12.4, 12.6], [8, 14.2], [3.6, 12.6], [1.8, 8], [3.6, 3.4]),
+  band(1, CHECK, 1.0, -1.0),
+];
+
+/** Selo: lacre dobrado com as fitas penduradas embaixo. */
+ICONS["seal"] = [
+  poly(2, [8, 1.4], [11.0, 2.6], [12.2, 5.6], [11.0, 8.6], [11.2, 14.2], [9.0, 14.2], [9.0, 11.0], [7.0, 11.0], [7.0, 14.2], [4.8, 14.2], [5.0, 8.6], [3.8, 5.6], [5.0, 2.6]),
+  poly(1, [8, 1.4], [5.0, 2.6], [3.8, 5.6], [5.0, 8.6], [4.8, 14.2], [7.0, 14.2], [7.0, 11.0], [8.0, 11.0]),
+];
+
+/** Certificado: folha com linhas e o selo na luz, mordendo o canto. */
+ICONS["certificate"] = [
+  holed(2, [[2, 1.8], [10.2, 1.8], [10.2, 10.8], [2, 10.8]], slot(3.6, 3.8, 8.6, 5.2), slot(3.6, 6.4, 8.6, 7.8), slot(3.6, 9.0, 6.6, 10.4)),
+  poly(1, [10.6, 6.8], [12.4, 7.5], [13.2, 9.6], [12.4, 11.7], [10.6, 12.6], [8.8, 11.7], [8.0, 9.6], [8.8, 7.5]),
+];
+
+/** Carimbo: cabo na luz, corpo em trapézio e base de tinta. */
+ICONS["stamp"] = [
+  chamfer(1, 6.2, 1.8, 9.8, 5.0, 0.8),
+  poly(2, [5.6, 5.0], [10.4, 5.0], [12.0, 10.2], [4.0, 10.2]),
+  chamfer(3, 3.0, 10.2, 13.0, 13.6, 0.8),
+];
+
+/** Redigir: tarja na luz cobrindo o meio da linha. */
+ICONS["redact"] = [
+  rect(2, 2.0, 2.4, 13.0, 4.6),
+  rect(2, 2.0, 6.6, 13.0, 8.8),
+  rect(2, 2.0, 10.8, 13.0, 13.0),
+  rect(1, 4.8, 5.8, 11.2, 9.6),
+];
+
+/** Cifrado: folha na sombra e cadeado na luz. */
+ICONS["encrypted"] = [
+  holed(2, [[2, 1.8], [10.4, 1.8], [10.4, 13.4], [2, 13.4]], slot(3.6, 4.0, 8.8, 5.2), slot(3.6, 6.6, 8.8, 7.8)),
+  band(1, [[10.6, 9.8], [10.6, 7.2], [12.0, 5.9], [13.4, 7.2], [13.4, 9.8]], 0.9, -0.9),
+  poly(1, [9.4, 9.8], [14.4, 9.8], [14.4, 13.8], [9.4, 13.8]),
 ];
 
 /** Assinatura: linha de base e pena na luz. */
