@@ -9,7 +9,7 @@ Fontes: esta especificação é a regra; `crates/tsuro/assets/icons/ori/catalog.
 O Ori existe para uma coisa: fazer **ler, anotar, marcar e imprimir** parecer mais rápido. Um ícone que não ajuda o leitor a achar a ação em menos de um piscar é decoração, e decoração é custo.
 
 1. **Papel dobrado, não contorno.** Toda figura é um plano fechado, sem traço, sem curva. O que separa duas faces é uma dobra, não uma linha de 1 px.
-2. **Um peso só.** Não existe família `fill`. O estado ativo é dito por cor — `t.accent` para o glifo aceso, `accent_bg` para o botão aceso — como já fazem `bar_button` (`crates/tsuro/src/view.rs:341`) e `seg_icon` (`view.rs:1720`, `view.rs:1956`). Um segundo peso duplicaria 38 arquivos para dizer o que a cor já diz.
+2. **Um peso só.** Não existe família `fill`. O estado ativo é dito por cor — `t.accent` para o glifo aceso, `accent_bg` para o botão aceso — como já fazem `bar_button` (`crates/tsuro/src/view.rs:341`) e `seg_icon` (`view.rs:1720`, `view.rs:1956`). Um segundo peso duplicaria 84 arquivos para dizer o que a cor já diz.
 3. **Silêncio na grade.** Nada de detalhe abaixo de 1 unidade: o que não cabe em 16 px não entra no desenho, e o ícone continua legível a 12 px `[INF]`.
 4. **A régua é o Phosphor.** Não pelas formas — pelo comportamento: alinhamento óptico consistente, um único peso, e a mesma densidade de tinta em qualquer família de ícone. A seção 6 mostra como isso é conferido.
 
@@ -68,7 +68,7 @@ Regras:
 - **Superfície nova entra com a conta feita**: plano da luz ≥ 3:1 contra a superfície e ΔL* da primeira dobra ≥ 8. Abaixo disso o ícone vira silhueta, e a regra é desenhar sem tom (uma cor só) em vez de entregar um ícone sujo.
 - **Plano menor que um pixel perde o tom para o antialias**: `highlighter` e `print` têm plano D de 1 unidade e a 16 px ele sai misturado com o vizinho na sonda — a aresta continua lá, mas a cor do plano só existe de 24 px para cima. Ícone com plano fino se lê pela aresta, não pelo tom.
 - **Superfície de luminância média (L* 45–60) é a pior**: a faixa entre a tinta de contraste e o fundo é curta e os degraus colapsam. Antes de adotar uma cor de superfície para botão com ícone, rodar `bun scripts/icons/surfaces.ts` com ela na lista.
-- **A variante de tons opacos existe como opção medida, e foi recusada**: reproduzir os degraus do papel sobre o accent pede opacidades próprias por superfície — 0,60 e 0,22 no accent claro, 0,73 e 0,43 no escuro —, o que ou duplica os 38 SVG por superfície, ou reescreve o arquivo em tempo de execução. Custa um conjunto de assets por superfície para recuperar uma dobra que a 16 px é decorativa; entra só se o ícone sobre accent precisar da dobra para ser lido.
+- **A variante de tons opacos existe como opção medida, e foi recusada**: reproduzir os degraus do papel sobre o accent pede opacidades próprias por superfície — 0,60 e 0,22 no accent claro, 0,73 e 0,43 no escuro —, o que ou duplica os 84 SVG por superfície, ou reescreve o arquivo em tempo de execução. Custa um conjunto de assets por superfície para recuperar uma dobra que a 16 px é decorativa; entra só se o ícone sobre accent precisar da dobra para ser lido.
 
 ## 4. Composição, e por que ela é exata
 
@@ -92,11 +92,11 @@ O medidor (`scripts/icons/lib.ts`) rasteriza cada ícone a 8×8 por pixel e repr
 | `file` | arquivo e biblioteca | folder, folder-open, file, file-text, file-plus, file-image, save, save-as, open, recent, bookmark, archive, download/upload, duplicate, pin — 20 de 20 desenhados |
 | `page` | documento e leitura | page-single, pages, continuous, miniaturas, primeiro/último, recorte, dividir, juntar, selecionar — 14 de 14 desenhados |
 | `view` | zoom e página | fit-page, fit-width, rotate |
-| `annotate` | anotação | highlighter, underline, strike, note, text-box |
-| `edit` | edição e histórico | pencil, undo, redo |
+| `annotate` | anotação | highlighter, underline, strike, note, pencil, text-box, marker, comment, swatch, eraser, ink — 11 de 11 desenhados |
+| `edit` | edição e histórico | undo, redo, select, select-all, text-select, edit-text, alinhamentos — 9 de 9 desenhados |
 | `search` | busca e filtro | search |
 | `print` | impressão | print |
-| `sign` | assinatura e segurança | signature, shield, lock |
+| `sign` | assinatura e segurança | signature, shield, shield-check, lock, lock-open, certificate, stamp, verified, seal, redact, encrypted — 11 de 11 desenhados |
 | `status` | estado e aviso | warning, info, check, x |
 | `shape` | objetos e formas | circle, plus, minus |
 | `action` | ações genéricas | check, x, mais, menos, refresh, help, keyboard, sun, moon, share, flag, settings — 12 de 12 desenhados |
@@ -169,7 +169,7 @@ O `regular` informa o envelope, e aí a diferença era real: a caixa óptica med
 
 O que não cresce é o que é estreito por conceito: `bookmark` 7,3 e os chevrons 8,0 de largura. A família de página fica em 10 porque a escala é uniforme e trava na altura — o `file-text` do Phosphor também mede 11 × 13, então é o mesmo envelope, não um defeito.
 
-A faixa que o gerador cobra (e que reprova o ícone, não o commit inteiro) é **12–140** unidades² de tinta: o p95 do `fill` é 129 e o máximo 150. Hoje um ícone fica acima do teto — o `page-minus`, com 141,9 na bancada — e está anotado como pendência separada; o solid mais pesado que respeita o portão é o `circle` com 133,2, um disco cheio, que não tem como ser mais leve.
+A faixa que o gerador cobra (e que reprova o ícone, não o commit inteiro) é **12–140** unidades² de tinta, medidas no raster do navegador: o p95 do `fill` é 129 e o máximo 150. O desenho mais pesado do nosso conjunto é o `page-minus` com 136,0 — uma folha cheia com um risco recortado, que herda a massa da página — e nada está acima do teto.
 
 ## 7. Pipeline
 
