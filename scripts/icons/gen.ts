@@ -978,6 +978,27 @@ const ENVELOPE_MIN: [number, number] = [12.5, 12.0];
  * pixel de respiro depois de rasterizada. O alvo publicado é 2,0, e a subida
  * está presa a um gatilho: ver CLA-74 ("quando a cobertura fechar").
  */
+/**
+ * Piso de margem externa: a distância do glifo até a borda do envelope. A régua
+ * antiga crescia o desenho até a margem de 1,0 e a 16 px isso encosta na borda —
+ * o `page-plus` lia "página dividida em quatro" com tinta e vão dentro. O piso de
+ * 1,5 vale para desenho novo; os que já existiam ficam em `MARGIN_LEGACY` com o
+ * valor que a régua antiga lhes deu, e a auditoria reprova a lista se um deles
+ * passar a passar.
+ */
+const MARGIN_MIN = 1.5;
+/** Nomes medidos abaixo de 1,5 em 01/12/2026 (piso 1,0 da régua anterior). */
+const MARGIN_LEGACY = new Set([
+  "align-center", "align-left", "align-right", "archive", "arrow-left", "arrow-right",
+  "bookmark", "bookmark-plus", "certificate", "check", "chevron-down", "chevron-up", "copies",
+  "copy", "download", "duplicate", "edit-text", "encrypted", "eraser", "external-link",
+  "fit-width", "flag", "folder", "folder-open", "folder-plus", "help", "highlighter", "ink",
+  "keyboard", "link", "lock", "marker", "menu", "minus", "more", "note", "open", "outline",
+  "page-first", "page-last", "page-rotate", "pages", "panel-left", "panel-right", "pencil",
+  "pin", "progress", "reading", "redact", "redo", "refresh", "rotate", "rotate-left",
+  "rotate-right", "save", "save-as", "settings", "signature", "stamp", "strike", "text-box",
+  "two-page", "underline", "undo", "unsaved", "upload", "warning", "zoom-in", "zoom-out",
+]);
 const BAND_MIN = 1.5;
 
 /**
@@ -1051,24 +1072,27 @@ function box(facets: Facet[]): { x0: number; y0: number; x1: number; y1: number 
   return { x0, y0, x1, y1 };
 }
 
-function fitToField(facets: Facet[]): Facet[] {
+function fitToField(facets: Facet[], floor: number): Facet[] {
   const b = box(facets);
+  const room = 8 - floor;
   const margin = Math.min(
-    7 / Math.max(8 - b.x0, 0.01),
-    7 / Math.max(b.x1 - 8, 0.01),
-    7 / Math.max(8 - b.y0, 0.01),
-    7 / Math.max(b.y1 - 8, 0.01),
+    room / Math.max(8 - b.x0, 0.01),
+    room / Math.max(b.x1 - 8, 0.01),
+    room / Math.max(8 - b.y0, 0.01),
+    room / Math.max(b.y1 - 8, 0.01),
   );
   const s = Math.min(ENVELOPE[0] / (b.x1 - b.x0), ENVELOPE[1] / (b.y1 - b.y0), margin);
   const at = (v: number) => {  // cresce e volta para a grade 0,2
     const snapped = Math.round((8 + (v - 8) * s) * 5) / 5;
-    return Math.min(15, Math.max(1, snapped));
+    return Math.min(16 - floor, Math.max(floor, snapped));
   };
   const scale = (pts: Pt[]): Pt[] => pts.map(([x, y]) => [at(x), at(y)]);
   return facets.map((f) => ({ tone: f.tone, pts: scale(f.pts), holes: f.holes?.map(scale) }));
 }
 
-for (const name of Object.keys(ICONS)) ICONS[name] = fitToField(ICONS[name]);
+for (const name of Object.keys(ICONS)) {
+  ICONS[name] = fitToField(ICONS[name], MARGIN_LEGACY.has(name) ? 1 : MARGIN_MIN);
+}
 
 // ---------------------------------------------------------------- escrita
 
@@ -1094,6 +1118,7 @@ function main(): void {
   const debtInk: string[] = [];
   const debtBand: string[] = [];
   const nearEdge: string[] = [];
+  const legacyMarginStale: string[] = [];
   const sources = new Map<string, string>();
 
   for (const [name, facets] of Object.entries(ICONS)) {
@@ -1113,6 +1138,12 @@ function main(): void {
       errs.push(`${name}: fundo (0,56) sem corpo nem dobra na frente`);
     }
     const b = box(facets);
+    const margin = Math.min(b.x0, b.y0, 16 - b.x1, 16 - b.y1);
+    if (MARGIN_LEGACY.has(name)) {
+      if (margin >= MARGIN_MIN - 0.05) legacyMarginStale.push(name);
+    } else if (margin < MARGIN_MIN - 0.05) {
+      errs.push(`${name}: margem ${margin.toFixed(1)} abaixo do piso ${MARGIN_MIN} até a borda do envelope`);
+    }
     boxes.push({ w: b.x1 - b.x0, h: b.y1 - b.y0 });
     metrics.push({ name, m, b });
     const source = svg(name, entry?.category ?? "?", facets);
@@ -1160,7 +1191,8 @@ function main(): void {
     rows.push(
       `${name.padEnd(16)} ink ${r.ink.toFixed(1).padStart(6)} (an ${m.ink.toFixed(1).padStart(6)})  lit ${String(r.lit).padStart(3)}` +
         `  L/S/D ${(m.share[1] * 100).toFixed(0).padStart(3)}/${(m.share[2] * 100).toFixed(0).padStart(3)}/${(m.share[3] * 100).toFixed(0).padStart(3)}` +
-        `  bloco ${m.minBand.toFixed(1)}  dom ${m.dominance.toFixed(2)}  min ${m.minFeature.toFixed(1)}  caixa ${(b.x1 - b.x0).toFixed(1)}×${(b.y1 - b.y0).toFixed(1)}`,
+        `  bloco ${m.minBand.toFixed(1)}  dom ${m.dominance.toFixed(2)}  min ${m.minFeature.toFixed(1)}  caixa ${(b.x1 - b.x0).toFixed(1)}×${(b.y1 - b.y0).toFixed(1)}` +
+        `  margem ${Math.min(b.x0, b.y0, 16 - b.x1, 16 - b.y1).toFixed(1)}`,
     );
   }
 
@@ -1199,6 +1231,12 @@ function main(): void {
     if (rg && !debtInk.includes(n)) errs.push(`${n}: na DEBT_INK mas já passa — remova da lista`);
   }
   for (const n of DEBT_BAND) if (!debtBand.includes(n)) errs.push(`${n}: na DEBT_BAND mas já passa — remova da lista`);
+  for (const n of legacyMarginStale) errs.push(`${n}: margem legada já passa — remova de MARGIN_LEGACY`);
+  if (MARGIN_LEGACY.size) {
+    console.log(
+      `\nmargem externa: piso ${MARGIN_MIN} para desenho novo · ${MARGIN_LEGACY.size} nomes no piso 1,0 anterior`,
+    );
+  }
   const debtPending = [...DEBT_INK].filter((n) => !INK_RANGE[known.get(n)?.category ?? ""]);
   if (debtInk.length || debtBand.length || debtPending.length) {
     console.log(`

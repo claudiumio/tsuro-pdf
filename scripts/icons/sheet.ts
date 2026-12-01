@@ -26,6 +26,10 @@ const OUT = (arg("out") ?? join(ROOT, "target", "icons")).replace(/^~/, homedir(
 const PHOSPHOR = arg("phosphor")?.replace(/^~/, homedir());
 
 const INK = { light: "#1c1c1a", dark: "#ececea" };
+
+/** Faixa obrigatória: raster real de 16 px ampliado, porque é nele que o glifo é julgado. */
+const RASTER = 16;
+const ZOOM = 8;
 const BG = { light: "#f7f7f6", dark: "#1a1a19" };
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -90,6 +94,9 @@ function screenshot(page: string, png: string, width: number, height: number): v
       "--hide-scrollbars",
       "--force-device-scale-factor=1",
       `--window-size=${width},${height}`,
+      // A faixa 8x pinta canvas depois do load: sem orçamento de tempo o print
+      // sai com a faixa vazia, e a folha passaria a mentir sem avisar.
+      "--virtual-time-budget=8000",
       `--screenshot=${png}`,
       `file:///${page.replace(/\\/g, "/")}`,
     ],
@@ -126,6 +133,7 @@ function html(title: string, theme: "light" | "dark", body: string, width: numbe
   .pix{display:flex;gap:10px;flex-wrap:wrap}
   .pix figure{margin:0;text-align:center}
   .pix img{image-rendering:pixelated;display:block;background:var(--el);border:1px solid var(--ln);border-radius:3px}
+  .pix canvas{image-rendering:pixelated;display:block;background:var(--el);border:1px solid var(--ln);border-radius:3px}
   .pix figcaption{font-size:9px;color:var(--faint);margin-top:3px}
   .sizerow{display:flex;align-items:center;height:104px}
   .nm{width:104px;font-size:10.5px;color:var(--mut)}
@@ -207,19 +215,38 @@ function main(): void {
         <div class="pix">${ph}</div><div class="pix" style="margin-top:8px">${ori}</div>`;
     }
 
+    // Raster de verdade: desenha o SVG em 16x16 e amplia x8 com vizinho mais
+    // proximo. Renderizar o vetor direto em 128 mentiria a favor do glifo — e a
+    // leitura que decidiu cada desenho foi feita no raster de 16.
     const pixelStrip = drawn
       .map((e) => {
         const uri = tint(e.name);
-        return `<figure><img width="112" height="112" src="${uri}"><figcaption>${e.name}</figcaption></figure>`;
+        return `<figure><canvas class="rs" width="${RASTER * ZOOM}" height="${RASTER * ZOOM}" data-src="${uri}"></canvas>` +
+          `<figcaption>${e.name}</figcaption></figure>`;
       })
       .join("");
+    const rasterScript = `<script>
+      const Z = ${ZOOM}, S = ${RASTER};
+      for (const c of document.querySelectorAll("canvas.rs")) {
+        const img = new Image();
+        img.onload = () => {
+          const off = document.createElement("canvas");
+          off.width = S; off.height = S;
+          off.getContext("2d").drawImage(img, 0, 0, S, S);
+          const g = c.getContext("2d");
+          g.imageSmoothingEnabled = false;
+          g.drawImage(off, 0, 0, S * Z, S * Z);
+        };
+        img.src = c.dataset.src;
+      }
+    </script>`;
 
     const body = `<h1>Ori · linguagem de ícones do Tsuro</h1>
       <div class="sub">${drawn.length} desenhados · ${entries.length - drawn.length} nomes reservados no catálogo ·
       grade mestra 16 · planos 1.00 / 0.78 / 0.56 · tema ${theme}</div>
       <h2>Conjunto — 48 px, com 16 e 24 ao pé</h2>${grid}
       ${rulerBlock}
-      <h2>Pixel a pixel — 16 px ampliado 7× (vizinho mais próximo)</h2><div class="pix">${pixelStrip}</div>
+      <h2>Raster 16 px — ampliado ${ZOOM}× (vizinho mais próximo, sem suavização)</h2><div class="pix">${pixelStrip}</div>${rasterScript}
       <h2>Medida — tinta em px² a 16 px; emenda = erro de composição</h2>
       <table><tr><th>ícone</th><th>tinta</th><th>lit</th><th>L/S/D</th><th>emenda</th><th>mín</th></tr>${rows.join("")}</table>`;
 
