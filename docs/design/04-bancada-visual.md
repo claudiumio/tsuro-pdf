@@ -8,7 +8,7 @@ Nenhum modelo desta crew lê imagem, então "olha o print" não é verificação
 
 | Item | Por quê |
 |---|---|
-| Windows | o `--shot` captura via `user32` + `System.Drawing` em PowerShell. `--diff` e `--probe` são TypeScript puro e rodam em qualquer PNG, em qualquer sistema |
+| Windows | o `--shot` captura via `user32` + `System.Drawing` em PowerShell. `--diff` e `--probe` são TypeScript puro: rodam em qualquer sistema, sobre PNG de 8 bits sem entrelaçamento, que é o que a captura produz. PNG de 16 bits ou entrelaçado é recusado com o motivo na mensagem, não lido pela metade |
 | Bun | os outros scripts de `scripts/` já rodam em Bun |
 | Binário de debug | `cargo build -p tsuro` (sai em `target/debug/TsuroPDF.exe`). Sem ele o script imprime exatamente esse comando em vez de falhar por dentro |
 | Pdfium no `PATH` | o app não abre a fixture sem a biblioteca; sem ela a janela abre num estado de erro |

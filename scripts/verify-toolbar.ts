@@ -421,13 +421,18 @@ const take = (flag: string): string[] => {
   return free.slice(i + 1);
 };
 
-if (free[0] === "--shot") shot(take("--shot")[0]);
-else if (free[0] === "--diff") {
-  const [a, b] = take("--diff");
-  if (!a || !b) usage(1);
-  diffPath(resolve(a), resolve(b));
-} else if (free[0] === "--probe") {
-  const arg = take("--probe")[0];
-  if (!arg) usage(1);
-  probe(arg);
-} else usage(1);
+try {
+  if (free[0] === "--shot") shot(take("--shot")[0]);
+  else if (free[0] === "--diff") {
+    const [a, b] = take("--diff");
+    if (!a || !b) usage(1);
+    diffPath(resolve(a), resolve(b));
+  } else if (free[0] === "--probe") {
+    const arg = take("--probe")[0];
+    if (!arg) usage(1);
+    probe(arg);
+  } else usage(1);
+} catch (e) {
+  console.error(`erro: ${(e as Error).message}`);
+  process.exit(1);
+}
