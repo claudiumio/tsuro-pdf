@@ -316,9 +316,9 @@ ICONS["archive"] = [
 
 /** Baixar: haste na sombra, ponta e base na luz. */
 ICONS["download"] = [
-  band(2, [[8, 2.4], [8, 8.4]], 0.75, -0.75),
+  band(2, [[8, 2.4], [8, 8.4]], 1.1, -1.1),
   poly(1, [8, 11.6], [4.4, 7.8], [11.6, 7.8]),
-  rect(1, 2.6, 12.6, 13.4, 14.2),
+  rect(1, 2.6, 12.2, 13.4, 14.2),
 ];
 ICONS["upload"] = flipV(ICONS["download"]);
 
@@ -327,8 +327,8 @@ ICONS["duplicate"] = [...leaf(1.8, 2.6, 7.4, 13.4, 1.8), ...leaf(8.6, 2.6, 14.2,
 
 /** Fixar: percevejo na diagonal — a cabeça larga na luz, a agulha afilada na sombra. */
 ICONS["pin"] = [
-  poly(2, [10, 4.3], [5.2, 9.4], [3.6, 12.4], [6.6, 10.8], [11.7, 6]),
-  poly(1, [14.4, 6.2], [9.9, 1.6], [8, 3.5], [12.5, 8]),
+  poly(2, [13.3, 8.1], [7.9, 2.9], [2.2, 14.0]),
+  poly(1, [11.3, 0.66], [15.54, 4.9], [11.3, 9.14], [7.06, 4.9]),
 ];
 
 // ---------------------------------------------------------------- página / vista
@@ -421,13 +421,13 @@ ICONS["scroll"] = [
 ICONS["grid"] = [
   holed(
     2,
-    [[1.8, 1.8], [14.2, 1.8], [14.2, 14.2], [1.8, 14.2]],
-    slot(5.7, 2.2, 7.1, 13.8),
-    slot(9.3, 2.2, 10.7, 13.8),
-    slot(2.2, 5.7, 13.8, 7.1),
-    slot(2.2, 9.3, 13.8, 10.7),
+    [[2, 2], [14, 2], [14, 14], [2, 14]],
+    slot(5.05, 2.2, 7.35, 13.8),
+    slot(8.95, 2.2, 11.25, 13.8),
+    slot(2.2, 5.05, 13.8, 7.35),
+    slot(2.2, 8.95, 13.8, 11.25),
   ),
-  rect(1, 1.8, 1.8, 6.1, 6.1),
+  rect(1, 2, 2, 4.8, 4.8),
 ];
 
 /** Sumário: marcadores recuados, cada nível com sua linha na luz. */
@@ -445,14 +445,14 @@ ICONS["reading"] = [
   holed(
     2,
     [[1.8, 3.4], [7.9, 2.0], [7.9, 12.6], [1.8, 11.0]],
-    slot(3.4, 5.2, 6.4, 6.4),
-    slot(3.4, 7.6, 6.4, 8.8),
+    slot(2.9, 5.0, 7.0, 6.6),
+    slot(2.9, 7.6, 7.0, 9.2),
   ),
   holed(
     1,
     [[8.1, 2.0], [14.2, 3.4], [14.2, 11.0], [8.1, 12.6]],
-    slot(9.6, 5.2, 12.6, 6.4),
-    slot(9.6, 7.6, 12.6, 8.8),
+    slot(9.0, 5.0, 13.1, 6.6),
+    slot(9.0, 7.6, 13.1, 9.2),
   ),
 ];
 
@@ -895,12 +895,12 @@ ICONS["help"] = [band(2, HOOK, 1.05, -1.05), rect(1, 7, 11.8, 9, 13.8)];
 ICONS["keyboard"] = [
   holed(
     2,
-    [[2, 2.8], [14, 2.8], [14, 13.2], [2, 13.2]],
-    slot(3.8, 5.6, 12.2, 7),
-    slot(3.8, 7.8, 12.2, 9.2),
-    slot(3.8, 10, 5.4, 11.4),
+    [[2, 2.8], [14, 2.8], [14, 12.6], [2, 12.6]],
+    slot(3.6, 5.6, 12.4, 7),
+    slot(3.6, 7.8, 12.4, 9.2),
+    slot(3.6, 10, 5.4, 11.4),
     slot(6.4, 10, 9.8, 11.4),
-    slot(10.8, 10, 12.2, 11.4),
+    slot(10.8, 10, 12.4, 11.4),
   ),
   poly(1, [2, 2.8], [14, 2.8], [14, 4.4], [2, 4.4]),
 ];
@@ -997,12 +997,6 @@ const DEBT_INK = new Set([
   "more-vertical", // 13,2 → piso 21,8 de nav
   "page-rotate", // 41,5 → piso 50,8 de page
   "page-crop", // 47,2 → piso 50,8 de page
-  "download", // 40,9 → piso 48,5 de file (leva 4)
-  "upload", // 40,9 → piso 48,5 de file (leva 4)
-  "pin", // 34,7 → piso 48,5 de file (leva 4)
-  "keyboard", // 91,8 → teto 87,2 de action (leva 4)
-  "grid", // 94,7 → teto 82,9 de view (categoria ganhou faixa nesta leva, desenho anterior a ela)
-  "reading", // 92,7 → teto 82,9 de view (categoria ganhou faixa nesta leva, desenho anterior a ela)
 ]);
 // Vão abaixo do piso de 1,5: valor medido → 1,5.
 const DEBT_BAND = new Set([
