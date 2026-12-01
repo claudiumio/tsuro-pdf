@@ -35,7 +35,7 @@ Situação: **lote 1** = reconstruído neste PR (geometria, estados, testes); **
 | Pílula de busca | `view.rs:690`–`723`, `kiri.rs:1279 search_field_style`, `kiri.rs:1251 bar_input_style`, `view.rs:610 search_nav` | §5 Busca | **lote 1** (campo) + fila (navegação) |
 | Pílula central de página/zoom | `view.rs:728`–`794`, `kiri.rs:758 pill_style` | §5 Barra | fila (lote 2) |
 | Campo de página | `view.rs:733`–`743` (`bar_input_style`) | §5 Busca | fila (lote 2) |
-| Dica (tooltip) | `view.rs:365 tip`, `view.rs:388 tip_owned`, `kiri.rs:943 tooltip_style` | §5 Tooltip | **lote 1** |
+| Dica (tooltip) | 29 sítios chamando `ui::tooltip::tip` — 23 em `view.rs`, 6 nos itens de `ui::segmented` (contados por chamada, não por grep de texto); `kiri.rs:943 tooltip_style` só até a etapa 7 | §5 Tooltip | **lote 1** |
 
 ### 1.3 Painel lateral
 
@@ -212,7 +212,7 @@ Cada etapa termina num estado verificável: `cargo test -p tsuro`, `cargo fmt -p
 | Etapa | Escopo | Chamadores | Verificação |
 |---|---|---|---|
 | 0 (esta PR) | módulo `ui/`, lote 1, catálogo | nenhum (só o catálogo) | testes de `spec()`, catálogo nos dois temas |
-| 1 | barra de ferramentas: botões e dicas | `bar_button`, `control_seg`, `tip`, `tip_owned` em `view.rs:336/352/365/388`; `open_button`, `home_button`, `settings_button` | GUI: abrir/fechar painéis, zoom, ⋯; comparar com o print anterior |
+| 1 | barra de ferramentas: botões e dicas | `bar_button`, `control_seg` em `view.rs:336/352`; `open_button`, `home_button`, `settings_button`; dicas já fechadas na CLA-72 — 29 sítios chamando `ui::tooltip::tip`, sem `tip`/`tip_owned` no `view.rs` | GUI: abrir/fechar painéis, zoom, ⋯; comparar com o print anterior |
 | 2 | pílulas e ações com rótulo | pílula do documento, pager, badge, `hud_primary_style`, `hud_ghost_style`, `panel_primary_style`, `sheet_action_style` | GUI: barra inteira, HUD de seleção, folha de Configurações |
 | 3 | menus e popover | `menu_item`, `menu_recent`, `menu_disabled`, cartão do `overflow_menu`, paleta | GUI: ⋯ aberto, paleta com resultado e vazio |
 | 4 | painel lateral | `panel_tabs`, `thumbs_tab`, `outline_tab`, `annotation_row`, `rail_fade` + novo `ui::list` (item 32) | GUI: três abas do painel, documento com sumário |
