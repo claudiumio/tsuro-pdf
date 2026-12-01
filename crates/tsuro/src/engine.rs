@@ -755,7 +755,7 @@ fn save_copy_from_doc(
             .map_err(|e| EngineError(format!("{ANNOT_MARK_FAILED}: {e}")))?;
         {
             let target = pdf_page.annotations_mut();
-            for mark in marks {
+            for mark in marks.iter().filter(|m| m.kind != AnnotKind::Note) {
                 match mark.kind {
                     AnnotKind::Highlight => {
                         let Some(bounds) = quads_bounds(&mark.quads) else {
@@ -807,43 +807,57 @@ fn save_copy_from_doc(
                             .map_err(mark_error)?;
                         append_attachment_points(annotation.attachment_points_mut(), &mark.quads)?;
                     }
-                    AnnotKind::Note => {
-                        if mark.text.trim().is_empty() {
-                            continue;
-                        }
-                        // O `/Text` acompanha a tela: se o marcador foi
-                        // arrastado, ele manda; senão, a origem do 1º quad.
-                        // Sem marcador e sem trecho não há onde ancorar.
-                        if mark.marker.is_none() && mark.quads.is_empty() {
-                            continue;
-                        }
-                        let [left, top] = mark.marker_pt();
-                        let mut annotation = target
-                            .create_text_annotation(&mark.text)
-                            .map_err(mark_error)?;
-                        annotation
-                            .set_bounds(pdf_rect(
-                                left,
-                                top - ANNOT_NOTE_SIDE,
-                                left + ANNOT_NOTE_SIDE,
-                                top,
-                            ))
-                            .map_err(mark_error)?;
-                        // Ícone do `/Text` na cor nomeada da nota (#132). O
-                        // ISO 32000 define `/C` como a cor do ícone e não
-                        // define `/IC` para este subtipo; os dois vão iguais
-                        // porque leitores divergem sobre qual pintam.
-                        let color = pdf_annot_color(crate::kiri::annot_pdf_fill(mark.color));
-                        annotation.set_stroke_color(color).map_err(mark_error)?;
-                        annotation.set_fill_color(color).map_err(mark_error)?;
-                    }
+                    AnnotKind::Note => {}
                 }
             }
         }
-        // O Pdfium gera o /AP da anotação a cada criação, antes de o retângulo
-        // e os quads serem definidos; regenerar aqui commita a aparência já
-        // posicionada para os outros leitores.
+        // A regeneração commita o conteúdo da página com as marcações já
+        // posicionadas.
         pdf_page.regenerate_content().map_err(mark_error)?;
+        // O Pdfium só monta o `/AP` de uma anotação de marcação quando constrói
+        // a lista de anotações da página, e isso acontece ao renderizar. Sem
+        // esta passagem o arquivo salvo sai sem `/ExtGState` e o leitor pinta o
+        // fill do destaque em `Normal`; com ela o `/AP` leva `/BM /Multiply`,
+        // o mesmo blend da tela (CLA-71).
+        pdf_page
+            .render_with_config(&PdfRenderConfig::new().set_fixed_size(8, 8))
+            .map_err(mark_error)?;
+        {
+            // A nota entra depois da renderização de propósito: o `/Text` do
+            // Pdfium reescreve o `/Rect` para um quadrado de 20 pt ao gerar o
+            // `/AP`, e o marcador salvo tem de manter `ANNOT_NOTE_SIDE`.
+            let target = pdf_page.annotations_mut();
+            for mark in marks.iter().filter(|m| m.kind == AnnotKind::Note) {
+                if mark.text.trim().is_empty() {
+                    continue;
+                }
+                // O `/Text` acompanha a tela: se o marcador foi arrastado, ele
+                // manda; senão, a origem do 1º quad. Sem marcador e sem trecho
+                // não há onde ancorar.
+                if mark.marker.is_none() && mark.quads.is_empty() {
+                    continue;
+                }
+                let [left, top] = mark.marker_pt();
+                let mut annotation = target
+                    .create_text_annotation(&mark.text)
+                    .map_err(mark_error)?;
+                annotation
+                    .set_bounds(pdf_rect(
+                        left,
+                        top - ANNOT_NOTE_SIDE,
+                        left + ANNOT_NOTE_SIDE,
+                        top,
+                    ))
+                    .map_err(mark_error)?;
+                // Ícone do `/Text` na cor nomeada da nota (#132). O ISO 32000
+                // define `/C` como a cor do ícone e não define `/IC` para este
+                // subtipo; os dois vão iguais porque leitores divergem sobre
+                // qual pintam.
+                let color = pdf_annot_color(crate::kiri::annot_pdf_fill(mark.color));
+                annotation.set_stroke_color(color).map_err(mark_error)?;
+                annotation.set_fill_color(color).map_err(mark_error)?;
+            }
+        }
     }
 
     document
@@ -862,10 +876,6 @@ pub(crate) struct StoredAnnotation {
     text: String,
     /// `(left, bottom, right, top)` do `/Rect`, em espaço PDF.
     bounds: (f32, f32, f32, f32),
-    /// `/IC` e `/C` como o leitor os lê: a prova de que a cor nomeada entrou
-    /// no arquivo (#132). `None` quando a anotação não expõe a cor.
-    fill: Option<(u8, u8, u8)>,
-    stroke: Option<(u8, u8, u8)>,
 }
 
 #[cfg(test)]
@@ -913,14 +923,6 @@ fn annotations_from_doc(
                 rect.right().value,
                 rect.top().value,
             ),
-            fill: annotation
-                .fill_color()
-                .ok()
-                .map(|c| (c.red(), c.green(), c.blue())),
-            stroke: annotation
-                .stroke_color()
-                .ok()
-                .map(|c| (c.red(), c.green(), c.blue())),
         });
     }
     Ok(out)
@@ -1451,6 +1453,54 @@ mod tests {
 
         let saved = engine.save_copy(&annotations).expect("cópia marcada");
         assert!(!saved.is_empty(), "cópia marcada não pode ser vazia");
+        // A cor nomeada precisa estar no arquivo: é o critério do F-MARC-05 que
+        // só o PDF salvo prova (a tela pode pintar de um lado e o `save_copy`
+        // gravar outro). Lida do dicionário da cópia, e não pelo Pdfium:
+        // `FPDFAnnot_GetColor` recusa anotação com `/AP`, que o destaque agora
+        // tem (CLA-71).
+        let colors = annot_colors(&saved);
+        let color_of = |kind: AnnotKind| {
+            colors
+                .iter()
+                .find(|(got, _, _)| *got == kind)
+                .map(|(_, color, _)| *color)
+        };
+        let icon_of = |kind: AnnotKind| {
+            colors
+                .iter()
+                .find(|(got, _, _)| *got == kind)
+                .and_then(|(_, _, icon)| *icon)
+        };
+        assert_eq!(
+            color_of(AnnotKind::Highlight),
+            Some(crate::kiri::annot_pdf_fill(AnnotColor::Green)),
+            "highlight grava a cor escolhida em /C"
+        );
+        assert_eq!(
+            icon_of(AnnotKind::Highlight),
+            Some(crate::kiri::annot_pdf_fill(AnnotColor::Green)),
+            "highlight grava a cor escolhida em /IC"
+        );
+        assert_eq!(
+            color_of(AnnotKind::Underline),
+            Some(crate::kiri::annot_pdf_stroke(AnnotColor::Blue)),
+            "sublinhado grava a cor escolhida em /C"
+        );
+        assert_eq!(
+            color_of(AnnotKind::Strikeout),
+            Some(crate::kiri::annot_pdf_stroke(AnnotColor::Red)),
+            "riscado grava a cor escolhida em /C"
+        );
+        assert_eq!(
+            color_of(AnnotKind::Note),
+            Some(crate::kiri::annot_pdf_fill(AnnotColor::Orange)),
+            "nota grava a cor escolhida em /C, a que o ISO define para o ícone"
+        );
+        assert_eq!(
+            icon_of(AnnotKind::Note),
+            Some(crate::kiri::annot_pdf_fill(AnnotColor::Orange)),
+            "nota grava a cor escolhida no ícone em /IC"
+        );
         let pages = engine.page_count();
         engine.close();
         drop(engine);
@@ -1483,45 +1533,130 @@ mod tests {
             );
         }
 
-        let note = &stored[1];
+        // Ordem de criação: marcações antes da renderização que gera o `/AP`,
+        // nota depois dela. O índice da nota é o último.
+        let note = &stored[3];
         assert!(matches!(note.kind, AnnotKind::Note));
         assert_eq!(note.text, "nota do teste");
         let (left, _, _, top) = quad_bounds(&first);
         assert!((note.bounds.0 - left).abs() < 0.05);
         assert!((note.bounds.3 - top).abs() < 0.05);
+    }
 
-        // A cor nomeada precisa estar no arquivo: é o critério do F-MARC-05
-        // que só o PDF salvo prova (a tela pode pintar de um lado e o
-        // `save_copy` gravar outro).
-        assert_eq!(
-            highlight.fill,
-            Some(crate::kiri::annot_pdf_fill(AnnotColor::Green)),
-            "highlight grava a cor escolhida em /IC"
+    type MarkColor = (AnnotKind, (u8, u8, u8), Option<(u8, u8, u8)>);
+
+    /// Cor de cada anotação no arquivo salvo: `(tipo, /C, /IC)` na ordem em que
+    /// os dicionários aparecem. As cores se leem do byte do PDF porque o Pdfium
+    /// devolve `false` em `FPDFAnnot_GetColor` para anotação com `/AP`, e o
+    /// caminho de fallback do `pdfium-render` passa o handle de anotação como
+    /// objeto de página e derruba o processo.
+    fn annot_colors(bytes: &[u8]) -> Vec<MarkColor> {
+        let mut out = Vec::new();
+        for (marker, kind) in [
+            (b"/Subtype/Highlight".as_slice(), AnnotKind::Highlight),
+            (b"/Subtype/Underline".as_slice(), AnnotKind::Underline),
+            // O Pdfium grava o subtipo do riscado como `/StrikeOut`, com O
+            // maiúsculo — `/Strikeout` não aparece no arquivo.
+            (b"/Subtype/StrikeOut".as_slice(), AnnotKind::Strikeout),
+            (b"/Subtype/Text".as_slice(), AnnotKind::Note),
+        ] {
+            let Some(at) = bytes.windows(marker.len()).position(|w| w == marker) else {
+                continue;
+            };
+            // O dicionário da anotação fica logo antes do `/Subtype`, e a ordem
+            // das chaves do Pdfium é alfabética: `/C` e `/IC` precedem.
+            let dict = &bytes[at.saturating_sub(900)..at];
+            let Some(color) = dict_triple_before_end(dict, b"/C[") else {
+                continue;
+            };
+            out.push((kind, color, dict_triple_before_end(dict, b"/IC[")));
+        }
+        out
+    }
+
+    /// Terno `(r, g, b)` do último array que a chave abre em `bytes`.
+    fn dict_triple_before_end(bytes: &[u8], key: &[u8]) -> Option<(u8, u8, u8)> {
+        let at = bytes.windows(key.len()).rposition(|w| w == key)?;
+        let body = &bytes[at + key.len()..];
+        let close = body.iter().position(|b| *b == b']')?;
+        let numbers: Vec<f32> = std::str::from_utf8(&body[..close])
+            .ok()?
+            .split_whitespace()
+            .filter_map(|n| n.parse().ok())
+            .collect();
+        let [r, g, b, ..] = numbers[..] else {
+            return None;
+        };
+        Some((
+            (r * 255.0).round() as u8,
+            (g * 255.0).round() as u8,
+            (b * 255.0).round() as u8,
+        ))
+    }
+
+    /// Blend modes dos `ExtGState` que a cópia salva carrega, na ordem em que
+    /// aparecem. O dicionário é texto no arquivo: ler o byte da cópia é a única
+    /// prova de que o `/BM` entrou no PDF, porque o Pdfium regenera o `/AP` em
+    /// memória ao reler e passaria no teste mesmo sem ele.
+    fn extgstate_blend_modes(bytes: &[u8]) -> Vec<String> {
+        const GSDICT: &[u8] = b"/ExtGState";
+        let mut modes = Vec::new();
+        let mut rest = bytes;
+        while let Some(at) = rest.windows(GSDICT.len()).position(|w| w == GSDICT) {
+            rest = &rest[at + GSDICT.len()..];
+            let window = &rest[..rest.len().min(200)];
+            let Some(bm) = window.windows(3).position(|w| w == b"/BM") else {
+                continue;
+            };
+            let value = window[bm + 3..].iter().copied();
+            let name: Vec<u8> = value
+                .skip_while(u8::is_ascii_whitespace)
+                .skip_while(|b| *b == b'/')
+                .take_while(u8::is_ascii_alphanumeric)
+                .collect();
+            modes.push(String::from_utf8_lossy(&name).into_owned());
+        }
+        modes
+    }
+
+    /// O destaque salvo leva `/BM /Multiply` no `ExtGState` do `/AP`. Sem isso
+    /// o leitor pinta o fill em `Normal` e a marcação quase some no arquivo que
+    /// o usuário envia por e-mail (CLA-71).
+    #[test]
+    fn save_copy_writes_multiply_blend_for_highlight() {
+        let Some(bytes) = sample_pdf_bytes() else {
+            return;
+        };
+        let Ok(engine) = PdfiumEngine::open(bytes) else {
+            return;
+        };
+        let page = PageNo::first();
+        let (_, text) = engine.page_data(page).expect("page data");
+        let quads: Vec<Quad> = text.glyphs.iter().take(3).map(|g| g.quad()).collect();
+        let annotations = vec![Annotation {
+            id: 1,
+            page,
+            range: TextRange {
+                start: 0,
+                end: quads.len(),
+            },
+            quads,
+            kind: AnnotKind::Highlight,
+            color: crate::session::AnnotColor::Yellow,
+            text: String::new(),
+            marker: None,
+        }];
+
+        let saved = engine.save_copy(&annotations).expect("cópia marcada");
+        let raw = String::from_utf8_lossy(&saved);
+        assert!(
+            raw.contains("/AP<</N"),
+            "o destaque salvo precisa de /AP: é nele que vive o /ExtGState"
         );
         assert_eq!(
-            highlight.stroke,
-            Some(crate::kiri::annot_pdf_fill(AnnotColor::Green)),
-            "highlight grava a cor escolhida em /C"
-        );
-        assert_eq!(
-            stored[2].stroke,
-            Some(crate::kiri::annot_pdf_stroke(AnnotColor::Blue)),
-            "sublinhado grava a cor escolhida em /C"
-        );
-        assert_eq!(
-            stored[3].stroke,
-            Some(crate::kiri::annot_pdf_stroke(AnnotColor::Red)),
-            "riscado grava a cor escolhida em /C"
-        );
-        assert_eq!(
-            note.fill,
-            Some(crate::kiri::annot_pdf_fill(AnnotColor::Orange)),
-            "nota grava a cor escolhida no ícone"
-        );
-        assert_eq!(
-            note.stroke,
-            Some(crate::kiri::annot_pdf_fill(AnnotColor::Orange)),
-            "nota grava a cor escolhida em /C, a que o ISO define para o ícone"
+            extgstate_blend_modes(&saved),
+            vec!["Multiply".to_string()],
+            "o /ExtGState do destaque grava /BM /Multiply"
         );
     }
 
