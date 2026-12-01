@@ -292,6 +292,8 @@ ICONS["open"] = [
 ];
 
 /** Recente: anel octogonal dobrado com os ponteiros na luz. */
+// `r` é o raio do arco, não do vértice: o octógono inscrito sai ~7,6% menor que
+// `octagon` com o mesmo número. Cada ícone foi medido contra a sua convenção.
 const oct = (cx: number, cy: number, r: number): Pt[] => arc(cx, cy, r, 22.5, 382.5, 8).slice(0, 8);
 ICONS["recent"] = [
   holed(2, oct(8, 8, 6.2), oct(8, 8, 4.2)),
@@ -969,13 +971,13 @@ const INK_RANGE: Record<string, [number, number] | null> = {
   edit: [32.4, 97.2], // n=9, mediana 64.8
   file: [48.5, 145.5], // n=20, mediana 97.0
   nav: [21.8, 65.3], // n=19, mediana 43.5
-  page: [50.8, 152.3], // n=14, mediana 101.6
+  page: [53.0, 158.9], // n=15, mediana 105.9
   sign: [41.0, 123.1], // n=11, mediana 82.1
   print: null, // n=1, provisória
   search: null, // n=1, provisória
   shape: null, // n=1, provisória
-  status: null, // n=2, provisória
-  view: null, // n=3, provisória
+  status: [47.1, 141.4], // n=9, mediana 94.3
+  view: [27.6, 82.9], // n=12, mediana 55.3
 };
 
 /**
@@ -999,8 +1001,8 @@ const DEBT_INK = new Set([
   "upload", // 40,9 → piso 48,5 de file (leva 4)
   "pin", // 34,7 → piso 48,5 de file (leva 4)
   "keyboard", // 91,8 → teto 87,2 de action (leva 4)
-  "grid", // 94,7 → teto 83,7 de view (categoria ganhou faixa nesta leva, desenho anterior a ela)
-  "reading", // 92,7 → teto 83,7 de view (categoria ganhou faixa nesta leva, desenho anterior a ela)
+  "grid", // 94,7 → teto 82,9 de view (categoria ganhou faixa nesta leva, desenho anterior a ela)
+  "reading", // 92,7 → teto 82,9 de view (categoria ganhou faixa nesta leva, desenho anterior a ela)
 ]);
 // Vão abaixo do piso de 1,5: valor medido → 1,5.
 const DEBT_BAND = new Set([
