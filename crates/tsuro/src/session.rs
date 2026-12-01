@@ -3341,10 +3341,12 @@ pub enum Message {
     PrintPreviewPrev,
     PrintPreviewNext,
     /// Cópia marcada pronta (ou falhou): a prévia e a saída a usam como origem.
+    /// `Ok` traz as páginas que ficaram sem o `/AP` da marcação — vazio no
+    /// caminho normal — para o diálogo avisar.
     PrintMarksReady {
         doc_gen: u64,
         gen: u64,
-        result: Result<PdfiumEngine, String>,
+        result: Result<(PdfiumEngine, Vec<PageNo>), String>,
     },
     /// Folha da prévia rasterizada da cópia marcada.
     PrintMarksRendered {
@@ -4856,14 +4858,36 @@ impl Session {
                 // traz um documento aberto na worker: fechá-lo aqui é o que
                 // impede cada ciclo de vazar uma cópia inteira do PDF.
                 let Some(ready) = self.print_marks_target(doc_gen, gen) else {
-                    if let Ok(engine) = result {
+                    if let Ok((engine, _)) = result {
                         engine.close();
                     }
                     return self.schedule_work();
                 };
                 ready.print_marks_building = false;
                 match result {
-                    Ok(engine) => ready.print_marks = Some(engine),
+                    Ok((engine, ap_failed_pages)) => {
+                        ready.print_marks = Some(engine);
+                        // A cópia marcada é a origem da prévia e da saída: a
+                        // página que perdeu o `/AP` imprime sem o blend. O
+                        // diálogo diz quais, em vez de deixar a diferença
+                        // passar calada.
+                        if !ap_failed_pages.is_empty() {
+                            if let Some(dialog) = ready.print_dialog.as_mut() {
+                                let pages = ap_failed_pages
+                                    .iter()
+                                    .map(|page| (page.index() + 1).to_string())
+                                    .collect::<Vec<_>>()
+                                    .join(", ");
+                                dialog.error = Some(format!(
+                                    "{} {pages}",
+                                    dialog.lang.pick(
+                                        "a marcação imprime sem o blend mode nas páginas",
+                                        "the marking prints without its blend mode on pages"
+                                    )
+                                ));
+                            }
+                        }
+                    }
                     Err(err) => {
                         // Sem a cópia não há como incluir: a política volta a
                         // omitir, o diálogo diz por quê e a prévia e a saída
@@ -6752,15 +6776,18 @@ fn print_marks_render_task(
 }
 
 /// Cópia marcada da sessão aberta como documento próprio: a origem que a
-/// prévia e a saída rasterizam quando a política inclui as marcações.
+/// prévia e a saída rasterizam quando a política inclui as marcações. Vem com
+/// as páginas cuja marcação ficou sem o `/AP` — logo, sem o blend — para o
+/// diálogo poder avisar quais imprimem diferente da tela.
 fn marked_print_engine(
     engine: &PdfiumEngine,
     annotations: &[Annotation],
-) -> Result<PdfiumEngine, String> {
+) -> Result<(PdfiumEngine, Vec<PageNo>), String> {
     let saved = engine
         .save_copy(annotations)
         .map_err(|err| err.to_string())?;
-    PdfiumEngine::open(Arc::from(saved.bytes)).map_err(|err| err.to_string())
+    let marked = PdfiumEngine::open(Arc::from(saved.bytes)).map_err(|err| err.to_string())?;
+    Ok((marked, saved.ap_failed_pages))
 }
 
 /// Em rolagem contínua, toda troca/zoom/resize rola o painel até `visible`.
@@ -16182,7 +16209,9 @@ mod tests {
         let page = PageNo::first();
         let media = ready.loaded_media(page).expect("media");
         let scale = ready.print_preview_scale(media);
-        let marked = marked_print_engine(&ready.engine, &ready.annotations).expect("cópia marcada");
+        let marked = marked_print_engine(&ready.engine, &ready.annotations)
+            .expect("cópia marcada")
+            .0;
         ready.print_marks = Some(marked);
         ready.print_preview = Some((
             page,
@@ -16195,8 +16224,11 @@ mod tests {
         let Session::Ready(ready) = &mut session else {
             panic!("expected Ready");
         };
-        ready.print_marks =
-            Some(marked_print_engine(&ready.engine, &ready.annotations).expect("x"));
+        ready.print_marks = Some(
+            marked_print_engine(&ready.engine, &ready.annotations)
+                .expect("x")
+                .0,
+        );
         ready.print_preview = Some((
             page,
             scale,
@@ -16263,6 +16295,41 @@ mod tests {
         // Sem as marcações a prévia lê a folha do documento, como antes.
         assert!(ready.print_preview_surface(page).is_some());
         assert!(!ready.print_marks_pending());
+    }
+
+    #[test]
+    fn marks_ready_warns_pages_that_print_without_blend() {
+        let Some(ready) = sample_ready() else {
+            return;
+        };
+        let doc_gen = ready.open_gen;
+        let engine = ready.engine.clone();
+        let mut session = Session::Ready(Tabs::single(ready));
+        apply(&mut session, Message::OpenPrintDialog);
+        let gen = match &session {
+            Session::Ready(ready) => ready.print_marks_gen,
+            other => panic!("esperava Ready, veio {other:?}"),
+        };
+        apply(
+            &mut session,
+            Message::PrintMarksReady {
+                doc_gen,
+                gen,
+                result: Ok((engine, vec![PageNo::from_index(2)])),
+            },
+        );
+        let dialog = dialog(&session);
+        // A cópia marcada continua sendo a origem: só a página sem `/AP` perde
+        // o blend, e a impressão diz qual em vez de imprimir calada.
+        assert_eq!(dialog.marks, PrintMarks::Include);
+        assert!(
+            dialog
+                .error
+                .as_deref()
+                .is_some_and(|error| error.contains("páginas 3")),
+            "a página sem /AP precisa ser nomeada no diálogo: {:?}",
+            dialog.error
+        );
     }
 
     #[test]
@@ -16378,8 +16445,11 @@ mod tests {
         let Session::Ready(ready) = &mut session else {
             panic!("expected Ready");
         };
-        ready.print_marks =
-            Some(marked_print_engine(&ready.engine, &ready.annotations).expect("cópia marcada"));
+        ready.print_marks = Some(
+            marked_print_engine(&ready.engine, &ready.annotations)
+                .expect("cópia marcada")
+                .0,
+        );
         assert!(ready.print_marks.is_some());
         // Desfazer, apagar e a nota removida passam todos por este funil com o
         // diálogo aberto: a cópia marcada virou retrato e não pode continuar
@@ -16413,8 +16483,11 @@ mod tests {
         let Session::Ready(ready) = &mut session else {
             panic!("expected Ready");
         };
-        ready.print_marks =
-            Some(marked_print_engine(&ready.engine, &ready.annotations).expect("cópia marcada"));
+        ready.print_marks = Some(
+            marked_print_engine(&ready.engine, &ready.annotations)
+                .expect("cópia marcada")
+                .0,
+        );
         let page = PageNo::first();
         let scale = ready.print_preview_scale(ready.loaded_media(page).expect("media"));
         let gen = ready.print_marks_gen;
@@ -16776,7 +16849,9 @@ mod tests {
             .annotations(page)
             .expect("anotações do aberto")
             .len();
-        let marked = marked_print_engine(&ready.engine, &[mark]).expect("cópia marcada");
+        let marked = marked_print_engine(&ready.engine, &[mark])
+            .expect("cópia marcada")
+            .0;
         // A política é a única decisão de origem — a mesma que a prévia lê.
         let included = print_source(PrintMarks::Include, &ready.engine, Some(&marked));
         let omitted = print_source(PrintMarks::Omit, &ready.engine, Some(&marked));
