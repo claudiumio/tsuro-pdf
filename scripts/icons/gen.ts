@@ -1086,8 +1086,12 @@ function fitToField(facets: Facet[], floor: number): { facets: Facet[]; held: bo
     room / Math.max(8 - b.y0, 0.01),
     room / Math.max(b.y1 - 8, 0.01),
   );
-  const s = Math.min(ENVELOPE[0] / (b.x1 - b.x0), ENVELOPE[1] / (b.y1 - b.y0), margin);
-  let held = false;
+  const env = Math.min(ENVELOPE[0] / (b.x1 - b.x0), ENVELOPE[1] / (b.y1 - b.y0));
+  const s = Math.min(env, margin);
+  // O piso empurra por dois caminhos: prende a coordenada no `at()` e encolhe o
+  // termo de margem que define `s`. Contar só o clamp subconta os desenhos que o
+  // piso dimensionou sem nunca encostar na borda.
+  let held = floor > 1 && margin <= env;
   const at = (v: number) => {  // cresce e volta para a grade 0,2 — e o piso ganha da grade
     const snapped = Math.round((8 + (v - 8) * s) * 5) / 5;
     const bounded = Math.min(16 - floor, Math.max(floor, snapped));
