@@ -169,6 +169,14 @@ Nove dos 37 pares ficam fora da mediana porque o `-fill` do Phosphor, neles, nã
 
 Só sobre os 28 pares honestos a razão mediana é **0,945** (mínimo 0,48 em `pencil`, máximo 2,16 em `fit-page`). Nove de 37 é um quarto da régua: no limite do aceitável, porque acima disso a régua vira decoração. Na próxima leva o par se escolhe antes do desenho, para não sobrar fora.
 
+### IoU de silhueta é diagnóstico, não portão
+
+`scripts/icons/similarity.ts` rasteriza cada SVG a 32 px e compara todos os pares por interseção sobre união: é o número que diz se dois ícones ocupam o mesmo lugar na grade. Ele **avisa** acima de 0,55 e **não reprova nada** — a diferença para o portão de tinta é deliberada. Tinta responde "tem massa?"; IoU responde "parece o vizinho?", e a segunda pergunta não tem resposta numérica honesta: dois glifos podem ter 0,58 e ler diferente por causa da ponta ou de um corte, e dois podem ter 0,30 e ler igual por acaso de posição. Transformá-lo em gate faria redesenhar ícone bom por dígito.
+
+O limite de 0,55 sai de um par que a linguagem aceita de propósito: `undo` × `redo` mede **0,54** e é redundância desejada, espelho do mesmo gesto. Acima disso o par passa a ser mais parecido que um espelho intencional, e vale olhar.
+
+O primeiro uso foi o `rotate`: o laço quadrado com ponta à direita media **0,578** contra o `rotate-right`, mais que o `undo` × `redo`. Virou canto aberto de 90° com a ponta em cima à esquerda, e o par caiu para **0,361** (contra o `rotate-left`, 0,188). Continua sendo o par mais parecido da família redonda, e isso está registrado: `rotate-right` varre 250° do anel e `rotate-left` é o espelho, então qualquer glifo de 90° cai num dos dois vãos — não existe arco que fique longe dos dois.
+
 ### Envelope
 
 O `regular` informa o envelope, e aí a diferença era real: a caixa óptica mediana do Phosphor é 13,0 × 12,5 e a nossa era 11,3 × 12,0 — o ícone não era leve, era pequeno. Fechada nesta passada: cada desenho cresce em volta de (8,8) até 13 × 12,6, travado pela margem de 1 unidade e reencaixado na grade 0,2 (`fitToField` em `gen.ts`). A mediana medida na bancada subiu para **12,8 × 12,6** contra os 13,0 × 12,5 do Phosphor `fill` — dentro de meia unidade nos dois eixos. O medidor fica ao lado do de tinta para não derivar: `gen.ts` reprova abaixo de 12,5 × 12,0.
@@ -177,7 +185,45 @@ O que não cresce é o que é estreito por conceito: `bookmark` 7,3 e os chevron
 
 A faixa que o gerador cobra (e que reprova o ícone, não o commit inteiro) é **12–140** unidades² de tinta, medidas no raster do navegador: o p95 do `fill` é 129 e o máximo 150. O desenho mais pesado do nosso conjunto é o `page-minus` com 136,0 — uma folha cheia com um risco recortado, que herda a massa da página — e nada está acima do teto.
 
-## 7. Pipeline
+## 7. Gramática: as três regras
+
+O set é público, então estas três regras são a especificação — quem desenhar o próximo ícone do Ori segue elas, e o `gen.ts` as cobra. Cada número tem um porquê, e o porquê é parte da regra.
+
+### Massa de tinta por categoria
+
+Cada categoria tem uma faixa de tinta a 16 px, **±50% da mediana medida nos 84 desenhos de 01/12/2026**:
+
+| categoria | faixa | mediana | n |
+|---|---|---|---|
+| `nav` | 22,2 – 66,5 | 44,3 | 19 |
+| `edit` | 32,0 – 96,1 | 64,1 | 9 |
+| `action` | 28,0 – 83,9 | 55,9 | 5 |
+| `annotate` | 36,2 – 108,7 | 72,5 | 11 |
+| `sign` | 41,2 – 123,5 | 82,3 | 11 |
+| `file` | 49,1 – 147,4 | 98,3 | 7 |
+| `page` | 54,1 – 162,3 | 108,2 | 14 |
+
+**Por que ±50% e não ±35%.** As categorias não são apertadas: o `nav` vai de 13 (o `more`) a 101 (o `home`), quase oito vezes. Em ±35% um quarto dos 84 reprovaria — e reprovaria o `home`, que não está errado, só é o ícone mais pesado de uma categoria que tem um pontinho do outro lado. ±50% reprova 14% e ainda pega o que interessa: `swatch` em 126 contra teto 109, `page-rotate` em 41 contra piso 54. A faixa aperta quando a cobertura fechar, porque aí a mediana de cada categoria passa a ser medida sobre o conjunto completo.
+
+Categoria com **menos de cinco desenhos não tem mediana** e fica sem faixa (`print`, `search`, `shape`, `status`, `view` hoje). Faixa sobre amostra de um é chute com aparência de régua.
+
+### Papel do plano tonal
+
+Existem **três opacidades e só três**: 1,00, 0,78 e 0,56. Cada uma tem um papel fixo — 1,00 é **corpo** do glifo, 0,78 é **dobra**, 0,56 é **fundo** — e o papel não se troca por conveniência. Plano ausente é legal: o `chevron-left` é traço de dobra puro, sem corpo. Fundo sozinho não é: um ícone com 0,56 e nada na frente é um borrão.
+
+**Por que papel e não dominância.** Em 40 dos 84 a dobra é o maior share de tinta, e em 44 é o corpo. Se a regra fosse "o corpo tem que dominar", metade do set reprovaria por ser o que é: um chevron é feito de dobra. Área não descreve papel — uso descreve. A dominância continua impressa em cada linha da auditoria como informação, não como gate.
+
+### Vão mínimo
+
+Nenhum plano nem recorte abaixo de **1,5 unidade**; o alvo publicado é **2,0**.
+
+**Por que 1,5 e não 1,0.** Em 1,0 o vão cai num pixel único a 16 px e o antialias come com ele — a fresta some, e o ícone vira chapa. Em 1,5 sobra meio pixel de respiro depois de rasterizada: aparece como separação, e não como ruído. O piso de 1,0 que vigorava até 01/12/2026 era o limite do que desenha, não o do que lê. A subida para 2,0 está presa à cobertura fechar (CLA-74).
+
+### Dívida aberta
+
+A régua entrou em 01/12/2026 e reprovou o que já estava mergeado: **11 ícones fora da faixa de tinta** e **4 abaixo do vão**. Eles ficam numa lista de dívida no `gen.ts`, e a lista é catraca — o ícone sai dela quando é redesenhado, e a auditoria reprova se um nome listado passar a passar. Nenhum desenho novo entra devendo.
+
+## 8. Pipeline
 
 ```
 catalog.tsv ──► scripts/icons/gen.ts ──► assets/icons/ori/*.svg ──► build.rs ──► tabela embutida
@@ -193,7 +239,7 @@ catalog.tsv ──► scripts/icons/gen.ts ──► assets/icons/ori/*.svg ─�
 - **`build.rs` é o único acoplamento entre o diretório e o Rust**: ele lê `assets/icons/ori/*.svg` e emite `ori_bytes(name)` em `$OUT_DIR/ori_icons.rs`. Um ícone novo entra em uso só de existir — não há `match` de 28 braços para editar, que era a causa de o crate parar de compilar quando o diretório mudava.
 - `kiri::ori_icon(file, size, color)` continua sendo a porta única: pega os bytes, aplica `currentColor` e devolve `Size::Fixed`. Nome desconhecido cai em `more.svg`.
 
-## 8. O que nunca fazer
+## 9. O que nunca fazer
 
 - Desenhar curva, traço ou `stroke` — a linguagem é plano.
 - Copiar o SVG de outra biblioteca para dentro de `assets/icons/ori/`; o catálogo e a autoria são nossos.
@@ -202,7 +248,7 @@ catalog.tsv ──► scripts/icons/gen.ts ──► assets/icons/ori/*.svg ─�
 - Escrever cor no SVG: tudo é `currentColor`, e o tom é opacidade.
 - Editar um SVG à mão. O arquivo é saída do gerador; a fonte é o `gen.ts`.
 
-## 9. Decisões
+## 10. Decisões
 
 | # | Decisão | Alternativa recusada | Por quê |
 |---|---|---|---|
