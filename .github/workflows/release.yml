@@ -179,26 +179,20 @@ jobs:
           sha256sum * | tee SHA256SUMS
           NOTES="$(mktemp)"
           cat >"$NOTES" <<EOF
-          TsuroPDF ${TAG} — Ajustes em vista de janela, impressão com marcas e paleta com marcações
+          TsuroPDF ${TAG} — Set Ori v2 completo, barra no stack Kiri e destaque que sobrevive à exportação
 
-          Novidades desde a v0.7.0:
+          Novidades desde a v0.8.0:
 
-          - **Ajustes em vista de janela** (#222): Aparência, Leitura, Idioma, Recuperação e Atualização viram uma vista com trilho de seções e busca que filtra todas as seções.
-          - **Impressão com marcas da sessão** (#219): o painel de impressão ganha o controle Incluir/Omitir, e a prévia e a saída usam o mesmo documento de origem.
-          - **Cores de marcação nomeadas** (#218): cinco cores com nome, última escolha lembrada, e a cor aplicada na cópia salva do PDF.
-          - **Painel de impressão** (#216): folha legível com prévia em tamanho real, Páginas, Cópias e Orientação sem corte.
-          - **Barra de envio e montagem em fluxo** (#207, #208, #205): o diálogo mostra o progresso do spool e a montagem segura uma página por vez na memória.
-          - **Datas /M defensivas** (#201): datas multibyte em assinaturas não derrubam mais o app.
-          - **Assinaturas honestas** (#210): cada checagem mostra o seu resultado, sem chamar de adulterado o que não foi verificado.
-          - **Escritas atômicas** (#209): posições, preferências e recentes sobrevivem a queda no meio da escrita.
-          - **Instaladores e auditorias** (#211, #217): ações fixadas por SHA, cargo audit no CI, SECURITY.md e rsa 0.10 com vulnerabilidades zeradas.
-          - **Favoritos por página** (#214): marcadores pessoais com busca na paleta, persistidos em TSV atômico.
-          - **Paleta com marcações e idioma** (#212, #213): busca de marcações na paleta e idioma da sessão respeitado no Início.
-          - **Abertura tolerante a xref** (#220): PDF com xref inválido abre e a assinatura degrada em vez de vetar a leitura.
+          - **Set Ori v2 completo** (#231, #232, #233, #237, #243, #245, #247, #249, #250, #251, #252): os ícones do app foram redesenhados do zero na gramática origami, 125 desenhos em três planos tonais sobre grade de 16. Navegação, páginas, arquivo, anotação, assinatura, edição, impressão, visualização e estado entraram na mesma régua, e o conjunto fecha com zero dívida de tinta e zero de vão.
+          - **A régua de ícones virou teste** (#234, #236, #240, #253): a tinta de cada desenho é medida no raster real de 16 px dentro do `gen.ts`, com faixa por categoria, portão global e piso de vão; a gramática roda no CI; e a folha de contato passou a mostrar o raster de 16 ampliado 8×, que é o tamanho em que o ícone é julgado.
+          - **Barra e anotação no stack Kiri** (#230, #235, #241, #242): os componentes passaram a ser donos da geometria, dos estados e da cor — botão, segmentado, tooltip e trilho — e a barra de anotar deixou de montar o próprio trilho.
+          - **Paleta pastel do marcador** (#229): cinco cores com preenchimento claro e tinta média do mesmo matiz, e a marcação multiplicada na página (`/BM /Multiply`) para o texto continuar preto.
+          - **Destaque exportado com Multiply** (#238): a cópia salva do PDF passou a levar o `/ExtGState` do destaque, então o realce não desaparece mais no arquivo exportado.
+          - **Marcações na paleta e na barra de progresso** (#227, #228): busca de marcações por página e por abas no cmd+K, e tinta de anotação na barra de progresso em 160 baldes, com contraste WCAG sobre o preenchimento.
+          - **Bancada visual** (#239): uma ferramenta única mede a UI por número — geometria, contraste e estados — em vez de scripts soltos.
+          - **Release, instalação e documentação** (#225, #226, #224): leitura do `DisplayVersion` no Windows, poda de favoritos mortos e imagens da release, e README reescrito em torno da história do Tsuru.
 
-          ![Ajustes em vista de janela](https://raw.githubusercontent.com/claudiumio/tsuro-pdf/${TAG}/docs/release-v0.8.0/ajustes-janela.png)
-          ![Painel de impressão](https://raw.githubusercontent.com/claudiumio/tsuro-pdf/${TAG}/docs/release-v0.8.0/impressao-painel.png)
-          ![Impressão com marcas da sessão](https://raw.githubusercontent.com/claudiumio/tsuro-pdf/${TAG}/docs/release-v0.8.0/marcas-incluir.png)
+          ![Ori v2 — o conjunto a 16 px, antes e depois](https://raw.githubusercontent.com/claudiumio/tsuro-pdf/${TAG}/docs/release-v0.8.5/sd55-comp.png)
           EOF
           # PRs mergeadas com @autores (visibilidade open-source; rodapé Full
           # Changelog próprio do template, então filtra o gerado). Falha aqui
@@ -214,7 +208,7 @@ jobs:
           } >>"$NOTES"
           cat >>"$NOTES" <<EOF
 
-          **Full Changelog**: https://github.com/claudiumio/tsuro-pdf/compare/v0.7.0...${TAG}
+          **Full Changelog**: https://github.com/claudiumio/tsuro-pdf/compare/v0.8.0...${TAG}
 
           Instalação:
 
