@@ -115,7 +115,7 @@ find-prev          search          pending
 match-case         search          pending
 print              print           drawn
 print-preview      print           drawn
-print-range        print           pending
+print-range        print           drawn
 print-color        print           pending
 print-duplex       print           pending
 page-setup         print           pending

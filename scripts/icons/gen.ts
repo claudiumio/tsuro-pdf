@@ -719,6 +719,9 @@ ICONS["print-preview"] = [
   holed(1, [[2, 4.2], [11.6, 4.2], [11.6, 14.2], [2, 14.2]], slot(4, 6.4, 9.6, 12.2)),
 ];
 
+/** Intervalo: página cheia com duas frestas; a faixa entre elas é o trecho escolhido. */
+ICONS["print-range"] = leaf(2.6, 2, 13.4, 14, 2.6, [slot(4.6, 4.6, 10.8, 6.6), slot(4.6, 9.6, 8.8, 11.6)]);
+
 /** Cópias: três folhas em pilha, a da frente na luz. */
 ICONS["copies"] = [
   poly(2, [6.6, 2.2], [13.6, 2.2], [13.6, 9.0], [11.8, 9.0], [11.8, 4.0], [6.6, 4.0]),
@@ -995,7 +998,7 @@ const INK_RANGE: Record<string, [number, number] | null> = {
   overflow: null, // n=2, provisória
   page: [53.0, 158.9], // n=15, mediana 105.9
   sign: [41.0, 123.1], // n=11, mediana 82.1
-  print: null, // n=4, provisória — a quinta entra com o print-range
+  print: [43.8, 131.3], // n=5, mediana 87.5
   search: null, // n=1, provisória
   shape: null, // n=1, provisória
   status: [47.1, 141.4], // n=9, mediana 94.3
