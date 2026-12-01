@@ -3,7 +3,9 @@
 # nome `drawn` sem desenho; o teste (crates/tsuro/tests/ori_language.rs) cobra o
 # mesmo do outro lado. `pending` é nome reservado, ainda sem traço.
 #
-# nav        navegação e chrome
+# nav-directional  navegação de traço: chevron e seta, painel, tela cheia, alça, link
+# nav-command      navegação de comando; sem faixa até a cobertura trazer mais nomes
+# overflow         três pontos; sem faixa até o balde ter amostra
 # file       arquivo e biblioteca
 # page       páginas e documento
 # view       visualização e zoom
@@ -17,25 +19,25 @@
 # action     ações genéricas
 #
 # nome             categoria       estado
-home               nav             drawn
-chevron-left       nav             drawn
-chevron-right      nav             drawn
-chevron-up         nav             drawn
-chevron-down       nav             drawn
-arrow-left         nav             drawn
-arrow-right        nav             drawn
-arrow-up           nav             drawn
-arrow-down         nav             drawn
-panel-left         nav             drawn
-panel-right        nav             drawn
-external-link      nav             drawn
-fullscreen         nav             drawn
-fullscreen-exit    nav             drawn
-menu               nav             drawn
-more               nav             drawn
-more-vertical      nav             drawn
-drag-handle        nav             drawn
-link               nav             drawn
+home               nav-command     drawn
+chevron-left       nav-directional drawn
+chevron-right      nav-directional drawn
+chevron-up         nav-directional drawn
+chevron-down       nav-directional drawn
+arrow-left         nav-directional drawn
+arrow-right        nav-directional drawn
+arrow-up           nav-directional drawn
+arrow-down         nav-directional drawn
+panel-left         nav-directional drawn
+panel-right        nav-directional drawn
+external-link      nav-command     drawn
+fullscreen         nav-directional drawn
+fullscreen-exit    nav-directional drawn
+menu               nav-command     drawn
+more               overflow        drawn
+more-vertical      overflow        drawn
+drag-handle        nav-directional drawn
+link               nav-directional drawn
 folder             file            drawn
 folder-open        file            drawn
 folder-plus        file            drawn

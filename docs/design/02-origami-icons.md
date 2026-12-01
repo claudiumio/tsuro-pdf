@@ -183,7 +183,7 @@ O `regular` informa o envelope, e aí a diferença era real: a caixa óptica med
 
 O que não cresce é o que é estreito por conceito: `bookmark` 7,3 e os chevrons 8,0 de largura. A família de página fica em 10 porque a escala é uniforme e trava na altura — o `file-text` do Phosphor também mede 11 × 13, então é o mesmo envelope, não um defeito.
 
-A faixa que o gerador cobra (e que reprova o ícone, não o commit inteiro) é **12–140** unidades² de tinta, medidas no raster do navegador: o p95 do `fill` é 129 e o máximo 150. O desenho mais pesado do nosso conjunto é o `page-minus` com 136,0 — uma folha cheia com um risco recortado, que herda a massa da página — e nada está acima do teto.
+A faixa que o gerador cobra (e que reprova o ícone, não o commit inteiro) é **12–140** unidades² de tinta, medidas no raster do navegador: o p95 do `fill` é 129 e o máximo 150. O desenho mais pesado do nosso conjunto é o `page-plus` com 137,1 — uma folha cheia com a cruz recortada, que herda a massa da página e ficou 1,1 acima do `page-minus` (136,0) ao encolher a cruz — e nada está acima do teto.
 
 ## 7. Gramática: as três regras
 
@@ -195,7 +195,7 @@ Cada categoria tem uma faixa de tinta a 16 px, **±50% da mediana medida nos 104
 
 | categoria | faixa | mediana | n |
 |---|---|---|---|
-| `nav` | 21,8 – 65,3 | 43,5 | 19 |
+| `nav-directional` | 21,9 – 65,6 | 43,75 | 14 |
 | `edit` | 32,4 – 97,2 | 64,8 | 9 |
 | `action` | 29,1 – 87,2 | 58,1 | 12 |
 | `annotate` | 35,8 – 107,3 | 71,5 | 11 |
@@ -205,11 +205,22 @@ Cada categoria tem uma faixa de tinta a 16 px, **±50% da mediana medida nos 104
 | `status` | 47,1 – 141,4 | 94,3 | 9 |
 | `view` | 27,6 – 82,9 | 55,3 | 12 |
 
-**Por que ±50% e não ±35%.** As categorias não são apertadas: o `nav` vai de 12,8 (o `more`) a 103,5 (o `home`), oito vezes. Em ±35% reprovariam 29 dos 121, um quarto do set — e reprovaria o `home`, que não está errado, só é o ícone mais pesado de uma categoria que tem um pontinho do outro lado. ±50% reprova 20 (17%) e ainda pega o que interessa: `swatch` em 125,3 contra teto 107,3, `page-rotate` em 41,5 contra piso 53,0. A faixa aperta quando a cobertura fechar, porque aí a mediana de cada categoria passa a ser medida sobre o conjunto completo.
+**Por que ±50% e não ±35%.** As categorias não são apertadas: a `nav` ia de 12,8 (o `more`) a 103,5 (o `home`), oito vezes. Em ±35% reprovariam 29 dos 121, um quarto do set — e reprovaria o `home`, que não está errado, só é o ícone mais pesado de uma categoria que tem um pontinho do outro lado. ±50% reprova 20 (17%) e ainda pega o que interessa: `swatch` em 125,3 contra teto 107,3, `page-rotate` em 41,5 contra piso 53,0. A faixa aperta quando a cobertura fechar, porque aí a mediana de cada categoria passa a ser medida sobre o conjunto completo.
+
+**A `nav` virou três, e o corte não apaga dívida.** A `nav` era a única categoria com oito vezes de amplitude
+interna, e ±50% em cima da mediana de 43,5 julgava `panel-left` (72,2) e `external-link` (69,3) contra um teto
+calculado sobre chevrons — nove dos dezenove desenhos do balde são de traço fino. O corte segue a função, não a
+tinta: **`nav-directional`** (14: chevrons, setas, painéis, tela cheia, alça, link) tem faixa real de 21,9 a 65,6
+com mediana 43,75; **`nav-command`** (home, menu, external-link) e **`overflow`** (more, more-vertical) ficam sem
+faixa até a cobertura trazer amostra. Duas partições foram recusadas antes desta: a que punha os dois `more` junto
+dos comandos dava 8,08 de razão, porque três pontos não são comando; e a que separava tudo em três baldes com faixa
+usava a regra do n<5 para apagar o teto do `home` e o piso dos `more`. Categoria sem faixa não é dívida paga: os
+quatro nomes que perderam régua continuam na `DEBT_INK` com "alvo pendente", e o resumo da auditoria passou a
+imprimir três números — tinta, vão e **sem alvo** — para que a conta não feche sozinha pelo silêncio.
 
 **O raster tem ruído, e o ruído é medido.** O `minus` leu **27,9 px²** numa execução e **28,2 px²** na seguinte — mesmo desenho, duas leituras. São ~0,3 px² de variação entre rodadas do mesmo motor, o que dá o tamanho do ruído: qualquer ícone a menos de 2 px² de um limite está sendo julgado por ele. Por isso a auditoria **avisa** quem está nessa faixa em vez de decidir, e o aviso não bloqueia. A margem é proporcional ao limite — `margem_ink = max(0,05 × limite, 1,0)` px² —, para a mesma folga relativa valer num piso de 29 e num teto de 152: em `action` a margem é 1,45 (4,8× o ruído) e em `page` é 7,6. O piso absoluto de 1,0 impede que uma categoria de tinta muito baixa fique com margem menor que o ruído. Para o vão o aviso é de 0,2 absoluto, porque vão se mede em unidade de desenho, não em área. O `gen.ts` só reprova fora dessa margem; dentro dela a linha sai na lista. A saída é sempre uma de duas — a categoria do ícone está errada, ou o limite está errado. Nunca ajustar o desenho até passar: isso seria desenhar para o ruído. O `minus` a 0,9 do piso 29,1 e o `menu` a 0,5 do teto 65,3 ficam nessa lista, e ficam nela de propósito: 0,9 e 0,5 estão sobre um ruído de 0,3, então não são desvio de desenho — são o mesmo desenho lido de outro jeito.
 
-Categoria com **menos de cinco desenhos não tem mediana** e fica sem faixa (`print`, `search` e `shape` hoje). Faixa sobre amostra de um é chute com aparência de régua. `status` e `view` fecharam a população nesta leva — n=9 e n=12 — e por isso ganharam faixa, o que é a razão de nenhuma das duas aparecer aqui.
+Categoria com **menos de cinco desenhos não tem mediana** e fica sem faixa (`print`, `search`, `shape`, `nav-command` com 3 e `overflow` com 2). Faixa sobre amostra de um é chute com aparência de régua. `status` e `view` fecharam a população nesta leva — n=9 e n=12 — e por isso ganharam faixa, o que é a razão de nenhuma das duas aparecer aqui.
 
 ### Papel do plano tonal
 
@@ -221,17 +232,34 @@ Existem **três opacidades e só três**: 1,00, 0,78 e 0,56. Cada uma tem um pap
 
 Nenhum plano nem recorte abaixo de **1,5 unidade**; o alvo publicado é **2,0**.
 
+**Emenda: vão apertado só acusa categoria errada quando o glifo inteiro é fino.** O piso de 1,5 levantou a hipótese
+de que um vão no piso significava massa de categoria errada — tinta baixa demais para a família. A auditoria dos
+quatro desenhos que fecharam a dívida de vão descartou a hipótese em todos: no `print` o mínimo era a fenda do corpo
+(`f3`), no `continuous` as duas linhas de texto (`f2`), no `check` a dobra da ponta (`f1`), no `page-plus` a
+cruz central (`f1`) — recorte ou fita **dentro** de um glifo denso, cuja tinta continuou dentro da faixa da própria
+categoria. A regra que fica: vão no piso é sinal de categoria trocada apenas quando é o **glifo inteiro** que é fino, um
+traço puro; recorte dentro de glifo denso não muda a massa, muda o desenho, e o conserto é no desenho.
+
 **Por que 1,5 e não 1,0.** Em 1,0 o vão cai num pixel único a 16 px e o antialias come com ele — a fresta some, e o ícone vira chapa. Em 1,5 sobra meio pixel de respiro depois de rasterizada: aparece como separação, e não como ruído. O piso de 1,0 que vigorava até 01/12/2026 era o limite do que desenha, não o do que lê. A subida para 2,0 está presa à cobertura fechar (CLA-74).
 
 ### Dívida aberta
 
 A régua entrou em 01/12/2026 e reprovou o que já estava mergeado: **15 ícones fora da faixa de tinta** e **4 abaixo do vão**. Cada linha da lista de dívida no `gen.ts` diz o que falta — o valor medido e o alvo. A lista é catraca: o ícone sai dela quando é revisado, a auditoria reprova se um nome listado passar a passar, e **dívida só vale para desenho anterior à régua** — desenho novo entra conforme ou não entra, e pedido para aliviar pela dívida é recusado. Quando uma categoria deixa de ser provisória e ganha faixa, os desenhos dela que já existiam entram na dívida com alvo no mesmo PR que ativa a faixa — foi o que aconteceu com `grid` (94,7) e `reading` (92,7) quando `view` fechou em n=13.
 
-O lote de redesenho tirou seis da lista de tinta: `download` 40,9 → **51,5**, `upload` 40,9 → **51,4**, `pin` 34,7 → **51,7**, `grid` 94,7 → **78,7**, `reading` 92,7 → **81,0**, `keyboard` 91,8 → **85,4**. Restam nove nomes na dívida de tinta (`swatch`, `home`, `more`, `panel-left`, `panel-right`, `external-link`, `more-vertical`, `page-rotate`, `page-crop`).
+O lote de redesenho tirou seis da lista de tinta: `download` 40,9 → **51,5**, `upload` 40,9 → **51,4**, `pin` 34,7 → **51,7**, `grid` 94,7 → **78,7**, `reading` 92,7 → **81,0**, `keyboard` 91,8 → **85,4**. Restam **cinco nomes medidos** na dívida de tinta (`swatch`, `panel-left`, `panel-right`, `page-rotate`, `page-crop`) e **quatro sem alvo** (`home`, `more`, `external-link`, `more-vertical`), que mudaram de categoria numa partição sem faixa e esperam a cobertura para ganhar régua.
 
 **A dívida de vão fechou em zero.** Os quatro mediam `print` 1,0, `continuous` 1,0, `check` 1,2 e `page-plus` 1,4, e cada um ganhou o elemento fino alargado até o piso: `print` **1,5** (a fenda do corpo, 1,4 → 1,7 de altura), `continuous` **1,5** (as duas linhas de texto, 1,2 → 1,8), `check` **1,9** (a dobra da ponta, 0,8 → 1,0 de espessura) e `page-plus` **2,1** (a cruz central, 1,2 → 1,4). A auditoria que precedeu o desenho descartou a suspeita de categoria errada: nos quatro, o fino não era o glifo inteiro — era um recorte ou uma fita dentro de um glifo denso. A prova é qual faceta media o mínimo: a `f3` do `print` e a `f2` do `continuous` são os furos, e a `f1` do `check` e do `page-plus` são a fita e a cruz. Categoria errada muda a faixa de tinta; vão apertado dentro do desenho não muda nada além do desenho.
 
 **Onde o peso sai.** Em `grid`, alargar cada um dos quatro slots em 0,68 tirou 9,2 de tinta; encolher o quadrado do canto de 4,3 para 2,8 tirou 2,3. A diferença é a composição: o canto é plano de 1,00 sobre dobra de 0,78, então cada unidade de área dele vale 0,22, não 1,00 — a conta 10,65 × 0,22 = 2,3 fecha com o medido. Quem precisa emagrecer tira do plano de 0,78 e das massas grandes; a espessura que faz o glifo ser o que é fica. O `pin` não era haste com cabeça quadrada — eram dois quadriláteros finos —, e chegou ao piso virando cabeça em losango de lado 6,0 com agulha triangular.
+
+**O vão que a régua não mede: margem externa.** O `page-plus` fechou a fresta em 2,1 e reprovou por outro vão,
+invisível para o `gen.ts`: a distância do glifo à borda do envelope. A cruz ia de 4,8 a 11,2 numa página que começa
+em 2,2 e termina em 13,8 — e a 16 px o ícone lia "página dividida em quatro" em vez de "página com mais". A cruz
+encolheu para braço de 2,0 em torno de (7,6; 8), indo de 5,4 a 9,6, o que deixa 3,4 a 4,4 de margem nos quatro lados e
+0,8 até a dobra, que agora fica inteira; a fresta subiu de 2,1 para 2,6 e a tinta foi de 130,1 para 137,1, dentro do teto
+de 140. A regra que isso pede —
+margem mínima de 1,5 do glifo à borda do envelope — está na CLA-74 com o `page-plus` como caso motivador, e não
+entra nesta leva.
 
 **O número publicado é o medido no head, e corrigir à mão é proibido, inclusive quando o valor é pequeno.** Raster e analítico divergem no mesmo head — `grid` mediu 87,3 no raster contra 85,5 no analítico —, e o gate decide pelo raster.
 

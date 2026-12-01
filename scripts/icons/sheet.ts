@@ -29,7 +29,9 @@ const INK = { light: "#1c1c1a", dark: "#ececea" };
 const BG = { light: "#f7f7f6", dark: "#1a1a19" };
 
 const CATEGORY_LABEL: Record<string, string> = {
-  nav: "Navegação",
+  "nav-directional": "Navegação direcional",
+  "nav-command": "Navegação de comando",
+  overflow: "Excesso",
   file: "Arquivo",
   page: "Páginas",
   view: "Visualização",
