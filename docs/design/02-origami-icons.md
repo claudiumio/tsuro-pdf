@@ -22,7 +22,7 @@ O Ori existe para uma coisa: fazer **ler, anotar, marcar e imprimir** parecer ma
 | Margem | 1 unidade em todos os lados | tinta nunca encosta na borda; o teste cobra `[1, 15]` |
 | Envelope | caixa de desenho 12,6 × 12,6 | cada desenho cresce até 13 × 12,6 em volta de (8,8), travado pela margem de 1; na bancada a caixa óptica mede 12,8 × 12,5 contra 13,0 × 12,5 do Phosphor `fill`. `gen.ts` reprova abaixo de 12,5 × 12,0 |
 | Tinta por ícone | 12 a 135 unidades² | ancorada no `fill` do Phosphor; ver §6 |
-| Campo óptico | diagonal de 10 a 19 | todo ícone ocupa o mesmo campo; hoje o conjunto vive entre 13,2 (`minus`) e 18,1 (`home`) |
+| Campo óptico | diagonal de 10 a 19 | todo ícone ocupa o mesmo campo; hoje o conjunto vive entre 13,0 (`more-vertical`) e 18,1 (`home`) |
 | Escala | `ceil(scale × size)` | o iced rasteriza o SVG nesse tamanho (`iced_wgpu-0.13/src/image/vector.rs`) `[medido]`: coordenada inteira cai na borda do pixel em 1× e 2× |
 
 Coordenada inteira é a regra de ouro: 2, 3, 9 caem na borda do pixel físico; 2,3 já pede antialias em 1×. O gerador trabalha em passos de 0,2 na grade 80 — o suficiente para a dobra sangrar 0,8 sob a face e ainda ficar no inteiro depois.
@@ -80,7 +80,7 @@ O desenho é uma pilha de planos translúcidos. Isso tem duas consequências que
 
 **Três)** Buraco é sempre `evenodd`, nunca um plano pintado por cima. O corte com a cor de fundo some no tema claro ou escuro; o corte `H` mostra o papel de trás em qualquer tema.
 
-O medidor (`scripts/icons/lib.ts`) rasteriza cada ícone a 8×8 por pixel e reprova três coisas: emenda suja (`paintError > 0.05`), tinta fora da faixa e detalhe abaixo de 1 unidade (`minFeature`). Hoje os 38 desenhos passam limpos.
+O medidor (`scripts/icons/lib.ts`) rasteriza cada ícone a 8×8 por pixel e reprova cinco coisas: emenda suja (`paintError > 0.05`), tinta fora da faixa, detalhe abaixo de 1 unidade (`minFeature`), espessura de bloco abaixo de 1 unidade (`minBand`) e envelope mediano abaixo do piso. Hoje os 64 desenhos passam limpos.
 
 ## 5. Taxonomia
 
@@ -88,9 +88,9 @@ O medidor (`scripts/icons/lib.ts`) rasteriza cada ícone a 8×8 por pixel e repr
 
 | Categoria | Cobre | Exemplos desenhados |
 |---|---|---|
-| `nav` | chrome, navegação, direção | home, chevron-left/right, more |
+| `nav` | chrome, navegação, direção | home, chevrons, setas, painéis, menu, link, tela cheia — 19 de 19 desenhados |
 | `file` | arquivo e biblioteca | folder, folder-open, file-text, page-single, pages, continuous, copy |
-| `page` | documento e leitura | (reservado) |
+| `page` | documento e leitura | page-single, pages, continuous, miniaturas, primeiro/último, recorte, dividir, juntar, selecionar — 14 de 14 desenhados |
 | `view` | zoom e página | fit-page, fit-width, rotate |
 | `annotate` | anotação | highlighter, underline, strike, note, text-box |
 | `edit` | edição e histórico | pencil, undo, redo |
@@ -127,6 +127,17 @@ Distribuições medidas a 16 px (`bun scripts/icons/bench.ts`) `[medido]`:
 A comparação conceito a conceito (37 pares: `home`↔`house`, `search`↔`magnifying-glass`, `highlighter`↔`highlighter`, …) dá razão Ori/fill **p50 0,87**, mínimo 0,27 (`check`) e máximo 2,16 (`fit-page`), já com o envelope crescido. Antes do envelope a mesma mediana era 0,84 — crescer a caixa até o tamanho do Phosphor levou a tinta junto, que é a prova de que régua e envelope contavam a mesma história: o ícone não era leve, era pequeno.
 
 Isso é folga, não defeito: a 16 px nenhum ícone nosso desaparece ao lado do equivalente. Não engordamos por régua — o peso subiu onde a caixa subiu, e o ícone mais pesado do conjunto (133,2) fica longe do máximo do `fill` (150,4), com a mediana do Ori (71,5) abaixo do p25 do `fill` (75,1).
+
+### Espessura: os dois números novos
+
+Duas medidas entraram para o julgamento de "lê a 16 px" parar de depender do dump ASCII `[medido]`:
+
+| Medida | O que é | Faixa hoje (64 ícones) | Piso |
+|---|---|---|---|
+| `minBand` | espessura geométrica do plano **ou do recorte** mais fino: maior disco inscrito, em unidades | 1,0 (`continuous`, `page-minus`, `print`) – 3,5 (`circle`) | < 1,0 reprova |
+| `dominance` | área do maior bloco de tinta sobre a tinta total, no raster de 16 px | 0,18 (`drag-handle`) – 0,91 (`page-number`) | informativa |
+
+`minBand` mede intenção de desenho, não percepção: um plano de 2 unidades lê como 2 unidades. O defeito que o `page-rotate` tinha não era espessura — o anel tinha 2,3 unidades — era **contraste**: um anel claro (1,00) de 1,2–1,4 px sobre uma página na sombra (0,78), dois tons vizinhos separados por 0,22 de alfa. O olho não separa material de furo quando o passo de alfa é esse e a faixa é de um pixel. Por isso o desenho novo é um arco de sombra (0,78) sobre o papel vazio, com a página em 0,56 por dentro: o passo é 0,78, não 0,22. As duas medidas **não** pegam esse caso; quem pega é o olho na folha de contato a 16 px, e é para isso que ela existe.
 
 ### Pares que não medem contra o `fill`
 

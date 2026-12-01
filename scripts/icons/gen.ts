@@ -10,7 +10,9 @@ import { dirname, join } from "node:path";
 import {
   arm,
   band,
+  chamfer,
   Facet,
+  flipV,
   holed,
   measure,
   mirror,
@@ -105,6 +107,79 @@ ICONS["x"] = [
 /** Check: fita dobrada no vértice; braço longo na luz. */
 const TICK: Pt[] = [[3.4, 8.4], [6.6, 11.6], [12.6, 4.4]];
 ICONS["check"] = [band(2, TICK, 0.9, -0.9), band(1, [[6.6, 11.6], [12.6, 4.4]], 0.9, 0.1)];
+
+
+/** Chevron para cima e para baixo: a mesma fita dobrada no vértice, virada. */
+const CHEV_UP: Pt[] = [[2.8, 11.4], [8, 6.2], [13.2, 11.4]];
+ICONS["chevron-up"] = [ribbon(2, CHEV_UP, 2.2), arm(CHEV_UP, 2.2, 0, 1, 1)];
+const CHEV_DOWN: Pt[] = [[2.8, 4.6], [8, 9.8], [13.2, 4.6]];
+ICONS["chevron-down"] = [ribbon(2, CHEV_DOWN, 2.2), arm(CHEV_DOWN, 2.2, 0, 1, 1)];
+
+/** Seta: haste na sombra, ponta na luz — a dobra é a base da ponta. */
+ICONS["arrow-left"] = [
+  band(2, [[13.2, 8], [7.4, 8]], 1.3, -1.3),
+  poly(1, [2.8, 8], [7.4, 4.4], [7.4, 11.6]),
+];
+ICONS["arrow-right"] = mirror(ICONS["arrow-left"]);
+ICONS["arrow-up"] = [band(2, [[8, 13.2], [8, 7.4]], 1.3, -1.3), poly(1, [8, 2.8], [4.4, 7.4], [11.6, 7.4])];
+ICONS["arrow-down"] = flipV(ICONS["arrow-up"]);
+
+/** Painel: moldura na sombra com a trilha na luz; o vão é fundo, não tinta. */
+ICONS["panel-left"] = [
+  holed(2, [[2, 2.6], [14, 2.6], [14, 13.4], [2, 13.4]], [[5.6, 4.2], [12.4, 4.2], [12.4, 11.8], [5.6, 11.8]]),
+  rect(1, 3.2, 3.8, 5.2, 12.2),
+];
+ICONS["panel-right"] = mirror(ICONS["panel-left"]);
+
+/** Link externo: moldura em U na sombra, seta saindo na luz. */
+ICONS["external-link"] = [
+  poly(2, [2, 8], [2, 14], [14, 14], [14, 8], [11.4, 8], [11.4, 11.4], [4.6, 11.4], [4.6, 8]),
+  band(1, [[7.4, 8.6], [12.4, 3.6]], 1.1, -1.1),
+  poly(1, [13.6, 2.4], [13.6, 6.2], [9.8, 2.4]),
+];
+
+/** Tela cheia: quatro cantos dobrados, os de cima na luz. */
+ICONS["fullscreen"] = [
+  poly(1, [2.4, 2.4], [7.4, 2.4], [2.4, 7.4]),
+  poly(2, [13.6, 2.4], [13.6, 7.4], [8.6, 2.4]),
+  poly(2, [2.4, 13.6], [2.4, 8.6], [7.4, 13.6]),
+  poly(3, [13.6, 13.6], [8.6, 13.6], [13.6, 8.6]),
+];
+
+/** Sair da tela cheia: os mesmos cantos apontando para dentro. */
+ICONS["fullscreen-exit"] = [
+  poly(1, [7.4, 7.4], [2.4, 7.4], [7.4, 2.4]),
+  poly(2, [8.6, 7.4], [13.6, 7.4], [8.6, 2.4]),
+  poly(2, [7.4, 8.6], [7.4, 13.6], [2.4, 8.6]),
+  poly(3, [8.6, 8.6], [13.6, 8.6], [8.6, 13.6]),
+];
+
+/** Menu: três tiras empilhadas, a de cima na luz. */
+ICONS["menu"] = [
+  band(1, [[2.6, 4.4], [13.4, 4.4]], 0.9, -0.9),
+  band(2, [[2.6, 8], [13.4, 8]], 0.9, -0.9),
+  band(3, [[2.6, 11.6], [13.4, 11.6]], 0.9, -0.9),
+];
+
+/** Três pontos em pé: os losangos de `more` girados. */
+const diamondAt = (cx: number, cy: number, tone: Tone): Facet =>
+  poly(tone, [cx, cy - 1.6], [cx + 1.6, cy], [cx, cy + 1.6], [cx - 1.6, cy]);
+ICONS["more-vertical"] = [diamondAt(8, 3.4, 2), diamondAt(8, 8, 1), diamondAt(8, 12.6, 2)];
+
+/** Alça de arrasto: duas colunas de pontos cortados, a esquerda na luz. */
+ICONS["drag-handle"] = [3.6, 8, 12.4].flatMap((cy) => [
+  chamfer(1, 4.2, cy - 1.2, 6.4, cy + 1.2, 0.5),
+  chamfer(2, 8.6, cy - 1.2, 10.8, cy + 1.2, 0.5),
+]);
+
+/** Elo: dois anéis octogonais, o da luz por cima no cruzamento. */
+const linkBar = (x0: number, x1: number, tone: Tone): Facet =>
+  holed(
+    tone,
+    [[x0 + 1.2, 5.6], [x1 - 1.2, 5.6], [x1, 6.8], [x1, 9.2], [x1 - 1.2, 10.4], [x0 + 1.2, 10.4], [x0, 9.2], [x0, 6.8]],
+    [[x0 + 1.4, 7], [x1 - 1.4, 7], [x1 - 1.4, 9], [x0 + 1.4, 9]],
+  );
+ICONS["link"] = [linkBar(2.4, 8.8, 2), linkBar(7.2, 13.6, 1)];
 
 // ---------------------------------------------------------------- file
 
@@ -269,6 +344,78 @@ ICONS["undo"] = [
 ];
 ICONS["redo"] = mirror(ICONS["undo"]);
 
+
+/** Miniatura: quatro páginas em grade, luz no canto de cima. */
+ICONS["thumbnails"] = [
+  rect(1, 3, 3, 7.4, 7.4),
+  rect(2, 8.6, 3, 13, 7.4),
+  rect(2, 3, 8.6, 7.4, 13),
+  rect(3, 8.6, 8.6, 13, 13),
+];
+
+/** Cruz de buraco: a marca é recorte de papel, não plano pintado. */
+function cross(cx: number, cy: number, arm: number, w: number): Pt[] {
+  const b = w / 2;
+  return [
+    [cx - b, cy - arm], [cx + b, cy - arm], [cx + b, cy - b], [cx + arm, cy - b],
+    [cx + arm, cy + b], [cx + b, cy + b], [cx + b, cy + arm], [cx - b, cy + arm],
+    [cx - b, cy + b], [cx - arm, cy + b], [cx - arm, cy - b], [cx - b, cy - b],
+  ];
+}
+
+/** Setor de anel (o arco da rotação) como buraco. */
+function sector(cx: number, cy: number, r0: number, r1: number, from: number, to: number, steps: number): Pt[] {
+  const outer = arc(cx, cy, r1, from, to, steps);
+  const inner = arc(cx, cy, r0, to, from, steps);
+  return [...outer, ...inner];
+}
+
+ICONS["page-plus"] = leaf(2.2, 2, 13.8, 14, 2.8, [cross(8, 8, 3.2, 1.2)]);
+ICONS["page-minus"] = leaf(2.2, 2, 13.8, 14, 2.8, [slot(4.8, 7.4, 11.2, 8.6)]);
+ICONS["page-rotate"] = [
+  rect(3, 6, 4.8, 10, 11.2),
+  poly(2, ...sector(8, 8, 4.2, 6.2, 180, 360, 4)),
+  poly(1, [11.7, 7.2], [14.7, 7.2], [13.2, 10.6]),
+];
+
+/** Primeira e última página: barra no batente, triângulo apontando para ela. */
+ICONS["page-first"] = [
+  band(2, [[3.4, 3.8], [3.4, 12.2]], 0.9, -0.9),
+  poly(1, [13, 3.8], [13, 12.2], [7.2, 8]),
+];
+ICONS["page-last"] = mirror(ICONS["page-first"]);
+
+/** Corte: dois cantos em L opostos, a marca de recorte. */
+ICONS["page-crop"] = [
+  band(2, [[2.6, 9.6], [2.6, 2.6], [9.6, 2.6]], 0.95, -0.95),
+  band(1, [[13.4, 6.4], [13.4, 13.4], [6.4, 13.4]], 0.95, -0.95),
+];
+
+/** Dividir: a página partida em duas, a direita na luz. */
+ICONS["page-split"] = [rect(2, 2.6, 2.6, 7.2, 13.4), ...leaf(8.8, 2.6, 13.4, 13.4, 1.8)];
+
+/** Juntar: duas páginas e a ponte que as costura. */
+ICONS["page-merge"] = [
+  rect(2, 2.6, 2.6, 6.4, 13.4),
+  ...leaf(9.6, 2.6, 13.4, 13.4, 1.8),
+  band(1, [[6.4, 8], [9.6, 8]], 1.4, -1.4),
+];
+
+/** Selecionar: página com a moldura de seleção em volta. */
+ICONS["page-select"] = [
+  ...leaf(3.6, 3.6, 12.4, 12.4, 2.2),
+  band(2, [[1.6, 5], [1.6, 1.6], [5, 1.6]], 0.8, -0.8),
+  band(2, [[11, 1.6], [14.4, 1.6], [14.4, 5]], 0.8, -0.8),
+  band(2, [[14.4, 11], [14.4, 14.4], [11, 14.4]], 0.8, -0.8),
+  band(2, [[5, 14.4], [1.6, 14.4], [1.6, 11]], 0.8, -0.8),
+];
+
+/** Número da página: o "1" recortado na folha. */
+ICONS["page-number"] = leaf(2.4, 2, 13.6, 14, 0.8, [
+    slot(7.2, 4.9, 10.2, 12.3),
+    [[7.2, 4.9], [4.3, 6.6], [4.3, 9], [7.2, 7.3]],
+  ]);
+
 // ---------------------------------------------------------------- busca
 
 /** Lupa: anel octogonal dobrado ao meio, cabo na sombra. */
@@ -359,6 +506,9 @@ const ENVELOPE: [number, number] = [13, 12.6];
 /** Piso da mediana do conjunto: a do Phosphor `fill` é 13,0 × 12,5. */
 const ENVELOPE_MIN: [number, number] = [12.5, 12.0];
 
+/** Piso de espessura: nenhum plano nem recorte abaixo de 1 unidade (some a 16 px). */
+const BAND_MIN = 1.0;
+
 function box(facets: Facet[]): { x0: number; y0: number; x1: number; y1: number } {
   let x0 = Infinity;
   let y0 = Infinity;
@@ -424,12 +574,15 @@ function main(): void {
     if (m.ink < INK_BAND[0] || m.ink > INK_BAND[1]) {
       errs.push(`${name}: tinta ${m.ink.toFixed(1)} fora da faixa ${INK_BAND[0]}–${INK_BAND[1]}`);
     }
+    if (m.minBand < BAND_MIN) {
+      errs.push(`${name}: bloco de ${m.minBand.toFixed(1)} abaixo do piso ${BAND_MIN}`);
+    }
     const b = box(facets);
     boxes.push({ w: b.x1 - b.x0, h: b.y1 - b.y0 });
     rows.push(
       `${name.padEnd(16)} ink ${m.ink.toFixed(1).padStart(6)}  lit ${String(m.lit).padStart(3)}` +
         `  L/S/D ${(m.share[1] * 100).toFixed(0).padStart(3)}/${(m.share[2] * 100).toFixed(0).padStart(3)}/${(m.share[3] * 100).toFixed(0).padStart(3)}` +
-        `  min ${m.minFeature.toFixed(1)}  caixa ${(b.x1 - b.x0).toFixed(1)}×${(b.y1 - b.y0).toFixed(1)}`,
+        `  bloco ${m.minBand.toFixed(1)}  dom ${m.dominance.toFixed(2)}  min ${m.minFeature.toFixed(1)}  caixa ${(b.x1 - b.x0).toFixed(1)}×${(b.y1 - b.y0).toFixed(1)}`,
     );
     if (!check) writeFileSync(join(ORI, `${name}.svg`), svg(name, entry?.category ?? "?", facets));
   }

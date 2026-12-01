@@ -64,6 +64,14 @@ export function chamfer(
   return { tone, pts: out };
 }
 
+/** Espelho vertical na grade de 16 (y → 16 − y). */
+export const flipV = (facets: Facet[]): Facet[] =>
+  facets.map((f) => ({
+    tone: f.tone,
+    pts: f.pts.map(([x, y]) => [x, 16 - y] as Pt),
+    holes: f.holes?.map((h) => h.map(([x, y]) => [x, 16 - y] as Pt)),
+  }));
+
 /** Espelho horizontal na grade de 16 (x → 16 − x). */
 export const mirror = (facets: Facet[]): Facet[] =>
   facets.map((f) => ({
@@ -149,6 +157,10 @@ export interface Measure {
   lit: number;
   /** Largura mínima do traço em unidades (diâmetro do maior disco garantido). */
   minFeature: number;
+  /** Espessura característica do bloco mais fino no raster de 16 px (1 = um pixel). */
+  minBand: number;
+  /** Área do maior bloco sobre a tinta total; perto de 1 = um bloco domina o ícone. */
+  dominance: number;
   /** Cobertura por pixel (256 valores), para o mapa da folha. */
   pixels: number[];
 }
@@ -158,6 +170,7 @@ export function measure(facets: Facet[], ss = 8): Measure {
   const N = 16;
   const pixels: number[] = new Array(N * N).fill(0);
   const byTone: Record<Tone, number> = { 1: 0, 2: 0, 3: 0 };
+  const label: number[] = new Array(N * N).fill(0);
   const ordered = [...facets].sort(
     (a, b) => PAINT_ORDER.indexOf(a.tone) - PAINT_ORDER.indexOf(b.tone),
   );
@@ -167,6 +180,7 @@ export function measure(facets: Facet[], ss = 8): Measure {
   for (let py = 0; py < N; py++) {
     for (let px = 0; px < N; px++) {
       let acc = 0;
+      const tally: number[] = [0, 0, 0, 0];
       for (let sy = 0; sy < ss; sy++) {
         for (let sx = 0; sx < ss; sx++) {
           const p: Pt = [px + (sx + 0.5) * step, py + (sy + 0.5) * step];
@@ -183,33 +197,83 @@ export function measure(facets: Facet[], ss = 8): Measure {
           if (a > 0) {
             paintError = Math.max(paintError, Math.abs(a - top));
             byTone[visible!] += area;
+            tally[visible!] += area;
           }
           acc += a;
         }
       }
       pixels[py * N + px] = acc / (ss * ss);
+      const heavy = Math.max(tally[1], tally[2], tally[3]);
+      label[py * N + px] = !heavy ? 0 : tally[1] === heavy ? 1 : tally[2] === heavy ? 2 : 3;
     }
   }
   const ink = pixels.reduce((s, v) => s + v, 0);
   const total = byTone[1] + byTone[2] + byTone[3] || 1;
+  const dominance = dominanceOf(label, N);
+  const minBand = Math.min(
+    ...facets.flatMap((f) => [
+      facetWidth(f),
+      ...(f.holes ?? []).map((h) => facetWidth({ tone: f.tone, pts: h })),
+    ]),
+  );
   return {
     ink,
     share: { 1: byTone[1] / total, 2: byTone[2] / total, 3: byTone[3] / total },
     paintError,
     lit: pixels.filter((v) => v > 0.5).length,
     minFeature: Math.min(...facets.map(facetWidth)),
+    minBand,
+    dominance,
     pixels,
   };
 }
 
+/** Peso do maior bloco de tinta sobre a tinta total: perto de 1, um bloco domina o ícone. */
+function dominanceOf(label: number[], N: number): number {
+  const seen = new Uint8Array(N * N);
+  let total = 0;
+  for (let i = 0; i < N * N; i++) if (label[i]) total++;
+  let biggest = 0;
+  for (let s = 0; s < N * N; s++) {
+    if (!label[s] || seen[s]) continue;
+    const c = label[s];
+    const stack = [s];
+    seen[s] = 1;
+    let area = 0;
+    while (stack.length) {
+      const i = stack.pop()!;
+      area++;
+      const x = i % N;
+      const y = (i - x) / N;
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+        const j = ny * N + nx;
+        if (seen[j] || label[j] !== c) continue;
+        seen[j] = 1;
+        stack.push(j);
+      }
+    }
+    biggest = Math.max(biggest, area);
+  }
+  return total ? biggest / total : 0;
+}
+
 /** Largura da faceta em unidades: diâmetro do maior disco inscrito nela. */
 function facetWidth(f: Facet): number {
-  const N = 32;
+  const N = 64;
+  const per = N / 16;
   const rings = f.holes ? [f.pts, ...f.holes] : [f.pts];
   const mask = new Uint8Array(N * N);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
-      mask[y * N + x] = inside([(x + 0.5) / 2, (y + 0.5) / 2], rings) ? 1 : 0;
+      mask[y * N + x] = inside([(x + 0.5) / per, (y + 0.5) / per], rings) ? 1 : 0;
     }
   }
   const INF = 1e6;
@@ -233,8 +297,8 @@ function facetWidth(f: Facet): number {
   }
   let best = 0;
   for (let i = 0; i < N * N; i++) if (mask[i] && d[i] < INF) best = Math.max(best, d[i]);
-  // 2 células por unidade, então o raio em células = a largura em unidades.
-  return best;
+  // 4 células por unidade: o raio em células / 2 é o raio em unidades.
+  return (best * 2) / per;
 }
 
 // ---------------------------------------------------------------- SVG
