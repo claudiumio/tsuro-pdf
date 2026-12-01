@@ -371,7 +371,7 @@ function sector(cx: number, cy: number, r0: number, r1: number, from: number, to
 }
 
 ICONS["page-plus"] = leaf(2.2, 2, 13.8, 14, 2.8, [cross(8, 8, 3.2, 1.2)]);
-ICONS["page-minus"] = leaf(2.2, 2, 13.8, 14, 2.8, [slot(4.8, 7.4, 11.2, 8.6)]);
+ICONS["page-minus"] = leaf(2.2, 2, 13.8, 14, 2.8, [slot(4.8, 7.1, 11.2, 8.9)]);
 ICONS["page-rotate"] = [
   rect(3, 6, 4.8, 10, 11.2),
   poly(2, ...sector(8, 8, 4.2, 6.2, 180, 360, 4)),
