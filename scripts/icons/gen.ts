@@ -788,8 +788,77 @@ const ENVELOPE: [number, number] = [13, 12.6];
 /** Piso da mediana do conjunto: a do Phosphor `fill` é 13,0 × 12,5. */
 const ENVELOPE_MIN: [number, number] = [12.5, 12.0];
 
-/** Piso de espessura: nenhum plano nem recorte abaixo de 1 unidade (some a 16 px). */
-const BAND_MIN = 1.0;
+/**
+ * Piso de vão: nenhum plano nem recorte abaixo de 1,5 unidade. Em 1,0 a fresta
+ * cai num pixel único a 16 px e desaparece no antialias; 1,5 ainda deixa meio
+ * pixel de respiro depois de rasterizada. O alvo publicado é 2,0, e a subida
+ * está presa a um gatilho: ver CLA-74 ("quando a cobertura fechar").
+ */
+const BAND_MIN = 1.5;
+
+/**
+ * Faixa de tinta por categoria, ±50% da mediana medida nos 84 desenhos de
+ * 01/12/2026. Categoria larga (`nav` vai de 13 a 101) não cabe em faixa
+ * estreita: em ±35% um quarto do set reprovaria por não parecer com o vizinho.
+ * Categoria com menos de cinco desenhos não tem mediana confiável e fica nula
+ * até a leva que a completa pousar.
+ */
+const INK_RANGE: Record<string, [number, number] | null> = {
+  action: [29.1, 87.2], // n=12, mediana 58.1
+  annotate: [35.8, 107.3], // n=11, mediana 71.5
+  edit: [32.4, 97.2], // n=9, mediana 64.8
+  file: [48.5, 145.5], // n=20, mediana 97.0
+  nav: [21.8, 65.3], // n=19, mediana 43.5
+  page: [50.8, 152.3], // n=14, mediana 101.6
+  sign: [41.0, 123.1], // n=11, mediana 82.1
+  print: null, // n=1, provisória
+  search: null, // n=1, provisória
+  shape: null, // n=1, provisória
+  status: null, // n=2, provisória
+  view: null, // n=3, provisória
+};
+
+/**
+ * Dívidas medidas quando a régua entrou em 01/12/2026: desenho já mergeado que
+ * a regra reprova hoje. A lista é catraca — sai daqui quando o ícone for
+ * redesenhado, e a auditoria reprova se um nome listado passar a passar.
+ */
+// Dívida só para desenho anterior à régua, e cada linha diz quanto falta para sair:
+// valor medido a 16 px → alvo. Desenho novo entra conforme ou não entra, nunca aqui.
+const DEBT_INK = new Set([
+  "swatch", // 125,3 → teto 107,3 de annotate
+  "home", // 103,5 → teto 65,3 de nav
+  "more", // 12,8 → piso 21,8 de nav
+  "panel-left", // 72,2 → teto 65,3 de nav
+  "panel-right", // 72,1 → teto 65,3 de nav
+  "external-link", // 69,3 → teto 65,3 de nav
+  "more-vertical", // 13,2 → piso 21,8 de nav
+  "page-rotate", // 41,5 → piso 50,8 de page
+  "page-crop", // 47,2 → piso 50,8 de page
+  "download", // 40,9 → piso 48,5 de file (leva 4)
+  "upload", // 40,9 → piso 48,5 de file (leva 4)
+  "pin", // 34,7 → piso 48,5 de file (leva 4)
+  "keyboard", // 91,8 → teto 87,2 de action (leva 4)
+]);
+// Vão abaixo do piso de 1,5: valor medido → 1,5.
+const DEBT_BAND = new Set([
+  "check", // 1,2 → 1,5
+  "continuous", // 1,0 → 1,5
+  "page-plus", // 1,4 → 1,5
+  "print", // 1,0 → 1,5
+]);
+
+/**
+ * Distância do limite em que a auditoria avisa em vez de decidir: um ícone a
+ * 0,1 px² do piso está sendo julgado por ruído de raster, e a saída é revisar a
+ * categoria ou o limite — nunca ajustar o desenho até passar.
+ */
+// Margem de fronteira proporcional ao limite: 5% dele, com piso de 1,0 px².
+// O ruído medido do raster é 0,3 px² entre rodadas do mesmo desenho, então o
+// piso mantém a margem em ~3x o ruído mesmo numa categoria de tinta baixa, e os
+// 5% mantêm a mesma folga relativa em ícones de escalas diferentes.
+const inkMargin = (limit: number) => Math.max(0.05 * limit, 1.0);
+const EDGE_MARGIN_BAND = 0.2;
 
 /** Teto da diferença entre o analítico e o raster: acima disso um dos dois está mentindo. */
 const GAP_MAX = 0.15;
@@ -850,6 +919,9 @@ function main(): void {
   const rows: string[] = [];
   const metrics: { name: string; m: ReturnType<typeof measure>; b: { x0: number; y0: number; x1: number; y1: number } }[] = [];
   const boxes: { w: number; h: number }[] = [];
+  const debtInk: string[] = [];
+  const debtBand: string[] = [];
+  const nearEdge: string[] = [];
   const sources = new Map<string, string>();
 
   for (const [name, facets] of Object.entries(ICONS)) {
@@ -858,8 +930,15 @@ function main(): void {
     else if (entry.status !== "drawn") errs.push(`${name}: catalog.tsv diz "${entry.status}"`);
     const m = measure(facets);
     if (m.paintError > 0.05) errs.push(`${name}: emenda suja (paintError ${m.paintError.toFixed(2)})`);
+    if (Math.abs(m.minBand - BAND_MIN) <= EDGE_MARGIN_BAND) {
+      nearEdge.push(`${name}: vão ${m.minBand.toFixed(1)} a ${Math.abs(m.minBand - BAND_MIN).toFixed(1)} do piso ${BAND_MIN}`);
+    }
     if (m.minBand < BAND_MIN) {
-      errs.push(`${name}: bloco de ${m.minBand.toFixed(1)} abaixo do piso ${BAND_MIN}`);
+      if (DEBT_BAND.has(name)) debtBand.push(name);
+      else errs.push(`${name}: bloco de ${m.minBand.toFixed(1)} abaixo do piso ${BAND_MIN}`);
+    }
+    if (m.share[3] > 0 && m.share[1] + m.share[2] === 0) {
+      errs.push(`${name}: fundo (0,56) sem corpo nem dobra na frente`);
     }
     const b = box(facets);
     boxes.push({ w: b.x1 - b.x0, h: b.y1 - b.y0 });
@@ -886,6 +965,19 @@ function main(): void {
     }
     if (r.ink < INK_BAND[0] || r.ink > INK_BAND[1]) {
       errs.push(`${name}: tinta raster ${r.ink.toFixed(1)} fora da faixa ${INK_BAND[0]}–${INK_BAND[1]}`);
+    }
+    const category = known.get(name)?.category ?? "";
+    const range = INK_RANGE[category];
+    if (range === undefined) errs.push(`${name}: categoria "${category}" sem faixa no INK_RANGE`);
+    if (range && (Math.abs(r.ink - range[0]) <= inkMargin(range[0]) || Math.abs(r.ink - range[1]) <= inkMargin(range[1]))) {
+      nearEdge.push(`${name}: tinta ${r.ink.toFixed(1)} a ${Math.min(Math.abs(r.ink - range[0]), Math.abs(r.ink - range[1])).toFixed(1)} do limite ${range[0]}–${range[1]}`);
+    }
+    if (range && (r.ink < range[0] || r.ink > range[1])) {
+      const off = r.ink < range[0] ? range[0] - r.ink : r.ink - range[1];
+      if (DEBT_INK.has(name)) debtInk.push(name);
+      else if (off > inkMargin(r.ink < range[0] ? range[0] : range[1])) {
+        errs.push(`${name}: tinta ${r.ink.toFixed(1)} fora da faixa da categoria ${range[0]}–${range[1]}`);
+      }
     }
     const gap = Math.abs(r.ink - m.ink) / r.ink;
     if (gap > GAP_MAX) {
@@ -928,6 +1020,17 @@ function main(): void {
   console.log(
     `envelope mediano ${envelope[0].toFixed(2)} × ${envelope[1].toFixed(2)} (Phosphor fill p50 13,0 × 12,5)`,
   );
+  for (const n of DEBT_INK) if (!debtInk.includes(n)) errs.push(`${n}: na DEBT_INK mas já passa — remova da lista`);
+  for (const n of DEBT_BAND) if (!debtBand.includes(n)) errs.push(`${n}: na DEBT_BAND mas já passa — remova da lista`);
+  if (debtInk.length || debtBand.length) {
+    console.log(`
+dívida aberta: ${debtInk.length} de tinta, ${debtBand.length} de vão`);
+  }
+  if (nearEdge.length) {
+    console.log(`
+na fronteira do limite (${nearEdge.length}), revisar categoria ou limite:`);
+    for (const n of nearEdge) console.log(`  ${n}`);
+  }
   if (errs.length) {
     console.error("\nFALHAS:\n" + errs.map((e) => "  " + e).join("\n"));
     process.exit(1);
