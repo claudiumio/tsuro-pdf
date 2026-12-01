@@ -107,7 +107,7 @@ ICONS["x"] = [
 
 /** Check: fita dobrada no vértice; braço longo na luz. */
 const TICK: Pt[] = [[3.4, 8.4], [6.6, 11.6], [12.6, 4.4]];
-ICONS["check"] = [band(2, TICK, 0.9, -0.9), band(1, [[6.6, 11.6], [12.6, 4.4]], 0.9, 0.1)];
+ICONS["check"] = [band(2, TICK, 0.9, -0.9), band(1, [[6.6, 11.6], [12.6, 4.4]], 1.3, 0.1)];
 
 
 /** Chevron para cima e para baixo: a mesma fita dobrada no vértice, virada. */
@@ -221,8 +221,8 @@ ICONS["continuous"] = [
   holed(
     1,
     [[4, 1.4], [12.4, 1.4], [12.4, 11.8], [4, 11.8]],
-    slot(5.4, 4, 9.8, 5.2),
-    slot(5.4, 6.4, 9.8, 7.6),
+    slot(5.4, 3.7, 9.8, 5.5),
+    slot(5.4, 6.3, 9.8, 8.1),
   ),
 ];
 
@@ -636,7 +636,7 @@ function sector(cx: number, cy: number, r0: number, r1: number, from: number, to
   return [...outer, ...inner];
 }
 
-ICONS["page-plus"] = leaf(2.2, 2, 13.8, 14, 2.8, [cross(8, 8, 3.2, 1.2)]);
+ICONS["page-plus"] = leaf(2.2, 2, 13.8, 14, 2.8, [cross(8, 8, 3.2, 1.4)]);
 ICONS["page-minus"] = leaf(2.2, 2, 13.8, 14, 2.8, [slot(4.8, 7.1, 11.2, 8.9)]);
 ICONS["page-rotate"] = [
   rect(3, 6, 4.8, 10, 11.2),
@@ -703,7 +703,7 @@ ICONS["print"] = [
   rect(2, 4.4, 1.2, 11.6, 6.8),
   rect(2, 4.4, 11.4, 11.6, 15),
   rect(3, 3, 7.4, 14, 10.8),
-  holed(1, [[3.2, 6], [12.8, 6], [14, 7.2], [14, 12], [2, 12], [2, 7.2]], slot(4, 8.4, 13, 9.8)),
+  holed(1, [[3.2, 6], [12.8, 6], [14, 7.2], [14, 12], [2, 12], [2, 7.2]], slot(4, 8.25, 13, 9.95)),
 ];
 
 /** Escudo: silhueta dobrada ao meio, metade esquerda na luz. */
@@ -999,12 +999,7 @@ const DEBT_INK = new Set([
   "page-crop", // 47,2 → piso 53,0 de page
 ]);
 // Vão abaixo do piso de 1,5: valor medido → 1,5.
-const DEBT_BAND = new Set([
-  "check", // 1,2 → 1,5
-  "continuous", // 1,0 → 1,5
-  "page-plus", // 1,4 → 1,5
-  "print", // 1,0 → 1,5
-]);
+const DEBT_BAND = new Set<string>([]);
 
 /**
  * Distância do limite em que a auditoria avisa em vez de decidir: um ícone a
