@@ -145,8 +145,11 @@ pub(crate) fn unescape_field(raw: &str) -> String {
 
 fn encode_zoom(zoom: Zoom) -> String {
     match zoom {
-        // `width` e `open` são o mesmo ajuste; o que muda é o teto de 100% da
-        // abertura, decidido na leitura (CLA-76).
+        // Os dois gravam o mesmo token, e quem põe o teto de 100% é a leitura
+        // (CLA-76). Não são o mesmo ajuste: numa janela em que a página cabe,
+        // `Width` dá 163% e `Open` dá 100%. O preço de unificar o token é que
+        // escolher "ajustar à largura" não sobrevive à reabertura; em troca,
+        // posição gravada antes do conserto deixa de abrir nos 163%.
         Zoom::Width | Zoom::Open => "width".to_string(),
         Zoom::Page => "page".to_string(),
         Zoom::Manual(z) => format!("manual:{}", z.get()),
