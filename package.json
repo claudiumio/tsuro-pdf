@@ -13,7 +13,8 @@
     "install:tsuro": "bun scripts/install-tsuro.ts",
     "test:install": "bun test scripts/install-tsuro",
     "icons": "bun scripts/icons/gen.ts",
-    "icons:sheet": "bun scripts/icons/sheet.ts"
+    "icons:sheet": "bun scripts/icons/sheet.ts",
+    "icons:surfaces": "bun scripts/icons/surfaces.ts"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

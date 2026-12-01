@@ -47,6 +47,29 @@ Regras de tom:
 - **Um só tom translúcido por ícone**, salvo quando a peça tem espessura real (o `D` é a borda da folha, não uma segunda sombra).
 - **Nunca `stroke`, `transform`, gradiente ou `url(#…)`.** A gramática é fechada: o teste falha em qualquer um deles.
 
+### Tom sobre superfície preenchida
+
+Os três tons são **alpha sobre `currentColor`**, então a cor final compõe com o que está atrás, não com o papel: sobre fundo neutro o degrau da dobra é grande, sobre superfície preenchida o preenchimento atravessa e o degrau encolhe. Medido no raster a 16 px (`bun scripts/icons/surfaces.ts`) `[medido]`:
+
+| Superfície | L | S | D | ΔL* dobra | ΔL* fundo | Contraste L/fundo |
+|---|---|---|---|---|---|---|
+| Papel claro (`window_bg` #FFFFFF, tinta #262626) | #262626 | #565656 | #858585 | 21 | 41 | 15,13:1 |
+| Papel escuro (`window_bg` #1E1E1E, tinta #FFFFFF) | #FFFFFF | #CECECE | #9C9C9C | 17 | 36 | 16,67:1 |
+| Accent cheio, tema claro (#1F7D76, tinta #FFFFFF) | #FFFFFF | #CEE2E1 | #9CC6C3 | 11 | 23 | 4,94:1 |
+| Accent cheio, tema escuro (#4DB8B0, tinta #0B1514) | #0B1514 | #1A3936 | #285D59 | 16 | 30 | 7,78:1 |
+
+![Os três tons do Ori sobre papel claro, papel escuro e accent cheio nos dois temas](img/ori-superficies.png)
+
+**A rampa alpha basta, e o número diz por quê.** Sobre o accent o degrau da dobra cai para cerca de metade (11 e 23 de L* contra 21 e 41 no papel), mas o plano da luz mantém **4,94:1** contra o accent claro e **7,78:1** contra o escuro — a WCAG 1.4.11 pede 3:1 para componente de interface — e a aresta continua dura, porque é polígono e não traço. A 16 px a dobra lê como vinco sutil em vez de sumir; não vale um conjunto de assets por superfície para recuperar os outros 10 de L*.
+
+Regras:
+
+- **Tom é cor, nunca estado.** Ativo e inativo são `accent` contra `ink` (D-2); nenhum estado muda de tom. Em superfície preenchida o tom é decoração e não carrega informação — se um dia precisar carregar, o desenho está errado, não o tom.
+- **Superfície nova entra com a conta feita**: plano da luz ≥ 3:1 contra a superfície e ΔL* da primeira dobra ≥ 8. Abaixo disso o ícone vira silhueta, e a regra é desenhar sem tom (uma cor só) em vez de entregar um ícone sujo.
+- **Plano menor que um pixel perde o tom para o antialias**: `highlighter` e `print` têm plano D de 1 unidade e a 16 px ele sai misturado com o vizinho na sonda — a aresta continua lá, mas a cor do plano só existe de 24 px para cima. Ícone com plano fino se lê pela aresta, não pelo tom.
+- **Superfície de luminância média (L* 45–60) é a pior**: a faixa entre a tinta de contraste e o fundo é curta e os degraus colapsam. Antes de adotar uma cor de superfície para botão com ícone, rodar `bun scripts/icons/surfaces.ts` com ela na lista.
+- **A variante de tons opacos existe como opção medida, e foi recusada**: reproduzir os degraus do papel sobre o accent pede opacidades próprias por superfície — 0,60 e 0,22 no accent claro, 0,73 e 0,43 no escuro —, o que ou duplica os 38 SVG por superfície, ou reescreve o arquivo em tempo de execução. Custa um conjunto de assets por superfície para recuperar uma dobra que a 16 px é decorativa; entra só se o ícone sobre accent precisar da dobra para ser lido.
+
 ## 4. Composição, e por que ela é exata
 
 O desenho é uma pilha de planos translúcidos. Isso tem duas consequências que valem ser escritas, porque os dois erros custam uma linha escura de 1 px em toda a família:
