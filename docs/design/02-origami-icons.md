@@ -205,6 +205,8 @@ Cada categoria tem uma faixa de tinta a 16 px, **±50% da mediana medida nos 84 
 
 **Por que ±50% e não ±35%.** As categorias não são apertadas: o `nav` vai de 13 (o `more`) a 101 (o `home`), quase oito vezes. Em ±35% um quarto dos 84 reprovaria — e reprovaria o `home`, que não está errado, só é o ícone mais pesado de uma categoria que tem um pontinho do outro lado. ±50% reprova 14% e ainda pega o que interessa: `swatch` em 126 contra teto 109, `page-rotate` em 41 contra piso 54. A faixa aperta quando a cobertura fechar, porque aí a mediana de cada categoria passa a ser medida sobre o conjunto completo.
 
+**O raster tem ruído, e o ruído é medido.** O `minus` leu **27,9 px²** numa execução e **28,2 px²** na seguinte — mesmo desenho, duas leituras. São ~0,3 px² de variação entre rodadas do mesmo motor, o que dá o tamanho do ruído: qualquer ícone a menos de 2 px² de um limite está sendo julgado por ele. Por isso a auditoria **avisa** quem está nessa faixa em vez de decidir, e a saída é sempre uma de duas — a categoria do ícone está errada, ou o limite está errado. Nunca ajustar o desenho até passar: isso seria desenhar para o ruído.
+
 Categoria com **menos de cinco desenhos não tem mediana** e fica sem faixa (`print`, `search`, `shape`, `status`, `view` hoje). Faixa sobre amostra de um é chute com aparência de régua.
 
 ### Papel do plano tonal
