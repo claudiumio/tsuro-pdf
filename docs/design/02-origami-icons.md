@@ -260,9 +260,15 @@ invisível para o `gen.ts`: a distância do glifo à borda do envelope. A cruz i
 em 2,2 e termina em 13,8 — e a 16 px o ícone lia "página dividida em quatro" em vez de "página com mais". A cruz
 encolheu para braço de 2,0 em torno de (7,6; 8), indo de 5,4 a 9,6, o que deixa 3,4 a 4,4 de margem nos quatro lados e
 0,8 até a dobra, que agora fica inteira; a fresta subiu de 2,1 para 2,6 e a tinta foi de 130,1 para 137,1, dentro do teto
-de 140. A regra que isso pede —
-margem mínima de 1,5 do glifo à borda do envelope — está na CLA-74 com o `page-plus` como caso motivador, e não
-entra nesta leva.
+de 140.
+
+**A margem externa virou régua, com piso 1,5.** O `page-plus` motivou o número: a régua anterior crescia o desenho
+até a margem de 1,0, e a 16 px isso encosta na borda do envelope. O `fitToField` passou a receber o piso como
+parâmetro, e desenho novo é encaixado com 1,5 — a auditoria recusa qualquer nome fora da lista que fique abaixo
+disso. Os 69 nomes que já existiam ficam em `MARGIN_LEGACY` com o piso 1,0 que a régua antiga lhes deu, e a lista é
+catraca: se um deles for redesenhado com margem de 1,5 ou mais, a auditoria reprova até a linha sair. Medir o set
+inteiro com o piso novo mudaria **69 de 125 SVGs** — não é ajuste de régua, é reencaixe do conjunto, e por isso não
+veio junto: o que entrou foi a regra que impede o próximo desenho de nascer encostado.
 
 **Nome sem faixa não ganha alvo de tinta, ganha critério de par.** Para os quatro que sobraram (`home`, `more`, `external-link`, `more-vertical`) a pergunta não é "quanto pesa" — não há mediana de família para comparar — mas "com o que se confunde". O critério escrito é **nenhum par acima de 0,82 sem dispensa registrada**, e ele se mede no `similarity.ts`, que já existe. Abaixo da linha e sem pedir nada: `external-link × open` 0,540, `more × minus` 0,478 e `more-vertical × arrow-down` 0,376. `more` e `more-vertical` ficaram em 12,8 e 13,2 porque são o mesmo gesto girado — ali não existe defeito a corrigir.
 
