@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
   <!-- Ori · panel-left · nav-directional · grade 16 · planos 1.00/0.78/0.56 -->
-  <path opacity="0.78" fill-rule="evenodd" d="M1.6 2.2L14.6 2.2L14.6 13.8L1.6 13.8ZM5.4 3.8L12.8 3.8L12.8 12.2L5.4 12.2Z"/>
-  <path d="M2.8 3.4L5 3.4L5 12.6L2.8 12.6Z"/>
+  <path opacity="0.78" fill-rule="evenodd" d="M1.6 2.2L14.6 2.2L14.6 13.8L1.6 13.8ZM3.2 3.8L12.8 3.8L12.8 12.2L3.2 12.2Z"/>
+  <path d="M3.2 3.8L4.8 3.8L4.8 12.2L3.2 12.2Z"/>
 </svg>
