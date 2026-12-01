@@ -28,7 +28,9 @@ use crate::session::{
     DOC_PAD_BOTTOM, DOC_PAD_TOP, DOC_PAD_X, PAGES_PANEL_W, SIG_PANEL_W, THUMB_ROW,
 };
 use crate::ui::button::Tone;
-use crate::ui::segmented::{segmented, Item as SegmentItem, Variant as SegVariant};
+use crate::ui::segmented::{
+    segmented, track as seg_track, Item as SegmentItem, Variant as SegVariant,
+};
 use crate::ui::tooltip::{tip, Position};
 
 /// Altura da faixa de ferramentas (spec §5). No macOS é a barra unificada,
@@ -901,7 +903,9 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                 }
                 content.push(hint(key))
             };
-            let mark_seg = container(
+            let mark_seg = seg_track(
+                t,
+                SegVariant::Mark,
                 row![
                     tip(
                         t,
@@ -1031,9 +1035,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                 ]
                 .spacing(0)
                 .align_y(Alignment::Center),
-            )
-            .padding(2)
-            .style(kiri::bar_mark_style(t));
+            );
             bar = bar
                 .push(Space::with_width(Length::Fixed(6.0)))
                 .push(mark_seg);
@@ -2217,42 +2219,35 @@ fn selection_bar_layer(ready: &Ready, t: Tokens) -> Element<'_, Message> {
     let Some([x, y]) = ready.selection_bar_pos() else {
         return Space::with_width(Length::Fill).into();
     };
-    let seg = |icon: Element<'static, Message>, label: &'static str, kind| {
-        tip(
-            t,
-            control_seg(t, button(icon).on_press(Message::Annotate(kind))),
-            label,
-            Position::Bottom,
-        )
+    let seg = |icon: &'static str, label: &'static str, kind| {
+        SegmentItem::icon(icon)
+            .tone(Tone::Accent)
+            .tooltip(label)
+            .on_press(Message::Annotate(kind))
     };
-    let bar = container(
-        row![
+    let bar = segmented(
+        t,
+        SegVariant::Mark,
+        vec![
             seg(
-                seg_icon("highlighter", t),
+                "highlighter",
                 t.lang.pick("Destacar (H)", "Highlight (H)"),
-                AnnotKind::Highlight
+                AnnotKind::Highlight,
             ),
             seg(
-                seg_icon("underline", t),
+                "underline",
                 t.lang.pick("Sublinhar (U)", "Underline (U)"),
-                AnnotKind::Underline
+                AnnotKind::Underline,
             ),
             seg(
-                seg_icon("strike", t),
+                "strike",
                 t.lang.pick("Riscar (S)", "Strikeout (S)"),
-                AnnotKind::Strikeout
+                AnnotKind::Strikeout,
             ),
-            seg(
-                seg_icon("note", t),
-                t.lang.pick("Nota (N)", "Note (N)"),
-                AnnotKind::Note
-            ),
-        ]
-        .spacing(0)
-        .align_y(Alignment::Center),
+            seg("note", t.lang.pick("Nota (N)", "Note (N)"), AnnotKind::Note),
+        ],
     )
-    .padding(2)
-    .style(kiri::bar_mark_style(t));
+    .view();
     container(bar)
         .width(Length::Fill)
         .height(Length::Fill)

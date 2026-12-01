@@ -1,9 +1,10 @@
 //! Controle segmentado Kiri (spec §5): conteúdo de 24, trilho com 2 de
-//! padding, raio 6 e a pílula elevada no selecionado. Três variantes cobrem os
-//! três lugares que o app usa — painel (`Track`), folha de Configurações
-//! (`Sheet`) e barra (`Pill`, raio ∞) —, e `Width` decide entre o tamanho do
-//! conteúdo e a divisão proporcional ao rótulo (a lição da aba "Marcações":
-//! partes iguais cortam o rótulo mais longo).
+//! padding, raio 6 e a pílula elevada no selecionado. Quatro variantes cobrem
+//! os lugares que o app usa — painel (`Track`), folha de Configurações
+//! (`Sheet`), barra (`Pill`, raio ∞) e barra de anotar (`Mark`, o realce da
+//! marcação) —, e `Width` decide entre o tamanho do conteúdo e a divisão
+//! proporcional ao rótulo (a lição da aba "Marcações": partes iguais cortam o
+//! rótulo mais longo).
 //!
 //! O chamador passa o conteúdo (texto ou ícone, nunca os dois — spec §5), a
 //! mensagem e, quando os vizinhos são de acento, o tom; raio, altura, padding,
@@ -32,6 +33,9 @@ pub enum Variant {
     /// Barra: trilho elevado, raio ∞; selecionado com o tinte do acento,
     /// como o botão de barra ativo.
     Pill,
+    /// Barra de anotar e barra da seleção: a geometria da `Pill` com o realce
+    /// da marcação no trilho — fundo `elevated` e fio de acento a 30%.
+    Mark,
 }
 
 /// Como os segmentos ocupam a largura. `Fill` divide por peso do rótulo — um
@@ -168,12 +172,12 @@ pub fn spec(variant: Variant, size: Size, metrics: Metrics) -> Spec {
     };
     let (track_radius, item_radius) = match variant {
         Variant::Track | Variant::Sheet => (radius(Radius::Button), radius(Radius::Button)),
-        Variant::Pill => (radius(Radius::Pill), radius(Radius::Pill)),
+        Variant::Pill | Variant::Mark => (radius(Radius::Pill), radius(Radius::Pill)),
     };
     let h_pad = match variant {
         Variant::Track => 6.0,
         Variant::Sheet => 10.0,
-        Variant::Pill => 0.0,
+        Variant::Pill | Variant::Mark => 0.0,
     };
     let icon = if size == Size::Mini {
         16.0
@@ -253,12 +257,34 @@ impl<'a, M: Clone + 'static> Segmented<'a, M> {
         if self.width == Width::Fill {
             track = track.width(Length::Fill);
         }
-        container(track)
-            .padding(Padding::from(spec.track_padding))
+        track_container(self.tokens, self.variant, spec, track)
             .height(Length::Fixed(spec.item + 2.0 * spec.track_padding))
-            .style(track_style(self.tokens, self.variant, spec))
             .into()
     }
+}
+
+/// Trilho sem segmentos: a moldura da variante em volta de um conteúdo que o
+/// chamador compõe. É o que a barra de anotar precisa — botões com rótulo e
+/// tecla mais a paleta de cores, que não são segmentos — e sai da mesma
+/// `Spec` que o `segmented`, então a moldura nunca diverge do controle.
+pub fn track<'a, M: 'a>(
+    tokens: Tokens,
+    variant: Variant,
+    content: impl Into<Element<'a, M>>,
+) -> Element<'a, M> {
+    let spec = spec(variant, Size::Regular, Metrics::current());
+    track_container(tokens, variant, spec, content).into()
+}
+
+fn track_container<'a, M>(
+    tokens: Tokens,
+    variant: Variant,
+    spec: Spec,
+    content: impl Into<Element<'a, M>>,
+) -> container::Container<'a, M> {
+    container(content.into())
+        .padding(Padding::from(spec.track_padding))
+        .style(track_style(tokens, variant, spec))
 }
 
 fn item_element<'a, M: Clone + 'static>(
@@ -364,7 +390,7 @@ fn track_style(
     spec: Spec,
 ) -> impl Fn(&iced::Theme) -> container::Style {
     move |_| {
-        let (background, border) = match variant {
+        let (background, border, text_color) = match variant {
             Variant::Track => (
                 if tokens.is_dark {
                     tokens.track
@@ -372,8 +398,9 @@ fn track_style(
                     tokens.chrome
                 },
                 tokens.line,
+                None,
             ),
-            Variant::Sheet => (tokens.surface, tokens.hairline),
+            Variant::Sheet => (tokens.surface, tokens.hairline, None),
             Variant::Pill => (
                 if tokens.is_dark {
                     tokens.elevated
@@ -381,7 +408,15 @@ fn track_style(
                     tokens.surface
                 },
                 Color::TRANSPARENT,
+                None,
             ),
+            Variant::Mark => {
+                let edge = Color {
+                    a: 0.3,
+                    ..tokens.accent
+                };
+                (tokens.elevated, edge, Some(tokens.ink))
+            }
         };
         container::Style {
             background: Some(Background::Color(background)),
@@ -390,6 +425,7 @@ fn track_style(
                 width: if variant == Variant::Pill { 0.0 } else { 1.0 },
                 radius: spec.track_radius.into(),
             },
+            text_color,
             ..container::Style::default()
         }
     }
@@ -590,6 +626,28 @@ mod tests {
         );
         assert_eq!(focus.border.color, t.accent);
         assert_eq!(focus.border.width, 2.0);
+    }
+
+    /// A `Mark` repete pixel a pixel o `kiri::bar_mark_style` que ela
+    /// substituiu no grupo de marcar e na barra de seleção — fundo, fio, raio
+    /// e a cor de texto herdada pelo rótulo. Se um dos dois mudar sozinho, o
+    /// grupo volta a divergir sem ninguém ver.
+    #[test]
+    fn mark_track_paints_the_same_as_the_style_it_replaced() {
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = Tokens::for_theme(theme, Lang::Pt);
+            let mark = spec(Variant::Mark, Size::Regular, mac());
+            assert_eq!(
+                mark,
+                spec(Variant::Pill, Size::Regular, mac()),
+                "{theme:?}: a geometria da Mark é a da pílula"
+            );
+            let ours = track_style(t, Variant::Mark, mark)(&iced::Theme::Light);
+            let theirs = crate::kiri::bar_mark_style(t)(&iced::Theme::Light);
+            assert_eq!(ours.background, theirs.background, "{theme:?}: fundo");
+            assert_eq!(ours.border, theirs.border, "{theme:?}: fio e raio");
+            assert_eq!(ours.text_color, theirs.text_color, "{theme:?}: texto");
+        }
     }
 
     #[test]
