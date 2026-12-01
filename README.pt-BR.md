@@ -71,6 +71,8 @@ Ainda não há build para Mac Intel nem Linux.
 
 **Primeira abertura no Windows.** Se o SmartScreen aparecer: Mais informações → Executar assim mesmo.
 
+**Code signing policy.** Quem assina uma release, como a assinatura é aprovada e o que ela garante ou não: [docs/code-signing.md](docs/code-signing.md).
+
 ## Atalhos
 
 `Cmd` no macOS, `Ctrl` nos outros sistemas, salvo menção. As teclas simples são ignoradas quando um campo de texto está focado.

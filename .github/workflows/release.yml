@@ -120,6 +120,13 @@ jobs:
     needs: gate
     if: needs.gate.outputs.build == 'true'
     runs-on: windows-latest
+    env:
+      # Ligado só quando o projeto estiver aceito na SignPath Foundation e os
+      # quatro valores existirem. É um booleano, não o token: o segredo entra
+      # apenas no step que o envia à SignPath.
+      SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_SIGNING_POLICY_SLUG != '' }}
+    outputs:
+      signed: ${{ steps.sign.outcome == 'success' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
@@ -148,6 +155,46 @@ jobs:
         run: choco install nsis -y --no-progress
       - name: Instalador
         run: powershell -ExecutionPolicy Bypass -File scripts/bundle-windows.ps1
+      # Assinatura gratuita via SignPath Foundation: assina o instalador que
+      # este workflow acabou de gerar e recusa a release se o arquivo voltar
+      # sem assinatura válida.
+      - name: Subir instalador para assinatura
+        id: unsigned
+        if: env.SIGNPATH == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nsis-unsigned
+          path: dist/TsuroPDF-*-x86_64-pc-windows-msvc-setup.exe
+          if-no-files-found: error
+      - name: Assinar com SignPath Foundation
+        id: sign
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          # A aprovação é manual (exigência da SignPath), então a release
+          # espera até uma hora por ela em vez dos 10 min padrão.
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: dist/signed
+      - name: Publicar o instalador assinado
+        if: env.SIGNPATH == 'true'
+        shell: bash
+        run: |
+          if ! find dist/signed -name '*.exe' | grep -q .; then
+            for z in dist/signed/*.zip; do unzip -o -q "$z" -d dist/signed; done
+          fi
+          SIGNED="$(find dist/signed -name '*.exe' -type f | head -n 1)"
+          test -n "$SIGNED"
+          OUT="$(ls dist/TsuroPDF-*-x86_64-pc-windows-msvc-setup.exe | head -n 1)"
+          cp "$SIGNED" "$OUT"
+          STATUS="$(powershell -NoProfile -Command "(Get-AuthenticodeSignature -FilePath '$OUT').Status")"
+          echo "$OUT: $STATUS"
+          test "$STATUS" = "Valid"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: windows-nsis
@@ -158,6 +205,8 @@ jobs:
     needs: [gate, macos, windows]
     if: needs.gate.outputs.publish == 'true'
     runs-on: ubuntu-latest
+    env:
+      SIGNED: ${{ needs.windows.outputs.signed }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -178,6 +227,12 @@ jobs:
           cd out
           sha256sum * | tee SHA256SUMS
           NOTES="$(mktemp)"
+          # A nota do Windows segue o que o build fez: assinado muda o que o
+          # usuário vê no primeiro "Executar".
+          WIN_NOTE="Se o SmartScreen aparecer: Mais informações → Executar assim mesmo."
+          if [ "$SIGNED" = "true" ]; then
+            WIN_NOTE="Assinado com certificado da SignPath Foundation — o editor aparece identificado."
+          fi
           cat >"$NOTES" <<EOF
           TsuroPDF ${TAG} — Set Ori v2 completo, barra no stack Kiri e destaque que sobrevive à exportação
 
@@ -215,8 +270,9 @@ jobs:
           - Mac Apple Silicon: \`TsuroPDF-*-aarch64-apple-darwin.dmg\` — arraste para Applications.
             Na primeira abertura: clique com o botão direito em TsuroPDF → Abrir (assinatura ad-hoc, sem Apple Developer Program).
           - Windows x64: \`TsuroPDF-*-x86_64-pc-windows-msvc-setup.exe\` — instala em %LOCALAPPDATA%\\Programs\\TsuroPDF, sem admin.
-            Se o SmartScreen aparecer: Mais informações → Executar assim mesmo.
+            ${WIN_NOTE}
 
           SHA-256 em \`SHA256SUMS\`. Instalador terminal: \`bun run install:tsuro -- --install\`.
+          Code signing policy: https://github.com/claudiumio/tsuro-pdf/blob/${TAG}/docs/code-signing.md
           EOF
           gh release create "$TAG" --title "TsuroPDF ${TAG}" --notes-file "$NOTES" ./*
