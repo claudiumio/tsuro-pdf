@@ -116,9 +116,13 @@ $ht = 0
 # A janela só existe para o GetClientRect depois do primeiro frame: esperar o
 # handle aparecer não basta, a área cliente fica 0x0 por um instante.
 while ((Get-Date) -lt $deadline) {
+  if ($proc.HasExited) { Fail "o processo $($proc.Id) saiu antes de abrir a janela" }
   $proc.Refresh()
-  $cand = $proc.MainWindowHandle
-  if ($cand -ne [IntPtr]::Zero) {
+  # MainWindowHandle vem vazio em momentos de recriação da janela; tratar vazio e
+  # zero do mesmo jeito evita passar null para a API do Windows.
+  $cand = $null
+  try { $cand = [IntPtr]$proc.MainWindowHandle } catch { $cand = $null }
+  if ($null -ne $cand -and $cand -ne [IntPtr]::Zero) {
     if ($cand -ne $h) {
       $h = $cand
       if ([V]::IsIconic($h)) { [V]::ShowWindow($h, 9) | Out-Null }

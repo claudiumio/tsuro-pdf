@@ -70,10 +70,24 @@ O que o script faz na captura, e que não se reescreve sem perder a medida:
 
 ## 5. Caso real
 
-Prova que fechou a CLA-73, nesta máquina, com a janela de 1024×768 do binário de debug `[medido]`:
+Prova que fechou a CLA-73, nesta máquina, com a janela de 1024×768 do binário de debug e a fixture `guia-folio.pdf` `[medido]`:
 
-1. Ponteiro longe da janela → `--shot .verify/A.png`.
-2. Ponteiro sobre o botão Início da barra → `--shot .verify/B.png`.
-3. `--diff A B` → **2733 px (0,35%)**, `bbox (0,12)-(56,86)`, duas caixas: `(12,12)-(43,43)`, o botão, e `(0,50)-(56,86)`, o tooltip. Nenhum pixel fora daquele canto mudou.
-4. Ponteiro de volta para longe → `--shot .verify/C.png`; `--diff A C` → **0 px**, idênticos.
-5. `--probe 28,24` → `#84A6A2` no repouso e `#7B9F9B` no hover: a diferença medida, com o valor.
+1. Ponteiro longe da janela, app em primeiro plano → `--shot .verify/antes.png`.
+2. Três `PageDown`: a página seguinte entra na folha e o contador da barra muda.
+3. `--shot .verify/depois.png` e `--diff antes depois` →
+
+   ```
+   diff 180667 px de 786432 (22.97%)  canal máx 232  1024x768
+   bbox (12,23)-(1019,763)
+   caixas 11
+     1: (320,23)-(422,32)  10 linhas  112 px
+     2: (512,52)-(1019,57)  6 linhas  3048 px
+     …
+     11: (138,745)-(884,763)  19 linhas  6336 px
+   ```
+
+   A barra tem 48 px de altura no Windows (`Metrics::bar_height` = botão 32 + 16). Dez caixas moram abaixo dela, na folha, que é o que mudou de página. A única caixa **dentro** da barra é `(320,23)-(422,32)`, 112 px, na zona do contador de páginas — o único elemento da barra que depende da página. Todo o resto da barra ficou idêntico.
+4. Três `PageUp` e `--diff antes` → **0 px**, idênticos: a bancada não inventa diferença.
+5. Repetindo o passo 2 a partir do mesmo estado, sai o mesmo `diff 180667 px` com as mesmas 11 caixas — a medida é reprodutível, não uma foto de um instante sortudo.
+
+Hover também aparece na medida, mas não como prova: com a janela ativa, o ponteiro sobre o botão Início acusou `2733 px` confinados a `(0,12)-(56,86)` (o botão e o tooltip dele) e o `--probe 28,24` deu `#84A6A2` no repouso contra `#7B9F9B` no hover. Só que cada comando novo traz o terminal de volta para a frente, então o hover some entre uma captura e outra. Para provar estado de ponteiro, dirija o app num único script que clique e capture sem devolver o foco ao terminal.
