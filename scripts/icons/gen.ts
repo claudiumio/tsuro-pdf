@@ -253,6 +253,82 @@ ICONS["trash"] = [
   rect(1, 6, 1.6, 10, 3.2),
 ];
 
+/** Pasta com mais: a cruz recortada na capa, como papel removido. */
+ICONS["folder-plus"] = [
+  poly(2, [2, 3], [6.2, 3], [7.6, 4.4], [14, 4.4], [14, 7], [2, 7]),
+  rect(3, 2, 7, 14, 9.2),
+  holed(1, [[2.6, 8.2], [13.4, 8.2], [14, 14], [2, 14]], cross(8, 11.1, 1.9, 1.3)),
+];
+
+/** Arquivo: folha com o canto de cima dobrado — a dobra é a faixa da sombra. */
+const FILE_FOLD: Pt[] = [[8.8, 1.6], [10.6, 1.6], [13, 4], [13, 14.4], [8.8, 14.4]];
+const FILE_FACE: Pt[] = [[3, 1.6], [9.6, 1.6], [9.6, 14.4], [3, 14.4]];
+ICONS["file"] = [poly(2, ...FILE_FOLD), poly(1, ...FILE_FACE)];
+
+/** Arquivo com mais: a mesma folha, com a cruz vazada. */
+ICONS["file-plus"] = [poly(2, ...FILE_FOLD), holed(1, FILE_FACE, cross(6.2, 8, 2.6, 1.3))];
+
+/** Arquivo de imagem: montanha e sol recortados na folha. */
+ICONS["file-image"] = [
+  poly(2, ...FILE_FOLD),
+  holed(1, FILE_FACE, [[3.8, 10.9], [6.2, 7.3], [8.6, 10.9]], [[5.6, 3.15], [6.85, 4.4], [5.6, 5.65], [4.35, 4.4]]),
+];
+
+/** Salvar como: a folha na luz, a seta descendo para a bandeja da sombra. */
+ICONS["save-as"] = [
+  ...leaf(1.4, 2.6, 7.6, 9.8, 1.6),
+  poly(2, [7.6, 10.6], [14.4, 10.6], [14.4, 14.4], [7.6, 14.4]),
+  band(1, [[10.6, 3.4], [10.6, 8.6]], 0.75, -0.75),
+  poly(1, [10.6, 11.4], [8.4, 8.4], [12.8, 8.4]),
+];
+
+/** Abrir: a pasta na sombra e a seta subindo da boca para a luz. */
+ICONS["open"] = [
+  poly(2, [2, 6.6], [6.2, 6.6], [7.4, 7.8], [14, 7.8], [14, 9.4], [2, 9.4]),
+  rect(3, 3, 9.4, 14, 10.6),
+  poly(1, [2.4, 10.4], [13.6, 10.4], [14, 14.4], [2, 14.4]),
+  band(1, [[9.8, 9.4], [9.8, 5.6]], 0.75, -0.75),
+  poly(1, [9.8, 2.6], [7.2, 6], [12.4, 6]),
+];
+
+/** Recente: anel octogonal dobrado com os ponteiros na luz. */
+const oct = (cx: number, cy: number, r: number): Pt[] => arc(cx, cy, r, 22.5, 382.5, 8).slice(0, 8);
+ICONS["recent"] = [
+  holed(2, oct(8, 8, 6.2), oct(8, 8, 4.2)),
+  band(1, [[8, 8], [8, 3.9]], 0.7, -0.7),
+  band(1, [[8, 8], [11.7, 8]], 0.7, -0.7),
+];
+
+/** Marcador com mais: a folha dobrada ao meio, com a cruz vazada no alto. */
+const BM: Pt[] = [[4.4, 2], [11.6, 2], [11.6, 14.4], [8, 11.4], [4.4, 14.4]];
+ICONS["bookmark-plus"] = [
+  holed(2, BM, cross(8, 5.2, 2.2, 1.3)),
+  holed(1, [[4.4, 2], [11.6, 2], [11.6, 8.4], [4.4, 8.4]], cross(8, 5.2, 2.2, 1.3)),
+];
+
+/** Arquivo morto: caixa na sombra, tampa na luz, fenda escavada. */
+ICONS["archive"] = [
+  holed(2, [[3.4, 4.8], [12.6, 4.8], [12.6, 14.4], [3.4, 14.4]], slot(5.8, 8.6, 10.2, 10.2)),
+  poly(1, [2, 2.4], [14, 2.4], [14, 5.6], [2, 5.6]),
+];
+
+/** Baixar: haste na sombra, ponta e base na luz. */
+ICONS["download"] = [
+  band(2, [[8, 2.4], [8, 8.4]], 0.75, -0.75),
+  poly(1, [8, 11.6], [4.4, 7.8], [11.6, 7.8]),
+  rect(1, 2.6, 12.6, 13.4, 14.2),
+];
+ICONS["upload"] = flipV(ICONS["download"]);
+
+/** Duplicar: a mesma folha duas vezes, lado a lado. */
+ICONS["duplicate"] = [...leaf(1.8, 2.6, 7.4, 13.4, 1.8), ...leaf(8.6, 2.6, 14.2, 13.4, 1.8)];
+
+/** Fixar: percevejo na diagonal — a cabeça larga na luz, a agulha afilada na sombra. */
+ICONS["pin"] = [
+  poly(2, [10, 4.3], [5.2, 9.4], [3.6, 12.4], [6.6, 10.8], [11.7, 6]),
+  poly(1, [14.4, 6.2], [9.9, 1.6], [8, 3.5], [12.5, 8]),
+];
+
 // ---------------------------------------------------------------- página / vista
 
 /** Ajustar à página: folha na sombra e quatro cantos de mira na luz. */
@@ -630,6 +706,73 @@ ICONS["settings"] = [
   rect(1, 4.4, 6.6, 7, 10.4),
   rect(1, 10, 11.4, 12.6, 14),
 ];
+
+// ---------------------------------------------------------------- action
+
+/** Ponta de seta tangente a um arco: a dobra apontando o sentido do giro. */
+function tip(cx: number, cy: number, r: number, deg: number, len: number, half: number): Pt[] {
+  const a = (deg * Math.PI) / 180;
+  const p: Pt = [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  const t: Pt = [-Math.sin(a), Math.cos(a)];
+  const n: Pt = [Math.cos(a), Math.sin(a)];
+  return [
+    [p[0] + t[0] * len, p[1] + t[1] * len],
+    [p[0] + n[0] * half, p[1] + n[1] * half],
+    [p[0] - n[0] * half, p[1] - n[1] * half],
+  ];
+}
+
+/** Atualizar: anel aberto na sombra, ponta dobrada na luz fechando o giro. */
+ICONS["refresh"] = [band(2, arc(8, 8, 3.8, 70, 360, 10), 0.7, -0.7), poly(1, ...tip(8, 8, 3.8, 360, 3.2, 2.1))];
+
+/** Ajuda: o "?" desenhado em fita dobrada, o ponto na luz. */
+const HOOK: Pt[] = [[4.6, 6.4], [5.6, 3.9], [8, 2.9], [10.4, 3.9], [10.8, 5.9], [9.2, 7.6], [8, 8.4], [8, 9.9]];
+ICONS["help"] = [band(2, HOOK, 1.05, -1.05), rect(1, 7, 11.8, 9, 13.8)];
+
+/** Teclado: placa na sombra, borda de cima na luz, teclas vazadas. */
+ICONS["keyboard"] = [
+  holed(
+    2,
+    [[2, 2.8], [14, 2.8], [14, 13.2], [2, 13.2]],
+    slot(3.8, 5.6, 12.2, 7),
+    slot(3.8, 7.8, 12.2, 9.2),
+    slot(3.8, 10, 5.4, 11.4),
+    slot(6.4, 10, 9.8, 11.4),
+    slot(10.8, 10, 12.2, 11.4),
+  ),
+  poly(1, [2, 2.8], [14, 2.8], [14, 4.4], [2, 4.4]),
+];
+
+/** Cruz de quatro braços girada: a base dos raios do sol. */
+function ray4(cx: number, cy: number, arm: number, w: number, rot: number): Pt[] {
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  return cross(0, 0, arm, w).map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c] as Pt);
+}
+
+/** Sol: oito raios na sombra em volta do disco na luz. */
+ICONS["sun"] = [
+  holed(2, ray4(8, 8, 6.4, 1.6, 0), ray4(8, 8, 2.9, 2.9, 0)),
+  holed(2, ray4(8, 8, 6.4, 1.6, Math.PI / 4), ray4(8, 8, 2.9, 2.9, Math.PI / 4)),
+  poly(1, ...oct(8, 8, 3.4)),
+];
+
+/** Lua: crescente na luz com a espessura da folha aparecendo na sombra. */
+const crescent = (dx: number): Pt[] =>
+  [...arc(8, 8, 6.2, 57, 303, 8), ...arc(11.4, 8, 5.2, 270, 90, 6)].map(([x, y]) => [x + dx, y] as Pt);
+ICONS["moon"] = [poly(2, ...crescent(1.2)), poly(1, ...crescent(0))];
+
+/** Compartilhar: três nós na luz, as duas dobras na sombra. */
+ICONS["share"] = [
+  band(2, [[3.6, 8], [12.2, 3.8]], 0.7, -0.7),
+  band(2, [[3.6, 8], [12.2, 12.2]], 0.7, -0.7),
+  chamfer(1, 1.5, 5.9, 5.7, 10.1, 1),
+  chamfer(1, 10.1, 1.7, 14.3, 5.9, 1),
+  chamfer(1, 10.1, 10.1, 14.3, 14.3, 1),
+];
+
+/** Bandeira: mastro na luz, galhardete na sombra. */
+ICONS["flag"] = [poly(2, [3.4, 2.6], [13.4, 6.2], [3.4, 9.8]), rect(1, 2.4, 2, 4, 14.4)];
 
 // ---------------------------------------------------------------- envelope
 
