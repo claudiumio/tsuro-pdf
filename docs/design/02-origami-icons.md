@@ -22,7 +22,7 @@ O Ori existe para uma coisa: fazer **ler, anotar, marcar e imprimir** parecer ma
 | Margem | 1 unidade em todos os lados | tinta nunca encosta na borda; o teste cobra `[1, 15]` |
 | Envelope | caixa de desenho 12,6 × 12,6 | cada desenho cresce até 13 × 12,6 em volta de (8,8), travado pela margem de 1; na bancada a caixa óptica mede 12,8 × 12,5 contra 13,0 × 12,5 do Phosphor `fill`. `gen.ts` reprova abaixo de 12,5 × 12,0 |
 | Tinta por ícone | 12 a 135 unidades² | ancorada no `fill` do Phosphor; ver §6 |
-| Campo óptico | diagonal de 10 a 19 | todo ícone ocupa o mesmo campo; hoje o conjunto vive entre 13,2 (`minus`) e 18,1 (`home`) |
+| Campo óptico | diagonal de 10 a 19 | todo ícone ocupa o mesmo campo; hoje o conjunto vive entre 13,0 (`more-vertical`) e 18,1 (`home`) |
 | Escala | `ceil(scale × size)` | o iced rasteriza o SVG nesse tamanho (`iced_wgpu-0.13/src/image/vector.rs`) `[medido]`: coordenada inteira cai na borda do pixel em 1× e 2× |
 
 Coordenada inteira é a regra de ouro: 2, 3, 9 caem na borda do pixel físico; 2,3 já pede antialias em 1×. O gerador trabalha em passos de 0,2 na grade 80 — o suficiente para a dobra sangrar 0,8 sob a face e ainda ficar no inteiro depois.
@@ -88,9 +88,9 @@ O medidor (`scripts/icons/lib.ts`) rasteriza cada ícone a 8×8 por pixel e repr
 
 | Categoria | Cobre | Exemplos desenhados |
 |---|---|---|
-| `nav` | chrome, navegação, direção | home, chevron-left/right, more |
+| `nav` | chrome, navegação, direção | home, chevrons, setas, painéis, menu, link, tela cheia — 19 de 19 desenhados |
 | `file` | arquivo e biblioteca | folder, folder-open, file-text, page-single, pages, continuous, copy |
-| `page` | documento e leitura | (reservado) |
+| `page` | documento e leitura | page-single, pages, continuous, miniaturas, primeiro/último, recorte, dividir, juntar, selecionar — 14 de 14 desenhados |
 | `view` | zoom e página | fit-page, fit-width, rotate |
 | `annotate` | anotação | highlighter, underline, strike, note, text-box |
 | `edit` | edição e histórico | pencil, undo, redo |

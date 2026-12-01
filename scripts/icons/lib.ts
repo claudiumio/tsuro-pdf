@@ -64,6 +64,14 @@ export function chamfer(
   return { tone, pts: out };
 }
 
+/** Espelho vertical na grade de 16 (y → 16 − y). */
+export const flipV = (facets: Facet[]): Facet[] =>
+  facets.map((f) => ({
+    tone: f.tone,
+    pts: f.pts.map(([x, y]) => [x, 16 - y] as Pt),
+    holes: f.holes?.map((h) => h.map(([x, y]) => [x, 16 - y] as Pt)),
+  }));
+
 /** Espelho horizontal na grade de 16 (x → 16 − x). */
 export const mirror = (facets: Facet[]): Facet[] =>
   facets.map((f) => ({
