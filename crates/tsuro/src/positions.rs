@@ -145,7 +145,9 @@ pub(crate) fn unescape_field(raw: &str) -> String {
 
 fn encode_zoom(zoom: Zoom) -> String {
     match zoom {
-        Zoom::Width => "width".to_string(),
+        // `width` e `open` são o mesmo ajuste; o que muda é o teto de 100% da
+        // abertura, decidido na leitura (CLA-76).
+        Zoom::Width | Zoom::Open => "width".to_string(),
         Zoom::Page => "page".to_string(),
         Zoom::Manual(z) => format!("manual:{}", z.get()),
     }
@@ -165,6 +167,9 @@ fn decode_mode(raw: &str) -> ViewMode {
     }
 }
 
+/// `width` gravado por versão anterior era o padrão implícito de abertura:
+/// volta como `Open` (o mesmo ajuste, com teto de 100%) — senão todo arquivo
+/// já visitado abriria nos 163% do bug (CLA-76).
 fn decode_zoom(raw: &str) -> Zoom {
     match raw {
         "page" => Zoom::Page,
@@ -173,8 +178,8 @@ fn decode_zoom(raw: &str) -> Zoom {
             .ok()
             .filter(|f| f.is_finite())
             .map(|f| Zoom::Manual(ZoomFactor::new(f)))
-            .unwrap_or(Zoom::Width),
-        _ => Zoom::Width,
+            .unwrap_or(Zoom::Open),
+        _ => Zoom::Open,
     }
 }
 
@@ -349,6 +354,39 @@ mod tests {
             assert_eq!(back[0].1.page, 3);
             assert!(matches!(back[0].1.zoom, Zoom::Manual(_)));
             assert_eq!(back[0].1.mode, ViewMode::Continuous);
+        });
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// `open` (zoom de abertura, CLA-76) faz round-trip, e o `width` gravado
+    /// antes do conserto migra para ele: sem isso, todo arquivo já visitado
+    /// continuaria abrindo nos 163% do ajuste cru.
+    #[test]
+    fn open_zoom_roundtrips_and_legacy_width_migrates() {
+        let path = temp_positions("open-zoom");
+        let _ = std::fs::remove_file(&path);
+        with_positions_path(path.clone(), || {
+            let entries = record_position(
+                Vec::new(),
+                PathBuf::from("/tmp/a.pdf"),
+                DocPosition {
+                    page: 1,
+                    zoom: Zoom::Open,
+                    mode: ViewMode::Continuous,
+                    size: 3,
+                    mtime: 4,
+                },
+            );
+            save_positions(&entries).unwrap();
+            let back = read_positions();
+            assert_eq!(back.len(), 1);
+            assert!(matches!(back[0].1.zoom, Zoom::Open), "ida e volta");
+
+            // Linha escrita por versão anterior: `width` era o padrão de abertura.
+            std::fs::write(&path, "5\twidth\t9\t6\t/tmp/velho.pdf\n").unwrap();
+            let legacy = read_positions();
+            assert_eq!(legacy.len(), 1);
+            assert!(matches!(legacy[0].1.zoom, Zoom::Open), "width migra");
         });
         let _ = std::fs::remove_file(&path);
     }

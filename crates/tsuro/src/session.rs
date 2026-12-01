@@ -269,21 +269,30 @@ impl ZoomFactor {
 pub enum Zoom {
     Width,
     Page,
+    /// Abertura (CLA-76): ajusta à largura, mas nunca amplia além de 100% —
+    /// a página que cabe na janela abre no tamanho nominal, e não num fator
+    /// que ninguém reconhece (era 163% numa janela de 1040 px).
+    Open,
     Manual(ZoomFactor),
 }
 
 impl Zoom {
-    pub fn scale(self, viewport: Viewport, media: MediaBox) -> Scale {
+    /// Fator CSS para uma área útil (`doc_content_width`/`doc_content_height`):
+    /// base única do render, do desenho, do rótulo e de `scale`.
+    pub(crate) fn factor(self, avail: Viewport, media: MediaBox) -> f32 {
         let width = media.width.max(1.0);
         let height = media.height.max(1.0);
-        let vw = viewport.width.max(1.0);
-        let vh = viewport.height.max(1.0);
-        let factor = match self {
-            Zoom::Width => vw / width,
-            Zoom::Page => (vw / width).min(vh / height),
+        let fit = avail.width.max(1.0) / width;
+        match self {
+            Zoom::Width => fit,
+            Zoom::Page => fit.min(avail.height.max(1.0) / height),
+            Zoom::Open => fit.min(1.0),
             Zoom::Manual(z) => z.get(),
-        };
-        Scale::from_factor(factor)
+        }
+    }
+
+    pub fn scale(self, viewport: Viewport, media: MediaBox) -> Scale {
+        Scale::from_factor(self.factor(viewport, media))
     }
 }
 
@@ -7460,13 +7469,16 @@ impl Ready {
     /// rótulo (`zoom_step_factor`) — os quatro andam juntos, senão a folha,
     /// o bitmap e o % divergem.
     pub(crate) fn sheet_css(&self, page: PageNo) -> f32 {
-        let media = self.rotated_media(page);
-        match self.zoom {
-            Zoom::Manual(z) => z.get(),
-            Zoom::Width => self.doc_content_width() / media.width.max(1.0),
-            Zoom::Page => (self.doc_content_width() / media.width.max(1.0))
-                .min(self.doc_content_height() / media.height.max(1.0)),
-        }
+        let avail = Viewport {
+            width: self.doc_content_width(),
+            height: self.doc_content_height(),
+        };
+        self.zoom.factor(avail, self.rotated_media(page))
+    }
+
+    /// Rótulo do zoom na barra (`163%`): mesma base do render e do desenho.
+    pub(crate) fn zoom_percent(&self) -> i32 {
+        (self.sheet_css(self.visible) * 100.0).round() as i32
     }
 
     /// Largura da folha na janela (px CSS): mídia girada × `sheet_css`. É o
@@ -8890,7 +8902,7 @@ impl Document {
             engine,
             pages,
             signatures,
-            zoom: Zoom::Width,
+            zoom: Zoom::Open,
             visible: PageNo::first(),
             history: History::new(PageNo::first()),
             view_mode: ViewMode::default(),
@@ -9390,6 +9402,61 @@ mod tests {
         assert!((scale.factor() - 2.0).abs() < 0.002);
     }
 
+    /// CLA-76: documento novo abria no ajuste à largura cru — 163% numa janela
+    /// de 1040 px com A4. A abertura agora é o ajuste limitado a 100%, então a
+    /// página que cabe abre no tamanho nominal e página larga abre ajustada.
+    #[test]
+    fn open_zoom_caps_width_fit_at_100() {
+        // Área útil do desktop onde o bug apareceu: janela de 1040 px, menos o
+        // chrome e os dois respiros laterais (`doc_content_width`).
+        let avail = Viewport {
+            width: 1026.0 - CHROME_PAD - 2.0 * DOC_PAD_X,
+            height: 776.0,
+        };
+        let a4 = MediaBox {
+            width: 595.2756,
+            height: 841.8898,
+        };
+        let percent = |zoom: Zoom| (zoom.factor(avail, a4) * 100.0).round() as i32;
+        assert_eq!(
+            percent(Zoom::Width),
+            163,
+            "o ajuste cru dá 163% nessa janela"
+        );
+        assert_eq!(
+            percent(Zoom::Open),
+            100,
+            "a abertura não amplia além de 100%"
+        );
+        // Página mais larga que a área útil (A3 deitado) abre ajustada, sem
+        // barra horizontal e sem passar de 100%.
+        let wide = MediaBox {
+            width: 1190.5512,
+            height: 841.8898,
+        };
+        let factor = Zoom::Open.factor(avail, wide);
+        assert!(factor < 1.0 && factor > 0.8, "ajuste à largura: {factor}");
+    }
+
+    /// E o documento novo nasce com esse zoom: A4 numa janela de 1040 px
+    /// mostra 100% na barra, não 163%.
+    #[test]
+    fn fresh_document_opens_at_100_when_page_fits() {
+        let Some(mut ready) = sample_ready() else {
+            return;
+        };
+        ready.viewport = Viewport {
+            width: 1026.0,
+            height: 776.0,
+        };
+        assert_eq!(
+            ready.zoom_percent(),
+            100,
+            "A4 em janela de 1040 px abre em {}%",
+            ready.zoom_percent()
+        );
+    }
+
     #[test]
     fn zoom_change_keeps_old_bitmap_until_rerender() {
         // Tela não apaga ao trocar o zoom: visible_surface devolve o bitmap
@@ -9662,6 +9729,9 @@ mod tests {
         };
         ready.pages_open = false;
         ready.signatures_open = false;
+        // Geometria dos testes é a do ajuste à largura; qual zoom um documento
+        // abre é assunto de quem testa abertura (CLA-76).
+        ready.zoom = Zoom::Width;
         Some(ready)
     }
 
@@ -11721,7 +11791,10 @@ mod tests {
         assert_eq!(tabs.len(), 2);
         assert_eq!(tabs.view_rotation, 0);
         assert_eq!(tabs.visible, PageNo::first());
-        assert!(matches!(tabs.zoom, Zoom::Width));
+        assert!(
+            matches!(tabs.zoom, Zoom::Open),
+            "comandos bloqueados não mexem no zoom"
+        );
         assert_eq!(tabs.annotations.len(), 0);
         assert!(tabs.print_dialog.is_none());
         assert!(!tabs.palette_open());
@@ -13275,6 +13348,9 @@ mod tests {
             width: 800.0,
             height: 600.0,
         };
+        // Barra posicionada contra a folha no ajuste à largura (CLA-76 tira
+        // esse zoom do padrão de abertura).
+        ready.zoom = Zoom::Width;
         select_first_glyphs(&mut ready, 0, 2);
         // Trecho no topo da folha (folha em 0,0): sem respiro acima.
         let bb = selection_box(&ready);
