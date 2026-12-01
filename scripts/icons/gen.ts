@@ -826,6 +826,14 @@ const INK_RANGE: Record<string, [number, number] | null> = {
 const DEBT_INK = new Set(["highlighter", "pencil", "swatch", "home", "more", "panel-left", "panel-right", "external-link", "more-vertical", "page-rotate", "page-crop"]);
 const DEBT_BAND = new Set(["check", "continuous", "page-plus", "print"]);
 
+/**
+ * Distância do limite em que a auditoria avisa em vez de decidir: um ícone a
+ * 0,1 px² do piso está sendo julgado por ruído de raster, e a saída é revisar a
+ * categoria ou o limite — nunca ajustar o desenho até passar.
+ */
+const EDGE_MARGIN = 2.0;
+const EDGE_MARGIN_BAND = 0.2;
+
 /** Teto da diferença entre o analítico e o raster: acima disso um dos dois está mentindo. */
 const GAP_MAX = 0.15;
 
@@ -887,6 +895,7 @@ function main(): void {
   const boxes: { w: number; h: number }[] = [];
   const debtInk: string[] = [];
   const debtBand: string[] = [];
+  const nearEdge: string[] = [];
   const sources = new Map<string, string>();
 
   for (const [name, facets] of Object.entries(ICONS)) {
@@ -895,6 +904,9 @@ function main(): void {
     else if (entry.status !== "drawn") errs.push(`${name}: catalog.tsv diz "${entry.status}"`);
     const m = measure(facets);
     if (m.paintError > 0.05) errs.push(`${name}: emenda suja (paintError ${m.paintError.toFixed(2)})`);
+    if (Math.abs(m.minBand - BAND_MIN) <= EDGE_MARGIN_BAND) {
+      nearEdge.push(`${name}: vão ${m.minBand.toFixed(1)} a ${Math.abs(m.minBand - BAND_MIN).toFixed(1)} do piso ${BAND_MIN}`);
+    }
     if (m.minBand < BAND_MIN) {
       if (DEBT_BAND.has(name)) debtBand.push(name);
       else errs.push(`${name}: bloco de ${m.minBand.toFixed(1)} abaixo do piso ${BAND_MIN}`);
@@ -929,6 +941,9 @@ function main(): void {
       errs.push(`${name}: tinta raster ${r.ink.toFixed(1)} fora da faixa ${INK_BAND[0]}–${INK_BAND[1]}`);
     }
     const range = INK_RANGE[known.get(name)?.category ?? ""];
+    if (range && (Math.abs(r.ink - range[0]) <= EDGE_MARGIN || Math.abs(r.ink - range[1]) <= EDGE_MARGIN)) {
+      nearEdge.push(`${name}: tinta ${r.ink.toFixed(1)} a ${Math.min(Math.abs(r.ink - range[0]), Math.abs(r.ink - range[1])).toFixed(1)} do limite ${range[0]}–${range[1]}`);
+    }
     if (range && (r.ink < range[0] || r.ink > range[1])) {
       if (DEBT_INK.has(name)) debtInk.push(name);
       else errs.push(`${name}: tinta ${r.ink.toFixed(1)} fora da faixa da categoria ${range[0]}–${range[1]}`);
@@ -982,6 +997,11 @@ function main(): void {
   if (debtInk.length || debtBand.length) {
     console.log(`
 dívida aberta: ${debtInk.length} de tinta, ${debtBand.length} de vão`);
+  }
+  if (nearEdge.length) {
+    console.log(`
+na fronteira do limite (${nearEdge.length}), revisar categoria ou limite:`);
+    for (const n of nearEdge) console.log(`  ${n}`);
   }
   if (errs.length) {
     console.error("\nFALHAS:\n" + errs.map((e) => "  " + e).join("\n"));
