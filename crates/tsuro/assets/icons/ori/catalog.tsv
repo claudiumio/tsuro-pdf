@@ -78,7 +78,7 @@ fit-selection      view            drawn
 rotate             view            drawn
 rotate-left        view            drawn
 rotate-right       view            drawn
-two-page           view            drawn
+two-page           page            drawn
 scroll             view            drawn
 grid               view            drawn
 outline            view            drawn

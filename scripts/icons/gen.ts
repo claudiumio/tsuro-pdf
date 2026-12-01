@@ -999,6 +999,8 @@ const DEBT_INK = new Set([
   "upload", // 40,9 → piso 48,5 de file (leva 4)
   "pin", // 34,7 → piso 48,5 de file (leva 4)
   "keyboard", // 91,8 → teto 87,2 de action (leva 4)
+  "grid", // 94,7 → teto 83,7 de view (categoria ganhou faixa nesta leva, desenho anterior a ela)
+  "reading", // 92,7 → teto 83,7 de view (categoria ganhou faixa nesta leva, desenho anterior a ela)
 ]);
 // Vão abaixo do piso de 1,5: valor medido → 1,5.
 const DEBT_BAND = new Set([
