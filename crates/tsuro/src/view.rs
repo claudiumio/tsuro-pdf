@@ -6604,13 +6604,13 @@ mod tests {
         );
         assert_eq!(
             VIEW.matches(below).count(),
-            23,
+            22,
             "dicas penduradas em alvo, uma por sítio do `view.rs`"
         );
         assert_eq!(
             VIEW.matches(item).count(),
-            6,
-            "dicas dos itens de segmentado (pager 2, zoom 4)"
+            7,
+            "dicas de item de segmentado: pager 2, zoom 4 e o `seg` da barra da seleção, que estampa os quatro ícones"
         );
     }
 }
