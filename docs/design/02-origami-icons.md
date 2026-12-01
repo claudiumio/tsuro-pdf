@@ -143,7 +143,7 @@ Duas medidas entraram para o julgamento de "lê a 16 px" parar de depender do du
 
 Duas implementações da mesma medida discordavam: o `measure()` analítico (8×8 amostras por pixel) e o raster do navegador a 16 px (`bench.ts`). No `page-minus` eram 137,9 contra **141,9** — o ícone estava acima do portão de 140 no número que o app enxerga. Decisão de 01/12: **o raster mede, o analítico orienta**.
 
-`scripts/icons/raster.ts` é o módulo único: `gen.ts` e `bench.ts` chamam o mesmo código, então não existe port divergente. O `gen.ts` grava os SVGs, mede cada arquivo no navegador, e é esse número que passa ou não no portão de tinta; o analítico continua impresso ao lado (`an`) e uma diferença acima de 15% reprova, porque significa que um dos dois está medindo outra coisa. Hoje a diferença fica entre −4,7% e +9,1% no conjunto (o analítico lê tipicamente ~2,5% abaixo do raster), o que não muda nenhuma decisão — é justamente o ruído de amostragem que o raster não tem.
+`scripts/icons/raster.ts` é o módulo único: `gen.ts` e `bench.ts` chamam o mesmo código, então não existe port divergente. O `gen.ts` mede no navegador o SVG que o código gerou — não o arquivo em disco, que no `--check` é conferido byte a byte contra o gerado — e é esse número que passa ou não no portão de tinta; o analítico continua impresso ao lado (`an`) e uma diferença acima de 15% reprova, porque significa que um dos dois está medindo outra coisa. Hoje a diferença fica entre −5,7% (`eraser`) e +9,1% (`chevron-left`, `chevron-right`) no conjunto de 84, o que não muda nenhuma decisão — é justamente o ruído de amostragem que o raster não tem.
 
 ### Pares que não medem contra o `fill`
 

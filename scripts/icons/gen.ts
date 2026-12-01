@@ -7,7 +7,7 @@
 //   bun scripts/icons/gen.ts --check  só audita (não escreve)
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { measureInBrowser as measureRaster, readSvgs } from "./raster";
+import { measureInBrowser as measureRaster } from "./raster";
 import {
   arm,
   band,
@@ -707,6 +707,7 @@ function main(): void {
   const rows: string[] = [];
   const metrics: { name: string; m: ReturnType<typeof measure>; b: { x0: number; y0: number; x1: number; y1: number } }[] = [];
   const boxes: { w: number; h: number }[] = [];
+  const sources = new Map<string, string>();
 
   for (const [name, facets] of Object.entries(ICONS)) {
     const entry = known.get(name);
@@ -720,13 +721,20 @@ function main(): void {
     const b = box(facets);
     boxes.push({ w: b.x1 - b.x0, h: b.y1 - b.y0 });
     metrics.push({ name, m, b });
-    if (!check) writeFileSync(join(ORI, `${name}.svg`), svg(name, entry?.category ?? "?", facets));
+    const source = svg(name, entry?.category ?? "?", facets);
+    sources.set(name, source);
+    const file = join(ORI, `${name}.svg`);
+    if (!check) writeFileSync(file, source);
+    else if ((existsSync(file) ? readFileSync(file, "utf8").replace(/\r\n/g, "\n") : "") !== source) {
+      errs.push(`${name}: SVG commitado difere do gerado`);
+    }
   }
 
   // Régua de tinta: quem decide é o raster do navegador, medido no SVG final —
   // mesmo motor do app. O analítico acima é pré-filtro de desenvolvimento e a
-  // diferença entre os dois é reportada e cobrada.
-  const raster = new Map(measureRaster(readSvgs(ORI)).map((r) => [r.name, r]));
+  // diferença entre os dois é reportada e cobrada. Mede o que o código gera, e
+  // não o que está no disco: no `--check` o disco é conferido acima, byte a byte.
+  const raster = new Map(measureRaster(sources).map((r) => [r.name, r]));
   for (const { name, m, b } of metrics) {
     const r = raster.get(name);
     if (!r || r.ink < 0) {

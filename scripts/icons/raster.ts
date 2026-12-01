@@ -4,7 +4,7 @@
 // pré-filtro de desenvolvimento; ele não decide portão, e a diferença entre os
 // dois é reportada pelo `gen.ts`.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -20,7 +20,8 @@ export interface Row {
 const EDGE = [
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
-].find((p) => existsSync(p))!;
+].find((p) => existsSync(p));
+if (!EDGE) throw new Error("raster: nenhum navegador encontrado (Edge/Chrome) — a régua de tinta precisa de um");
 
 const BATCH = 200;
 
@@ -82,6 +83,7 @@ const load=(src)=>new Promise((res)=>{const i=new Image();i.onload=()=>res(i);i.
       "--dump-dom", pathToFileURL(file).href],
     { maxBuffer: 1 << 28, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
   );
+  rmSync(file, { force: true });
   const at = dom.indexOf("JSON");
   const end = dom.indexOf("END", at);
   if (at < 0 || end < 0) {
