@@ -2832,10 +2832,11 @@ async fn save_copy_file(
     engine: PdfiumEngine,
     annotations: Vec<Annotation>,
     dest: PathBuf,
-) -> Result<(), String> {
+) -> Result<Vec<PageNo>, String> {
     tokio::task::spawn_blocking(move || {
-        let bytes = engine.save_copy(&annotations).map_err(|e| e.to_string())?;
-        std::fs::write(&dest, bytes).map_err(|e| e.to_string())
+        let saved = engine.save_copy(&annotations).map_err(|e| e.to_string())?;
+        std::fs::write(&dest, saved.bytes).map_err(|e| e.to_string())?;
+        Ok(saved.ap_failed_pages)
     })
     .await
     .unwrap_or_else(|join| Err(join.to_string()))
@@ -3379,12 +3380,14 @@ pub enum Message {
     SaveCopyConfirmed,
     /// "Voltar" (ou clique no fundo/Esc) no aviso de documento assinado.
     SaveCopyCancelled,
-    /// Resultado da cópia assíncrona; `doc_gen` precisa casar na volta.
+    /// Resultado da cópia assíncrona; `doc_gen` precisa casar na volta. `Ok`
+    /// traz as páginas que ficaram sem o `/AP` da marcação — vazio no caminho
+    /// normal — para a barra de status poder avisar.
     SaveCopyDone {
         doc_gen: u64,
         path: PathBuf,
         saved: Vec<Annotation>,
-        result: Result<(), String>,
+        result: Result<Vec<PageNo>, String>,
     },
     /// Theme preference (System follows the OS appearance, Dark/Light pin it);
     /// resolved to the rendered `kiri::Theme` by `resolve_theme`.
@@ -5163,7 +5166,7 @@ impl Session {
                 if let Session::Ready(tabs) = self {
                     if let Some(ready) = tabs.by_gen(doc_gen) {
                         match result {
-                            Ok(()) => {
+                            Ok(ap_failed_pages) => {
                                 // Registra a cópia nos recentes, mas não a abre:
                                 // abrir descartaria o estado da sessão atual.
                                 let recents = merge_recents(ready.recents.clone(), read_recents());
@@ -5175,10 +5178,25 @@ impl Session {
                                     .file_name()
                                     .map(|name| name.to_string_lossy().into_owned())
                                     .unwrap_or_else(|| path.display().to_string());
-                                ready.save_status = Some(format!(
+                                let mut status = format!(
                                     "{} {name}",
                                     ready.lang.pick("Cópia salva em", "Copy saved to")
-                                ));
+                                );
+                                if !ap_failed_pages.is_empty() {
+                                    let pages = ap_failed_pages
+                                        .iter()
+                                        .map(|page| (page.index() + 1).to_string())
+                                        .collect::<Vec<_>>()
+                                        .join(", ");
+                                    status.push_str(&format!(
+                                        " — {} {pages}",
+                                        ready.lang.pick(
+                                            "marcação sem o blend mode nas páginas",
+                                            "markup without its blend mode on pages"
+                                        )
+                                    ));
+                                }
+                                ready.save_status = Some(status);
                             }
                             Err(err) => {
                                 ready.save_status = Some(format!(
@@ -6739,10 +6757,10 @@ fn marked_print_engine(
     engine: &PdfiumEngine,
     annotations: &[Annotation],
 ) -> Result<PdfiumEngine, String> {
-    let bytes = engine
+    let saved = engine
         .save_copy(annotations)
         .map_err(|err| err.to_string())?;
-    PdfiumEngine::open(Arc::from(bytes)).map_err(|err| err.to_string())
+    PdfiumEngine::open(Arc::from(saved.bytes)).map_err(|err| err.to_string())
 }
 
 /// Em rolagem contínua, toda troca/zoom/resize rola o painel até `visible`.
@@ -12402,7 +12420,7 @@ mod tests {
                     doc_gen,
                     path: std::env::temp_dir().join("guia (marcado).pdf"),
                     saved,
-                    result: Ok(()),
+                    result: Ok(Vec::new()),
                 },
             );
             assert!(matches!(session, Session::Empty(_)));
@@ -16701,7 +16719,7 @@ mod tests {
                     doc_gen,
                     path: dest.clone(),
                     saved: Vec::new(),
-                    result: Ok(()),
+                    result: Ok(Vec::new()),
                 },
             );
             let Session::Ready(ready) = &session else {
@@ -16820,7 +16838,7 @@ mod tests {
                 doc_gen,
                 path: std::env::temp_dir().join("guia (marcado).pdf"),
                 saved,
-                result: Ok(()),
+                result: Ok(Vec::new()),
             },
         );
         let Session::Ready(ready) = &mut session else {
@@ -16829,6 +16847,36 @@ mod tests {
         assert!(!ready.marks_dirty());
         ready.annotations.push(unsaved_mark());
         assert!(ready.marks_dirty());
+    }
+
+    #[test]
+    fn save_done_lists_pages_without_generated_appearance() {
+        let Some(ready) = sample_ready() else {
+            return;
+        };
+        let doc_gen = ready.open_gen;
+        let mut session = Session::Ready(Tabs::single(ready));
+        apply(
+            &mut session,
+            Message::SaveCopyDone {
+                doc_gen,
+                path: std::env::temp_dir().join("guia (marcado).pdf"),
+                saved: vec![unsaved_mark()],
+                result: Ok(vec![PageNo::from_index(4)]),
+            },
+        );
+        let Session::Ready(ready) = &session else {
+            panic!("expected Ready, got {session:?}");
+        };
+        let status = ready.save_status.as_deref().unwrap_or_default();
+        assert!(
+            status.contains("guia (marcado).pdf"),
+            "a cópia salva continua anunciada: {status}"
+        );
+        assert!(
+            status.contains("marcação sem o blend mode nas páginas 5"),
+            "a página sem /AP precisa chegar à barra de status: {status}"
+        );
     }
 
     #[test]
@@ -16871,7 +16919,7 @@ mod tests {
                 doc_gen: stale,
                 path: std::env::temp_dir().join("x.pdf"),
                 saved: Vec::new(),
-                result: Ok(()),
+                result: Ok(Vec::new()),
             },
         );
         let Session::Ready(ready) = &session else {
@@ -17197,7 +17245,7 @@ mod tests {
                     doc_gen,
                     path: std::env::temp_dir().join("guia (marcado).pdf"),
                     saved,
-                    result: Ok(()),
+                    result: Ok(Vec::new()),
                 },
             );
             let ready = active_ready(&session);
@@ -19139,7 +19187,7 @@ mod tests {
                     doc_gen: open_gen,
                     path: copy.clone(),
                     saved,
-                    result: Ok(()),
+                    result: Ok(Vec::new()),
                 },
             );
             assert_eq!(entries(journals), 2, "salvar a cópia não apaga o diário");

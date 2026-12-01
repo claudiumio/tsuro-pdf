@@ -122,7 +122,7 @@ enum Request {
     SaveCopy {
         doc_id: u64,
         annotations: Vec<Annotation>,
-        reply: mpsc::Sender<Result<Vec<u8>, EngineError>>,
+        reply: mpsc::Sender<Result<SavedCopy, EngineError>>,
     },
     #[cfg(test)]
     /// Lê as anotações de uma página do documento vivo, como dados puros
@@ -403,11 +403,12 @@ impl PdfiumEngine {
         })
     }
 
-    /// Grava uma cópia com as marcações da sessão e devolve os bytes.
+    /// Grava uma cópia com as marcações da sessão.
     ///
     /// Cada chamada relê os bytes originais da abertura. O documento que a
-    /// worker serve para render e texto não recebe essas anotações.
-    pub fn save_copy(&self, annotations: &[Annotation]) -> Result<Vec<u8>, EngineError> {
+    /// worker serve para render e texto não recebe essas anotações. A cópia
+    /// volta com as páginas que perderam o `/AP` da marcação, se houver.
+    pub(crate) fn save_copy(&self, annotations: &[Annotation]) -> Result<SavedCopy, EngineError> {
         self.call(|reply| Request::SaveCopy {
             doc_id: self.doc_id,
             annotations: annotations.to_vec(),
@@ -734,7 +735,7 @@ fn page_index(page: PageNo) -> Result<u16, EngineError> {
 fn save_copy_from_doc(
     document: &PdfDocument<'_>,
     annotations: &[Annotation],
-) -> Result<Vec<u8>, EngineError> {
+) -> Result<SavedCopy, EngineError> {
     let page_count = document.pages().len();
     if annotations
         .iter()
@@ -742,6 +743,7 @@ fn save_copy_from_doc(
     {
         return Err(EngineError(ANNOT_PAGE_OUT_OF_RANGE.into()));
     }
+    let mut ap_failed_pages = Vec::new();
 
     for index in 0..page_count {
         let page_no = PageNo::from_index(u32::from(index));
@@ -817,11 +819,18 @@ fn save_copy_from_doc(
         // O Pdfium só monta o `/AP` de uma anotação de marcação quando constrói
         // a lista de anotações da página, e isso acontece ao renderizar. Sem
         // esta passagem o arquivo salvo sai sem `/ExtGState` e o leitor pinta o
-        // fill do destaque em `Normal`; com ela o `/AP` leva `/BM /Multiply`,
-        // o mesmo blend da tela (CLA-71).
-        pdf_page
-            .render_with_config(&PdfRenderConfig::new().set_fixed_size(8, 8))
-            .map_err(mark_error)?;
+        // fill do destaque em `Normal` (CLA-71). Se a renderização falhar, a
+        // página perde só o `/AP` — logo, o `/BM` — e continua com o `/C` de
+        // cada marcação: derrubar a cópia inteira por causa do blend mode de
+        // uma marcação custaria ao usuário o salvamento todo. A perda é
+        // contada e devolvida ao chamador, nunca engolida.
+        let rendered = !appearance_render_fails(page_no)
+            && pdf_page
+                .render_with_config(&PdfRenderConfig::new().set_fixed_size(8, 8))
+                .is_ok();
+        if !rendered {
+            ap_failed_pages.push(page_no);
+        }
         {
             // A nota entra depois da renderização de propósito: o `/Text` do
             // Pdfium reescreve o `/Rect` para um quadrado de 20 pt ao gerar o
@@ -860,10 +869,43 @@ fn save_copy_from_doc(
         }
     }
 
-    document
-        .save_to_bytes()
-        .map_err(|e| EngineError(format!("{ANNOT_SAVE_FAILED}: {e}")))
+    Ok(SavedCopy {
+        bytes: document
+            .save_to_bytes()
+            .map_err(|e| EngineError(format!("{ANNOT_SAVE_FAILED}: {e}")))?,
+        ap_failed_pages,
+    })
 }
+
+/// Cópia marcada pronta para gravar.
+#[derive(Debug)]
+pub(crate) struct SavedCopy {
+    pub bytes: Vec<u8>,
+    /// Páginas em que o Pdfium não conseguiu montar o `/AP` da marcação: elas
+    /// saem com o `/C` da cor e sem o `/BM` do blend. Vazio no caminho normal.
+    pub ap_failed_pages: Vec<PageNo>,
+}
+
+/// `true` quando a renderização que gera o `/AP` deve falhar nesta página. Em
+/// produção quem decide é o Pdfium; o teste troca o resultado para provar que
+/// a página sem `/AP` não derruba a cópia inteira.
+fn appearance_render_fails(page: PageNo) -> bool {
+    #[cfg(test)]
+    {
+        APPEARANCE_FAILS_ON.load(std::sync::atomic::Ordering::Relaxed) == page.index()
+    }
+    #[cfg(not(test))]
+    {
+        let _ = page;
+        false
+    }
+}
+
+/// Página em que o teste manda a renderização de aparência falhar. `u32::MAX`
+/// é nenhuma.
+#[cfg(test)]
+static APPEARANCE_FAILS_ON: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(u32::MAX);
 
 #[cfg(test)]
 /// Anotação lida de volta do documento: dados puros, sem handles do Pdfium —
@@ -1452,6 +1494,7 @@ mod tests {
         ];
 
         let saved = engine.save_copy(&annotations).expect("cópia marcada");
+        let saved = saved.bytes;
         assert!(!saved.is_empty(), "cópia marcada não pode ser vazia");
         // A cor nomeada precisa estar no arquivo: é o critério do F-MARC-05 que
         // só o PDF salvo prova (a tela pode pintar de um lado e o `save_copy`
@@ -1648,6 +1691,7 @@ mod tests {
         }];
 
         let saved = engine.save_copy(&annotations).expect("cópia marcada");
+        let saved = saved.bytes;
         let raw = String::from_utf8_lossy(&saved);
         assert!(
             raw.contains("/AP<</N"),
@@ -1657,6 +1701,62 @@ mod tests {
             extgstate_blend_modes(&saved),
             vec!["Multiply".to_string()],
             "o /ExtGState do destaque grava /BM /Multiply"
+        );
+    }
+
+    /// O `/AP` gerado pela renderização é de cada marcação, não do caminho do
+    /// destaque: as três saem com o próprio `ExtGState` no arquivo salvo. O
+    /// blend é o que o Pdfium define por subtipo — `Multiply` no destaque,
+    /// `Normal` no sublinhado e no riscado, que são traço opaco e não precisam
+    /// multiplicar. A ordem é a de `/Annots`, que é a de criação (CLA-71).
+    #[test]
+    fn save_copy_writes_one_extgstate_per_markup_kind() {
+        let Some(bytes) = sample_pdf_bytes() else {
+            return;
+        };
+        let Ok(engine) = PdfiumEngine::open(bytes) else {
+            return;
+        };
+        let page = PageNo::first();
+        let (_, text) = engine.page_data(page).expect("page data");
+        let quads: Vec<Quad> = text.glyphs.iter().take(3).map(|g| g.quad()).collect();
+        let annotations: Vec<Annotation> = [
+            AnnotKind::Highlight,
+            AnnotKind::Underline,
+            AnnotKind::Strikeout,
+        ]
+        .into_iter()
+        .map(|kind| Annotation {
+            id: 1,
+            page,
+            range: TextRange {
+                start: 0,
+                end: quads.len(),
+            },
+            quads: quads.clone(),
+            kind,
+            color: crate::session::AnnotColor::Blue,
+            text: String::new(),
+            marker: None,
+        })
+        .collect();
+
+        let saved = engine.save_copy(&annotations).expect("cópia marcada");
+        let saved = saved.bytes;
+        let raw = String::from_utf8_lossy(&saved);
+        assert_eq!(
+            raw.matches("/AP<</N").count(),
+            3,
+            "cada marcação precisa do próprio /AP"
+        );
+        assert_eq!(
+            extgstate_blend_modes(&saved),
+            vec![
+                "Multiply".to_string(),
+                "Normal".to_string(),
+                "Normal".to_string()
+            ],
+            "o /ExtGState de cada marcação grava o /BM do seu subtipo"
         );
     }
 
@@ -1712,6 +1812,7 @@ mod tests {
         let scale = Scale::from_factor(factor);
         let before = engine.render(page, scale, 0).expect("render original");
         let saved = engine.save_copy(&annotations).expect("cópia marcada");
+        let saved = saved.bytes;
         engine.close();
         drop(engine);
         let reopened = PdfiumEngine::open(Arc::from(saved)).expect("reabrir a cópia");
@@ -1796,6 +1897,7 @@ mod tests {
         }];
 
         let saved = engine.save_copy(&annotations).expect("cópia marcada");
+        let saved = saved.bytes;
         engine.close();
         drop(engine);
 
@@ -1817,6 +1919,77 @@ mod tests {
         );
     }
 
+    /// Quando a renderização que gera o `/AP` falha numa página, a cópia sai
+    /// assim mesmo — com o `/C` de cada marcação e sem o `/ExtGState` daquela
+    /// página — e a página aparece na lista que o chamador recebe. Perder o
+    /// salvamento inteiro por causa do blend mode de uma marcação seria pior
+    /// que a perda silenciosa (CLA-71).
+    #[test]
+    fn save_copy_survives_a_page_without_generated_appearance() {
+        let Some(bytes) = sample_pdf_bytes() else {
+            return;
+        };
+        let Ok(engine) = PdfiumEngine::open(bytes) else {
+            return;
+        };
+        let page = PageNo::first();
+        let (_, text) = engine.page_data(page).expect("page data");
+        let quads: Vec<Quad> = text.glyphs.iter().take(3).map(|g| g.quad()).collect();
+        let annotations = vec![Annotation {
+            id: 1,
+            page,
+            range: TextRange {
+                start: 0,
+                end: quads.len(),
+            },
+            quads,
+            kind: AnnotKind::Highlight,
+            color: crate::session::AnnotColor::Yellow,
+            text: String::new(),
+            marker: None,
+        }];
+
+        APPEARANCE_FAILS_ON.store(page.index(), std::sync::atomic::Ordering::Relaxed);
+        let saved = engine
+            .save_copy(&annotations)
+            .expect("a cópia sai mesmo sem /AP");
+        APPEARANCE_FAILS_ON.store(u32::MAX, std::sync::atomic::Ordering::Relaxed);
+
+        assert_eq!(
+            saved.ap_failed_pages,
+            vec![page],
+            "a página sem /AP precisa chegar ao chamador"
+        );
+        let raw = String::from_utf8_lossy(&saved.bytes);
+        assert!(
+            !raw.contains("/ExtGState"),
+            "sem renderização não há /ExtGState no arquivo"
+        );
+        assert!(
+            raw.contains("/C["),
+            "a cor da marcação continua no arquivo mesmo sem /AP"
+        );
+        drop(engine);
+        let reopened =
+            PdfiumEngine::open(Arc::from(saved.bytes)).expect("a cópia sem /AP precisa reabrir");
+        assert_eq!(reopened.annotations(page).expect("anotações").len(), 1);
+    }
+
+    /// Erro que não é de renderização continua derrubando a cópia inteira:
+    /// documento já fechado na worker não pode virar "salvo pela metade".
+    #[test]
+    fn save_copy_after_close_is_still_an_error() {
+        let Some(bytes) = sample_pdf_bytes() else {
+            return;
+        };
+        let Ok(engine) = PdfiumEngine::open(bytes) else {
+            return;
+        };
+        engine.close();
+        let err = engine.save_copy(&[]).unwrap_err();
+        assert_eq!(err.0, DOC_GONE);
+    }
+
     #[test]
     fn save_copy_without_annotations_keeps_the_document() {
         let Some(bytes) = sample_pdf_bytes() else {
@@ -1827,6 +2000,7 @@ mod tests {
         };
         let pages = engine.page_count();
         let saved = engine.save_copy(&[]).expect("cópia limpa");
+        let saved = saved.bytes;
         drop(engine);
         let Ok(reopened) = PdfiumEngine::open(Arc::from(saved)) else {
             panic!("cópia limpa precisa reabrir");
@@ -1886,7 +2060,10 @@ mod tests {
         }];
         let live_before = engine.annotations(page).expect("anotações iniciais").len();
 
-        let first = engine.save_copy(&annotations).expect("primeira cópia");
+        let first = engine
+            .save_copy(&annotations)
+            .expect("primeira cópia")
+            .bytes;
         assert_eq!(
             engine
                 .annotations(page)
@@ -1895,7 +2072,7 @@ mod tests {
             live_before,
             "a primeira cópia não pode gravar no documento aberto"
         );
-        let second = engine.save_copy(&annotations).expect("segunda cópia");
+        let second = engine.save_copy(&annotations).expect("segunda cópia").bytes;
         assert_eq!(
             engine.annotations(page).expect("vivo após a segunda").len(),
             live_before,
