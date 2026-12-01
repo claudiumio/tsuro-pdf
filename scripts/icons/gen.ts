@@ -7,6 +7,7 @@
 //   bun scripts/icons/gen.ts --check  só audita (não escreve)
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { measureInBrowser as measureRaster, readSvgs } from "./raster";
 import {
   arm,
   band,
@@ -647,6 +648,9 @@ const ENVELOPE_MIN: [number, number] = [12.5, 12.0];
 /** Piso de espessura: nenhum plano nem recorte abaixo de 1 unidade (some a 16 px). */
 const BAND_MIN = 1.0;
 
+/** Teto da diferença entre o analítico e o raster: acima disso um dos dois está mentindo. */
+const GAP_MAX = 0.15;
+
 function box(facets: Facet[]): { x0: number; y0: number; x1: number; y1: number } {
   let x0 = Infinity;
   let y0 = Infinity;
@@ -701,6 +705,7 @@ function main(): void {
   const known = new Map(entries.map((e) => [e.name, e]));
   const errs: string[] = [];
   const rows: string[] = [];
+  const metrics: { name: string; m: ReturnType<typeof measure>; b: { x0: number; y0: number; x1: number; y1: number } }[] = [];
   const boxes: { w: number; h: number }[] = [];
 
   for (const [name, facets] of Object.entries(ICONS)) {
@@ -709,20 +714,39 @@ function main(): void {
     else if (entry.status !== "drawn") errs.push(`${name}: catalog.tsv diz "${entry.status}"`);
     const m = measure(facets);
     if (m.paintError > 0.05) errs.push(`${name}: emenda suja (paintError ${m.paintError.toFixed(2)})`);
-    if (m.ink < INK_BAND[0] || m.ink > INK_BAND[1]) {
-      errs.push(`${name}: tinta ${m.ink.toFixed(1)} fora da faixa ${INK_BAND[0]}–${INK_BAND[1]}`);
-    }
     if (m.minBand < BAND_MIN) {
       errs.push(`${name}: bloco de ${m.minBand.toFixed(1)} abaixo do piso ${BAND_MIN}`);
     }
     const b = box(facets);
     boxes.push({ w: b.x1 - b.x0, h: b.y1 - b.y0 });
+    metrics.push({ name, m, b });
+    if (!check) writeFileSync(join(ORI, `${name}.svg`), svg(name, entry?.category ?? "?", facets));
+  }
+
+  // Régua de tinta: quem decide é o raster do navegador, medido no SVG final —
+  // mesmo motor do app. O analítico acima é pré-filtro de desenvolvimento e a
+  // diferença entre os dois é reportada e cobrada.
+  const raster = new Map(measureRaster(readSvgs(ORI)).map((r) => [r.name, r]));
+  for (const { name, m, b } of metrics) {
+    const r = raster.get(name);
+    if (!r || r.ink < 0) {
+      errs.push(`${name}: raster não mediu (${r?.err ?? "ausente"})`);
+      continue;
+    }
+    if (r.ink < INK_BAND[0] || r.ink > INK_BAND[1]) {
+      errs.push(`${name}: tinta raster ${r.ink.toFixed(1)} fora da faixa ${INK_BAND[0]}–${INK_BAND[1]}`);
+    }
+    const gap = Math.abs(r.ink - m.ink) / r.ink;
+    if (gap > GAP_MAX) {
+      errs.push(
+        `${name}: analítico ${m.ink.toFixed(1)} vs raster ${r.ink.toFixed(1)} — ${(gap * 100).toFixed(1)}% acima de ${(GAP_MAX * 100).toFixed(0)}%`,
+      );
+    }
     rows.push(
-      `${name.padEnd(16)} ink ${m.ink.toFixed(1).padStart(6)}  lit ${String(m.lit).padStart(3)}` +
+      `${name.padEnd(16)} ink ${r.ink.toFixed(1).padStart(6)} (an ${m.ink.toFixed(1).padStart(6)})  lit ${String(r.lit).padStart(3)}` +
         `  L/S/D ${(m.share[1] * 100).toFixed(0).padStart(3)}/${(m.share[2] * 100).toFixed(0).padStart(3)}/${(m.share[3] * 100).toFixed(0).padStart(3)}` +
         `  bloco ${m.minBand.toFixed(1)}  dom ${m.dominance.toFixed(2)}  min ${m.minFeature.toFixed(1)}  caixa ${(b.x1 - b.x0).toFixed(1)}×${(b.y1 - b.y0).toFixed(1)}`,
     );
-    if (!check) writeFileSync(join(ORI, `${name}.svg`), svg(name, entry?.category ?? "?", facets));
   }
 
   for (const e of entries) {
