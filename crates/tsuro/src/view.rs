@@ -5,7 +5,7 @@ use iced::widget::canvas::event::{Event as CanvasEvent, Status as CanvasStatus};
 use iced::widget::canvas::{Frame, Geometry, LineDash, Path, Program, Stroke, Style};
 use iced::widget::{
     button, column, container, image, mouse_area, pick_list, row, scrollable, stack, text,
-    text_editor, text_input, tooltip, Canvas, Space,
+    text_editor, text_input, Canvas, Space,
 };
 use iced::{mouse, Alignment, Background, Border, Color, Element, Length, Padding, Point, Task};
 use iced::{Rectangle, Size};
@@ -29,6 +29,7 @@ use crate::session::{
 };
 use crate::ui::button::Tone;
 use crate::ui::segmented::{segmented, Item as SegmentItem, Variant as SegVariant};
+use crate::ui::tooltip::{tip, Position};
 
 /// Altura da faixa de ferramentas (spec §5). No macOS é a barra unificada,
 /// `kiri::Metrics::bar_height` (botão + respiro em cima e embaixo); nas outras
@@ -373,18 +374,6 @@ fn control_seg(
         .style(kiri::bar_btn_style(t, false))
 }
 
-/// Dica (tooltip) de ícone/botão: a pílula do `ui::tooltip` (19 de altura,
-/// 11/13 w500, padding 3/6, raio 6, gap 6). `snap_within_viewport` já é
-/// `true` por padrão no `Tooltip` do iced 0.13 — a pílula do HUD, perto do
-/// rodapé, não é cortada pela borda da janela.
-fn tip<'a>(
-    t: Tokens,
-    content: impl Into<Element<'a, Message>>,
-    label: impl Into<String>,
-) -> Element<'a, Message> {
-    crate::ui::tooltip::tip(t, content, label, tooltip::Position::Bottom)
-}
-
 /// Texto da dica de identidade: nome inteiro + caminho (abas e pílula).
 fn identity_tip(path: &std::path::Path) -> String {
     let name = path
@@ -399,6 +388,7 @@ fn open_button(t: Tokens) -> Element<'static, Message> {
         t,
         bar_button(t, "folder", false, Message::PickFile),
         t.lang.pick("Abrir PDF", "Open PDF"),
+        Position::Bottom,
     )
 }
 
@@ -409,6 +399,7 @@ fn home_button(t: Tokens, message: Message) -> Element<'static, Message> {
         t,
         bar_button(t, "home", false, message),
         t.lang.pick("Início", "Home"),
+        Position::Bottom,
     )
 }
 
@@ -445,6 +436,7 @@ fn settings_button(t: Tokens, open: bool) -> Element<'static, Message> {
         t,
         bar_button(t, "settings", open, Message::ToggleSettings),
         t.lang.pick("Configurações", "Settings"),
+        Position::Bottom,
     )
 }
 
@@ -602,6 +594,7 @@ fn search_nav<'a>(ready: &'a Ready, t: Tokens) -> Element<'a, Message> {
                 .view(),
             t.lang
                 .pick("Anterior (Shift+Enter)", "Previous (Shift+Enter)"),
+            Position::Bottom,
         ));
         nav = nav.push(tip(
             t,
@@ -610,6 +603,7 @@ fn search_nav<'a>(ready: &'a Ready, t: Tokens) -> Element<'a, Message> {
                 .on_press(Message::SearchNext)
                 .view(),
             t.lang.pick("Próximo (Enter)", "Next (Enter)"),
+            Position::Bottom,
         ));
     }
     nav.into()
@@ -661,6 +655,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
             })
             .style(kiri::bar_doc_style(t)),
             identity_tip(ready.source.path()),
+            Position::Bottom,
         );
         // Busca (zona final, spec §5): campo próprio, 24 de altura, raio
         // pílula. A navegação (contador + ‹ ›) fica dentro do campo.
@@ -676,6 +671,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                         t.lang
                             .pick("Buscar no documento (Ctrl+F)", "Find in document (Ctrl+F)")
                     },
+                    Position::Bottom
                 ),
                 text_input(
                     t.lang.pick("Buscar no documento...", "Find in document..."),
@@ -723,6 +719,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                         "Ir para página (Enter confirma)",
                         "Go to page (Enter confirms)"
                     ),
+                    Position::Bottom
                 ),
                 container(
                     text(format!("/{n}"))
@@ -842,14 +839,21 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                     })
                 ],
                 t.lang.pick("Assinaturas", "Signatures"),
+                Position::Bottom,
             ),
-            None => tip(t, shield, t.lang.pick("Assinaturas", "Signatures")),
+            None => tip(
+                t,
+                shield,
+                t.lang.pick("Assinaturas", "Signatures"),
+                Position::Bottom,
+            ),
         };
         let mut right = row![
             tip(
                 t,
                 bar_button(t, "pages", ready.pages_open, Message::TogglePages),
-                t.lang.pick("Páginas", "Pages")
+                t.lang.pick("Páginas", "Pages"),
+                Position::Bottom
             ),
             shield_el,
         ]
@@ -862,6 +866,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
             t,
             bar_button(t, "more", ready.overflow_open, Message::ToggleOverflow),
             t.lang.pick("Mais opções", "More options"),
+            Position::Bottom,
         ));
 
         // Barra de anotar na cara (seleção viva): ⋯ é fuga, não casa. Os atalhos
@@ -909,7 +914,8 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                             ))
                             .on_press(Message::Annotate(AnnotKind::Highlight))
                         ),
-                        t.lang.pick("Destacar (H)", "Highlight (H)")
+                        t.lang.pick("Destacar (H)", "Highlight (H)"),
+                        Position::Bottom
                     ),
                     tip(
                         t,
@@ -922,7 +928,8 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                             ))
                             .on_press(Message::Annotate(AnnotKind::Underline))
                         ),
-                        t.lang.pick("Sublinhar (U)", "Underline (U)")
+                        t.lang.pick("Sublinhar (U)", "Underline (U)"),
+                        Position::Bottom
                     ),
                     tip(
                         t,
@@ -935,7 +942,8 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                             ))
                             .on_press(Message::Annotate(AnnotKind::Strikeout))
                         ),
-                        t.lang.pick("Riscar (S)", "Strikeout (S)")
+                        t.lang.pick("Riscar (S)", "Strikeout (S)"),
+                        Position::Bottom
                     ),
                     tip(
                         t,
@@ -944,7 +952,8 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                             button(tool(seg_icon("note", t), t.lang.pick("Nota", "Note"), "N"))
                                 .on_press(Message::Annotate(AnnotKind::Note))
                         ),
-                        t.lang.pick("Nota (N)", "Note (N)")
+                        t.lang.pick("Nota (N)", "Note (N)"),
+                        Position::Bottom
                     ),
                     // Cores nomeadas (#132, F-MARC-05): cinco swatches
                     // explícitos em vez de um botão que cicla, mais "padrão",
@@ -979,6 +988,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                                 .style(default_style)
                                 .on_press(Message::SetAnnotColor(None)),
                             format!("{} (0)", t.lang.pick("padrão do tipo", "type default")),
+                            Position::Bottom,
                         ));
                         for (index, color) in AnnotColor::ALL.iter().copied().enumerate() {
                             let chosen = ready.annot_color_pref == Some(color);
@@ -1005,6 +1015,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                                     .style(swatch_style)
                                     .on_press(Message::SetAnnotColor(Some(color))),
                                 format!("{} ({})", color.label(t.lang), index + 1),
+                                Position::Bottom,
                             ));
                         }
                         if wide {
@@ -2211,6 +2222,7 @@ fn selection_bar_layer(ready: &Ready, t: Tokens) -> Element<'_, Message> {
             t,
             control_seg(t, button(icon).on_press(Message::Annotate(kind))),
             label,
+            Position::Bottom,
         )
     };
     let bar = container(
@@ -4042,6 +4054,7 @@ fn empty_browser(empty: &EmptyState, tabs_open: bool, t: Tokens) -> Element<'_, 
                 .on_press(Message::BrowseTo(parent))
                 .view(),
             t.lang.pick("Voltar", "Back"),
+            Position::Bottom,
         ));
     }
     // Na raiz o título já diz tudo; dentro de uma pasta, o caminho (longo
@@ -4305,6 +4318,7 @@ fn home_card<'a>(
             .style(kiri::home_card_style(t))
             .on_press(message),
         title,
+        Position::Bottom,
     )
 }
 
@@ -4424,6 +4438,7 @@ fn tab_strip(tabs: &Tabs, t: Tokens) -> Element<'_, Message> {
             .style(kiri::ibtn_style(t, false))
             .on_press(Message::SelectTab(index)),
             identity_tip(doc.source.path()),
+            Position::Bottom,
         );
         let close = tip(
             t,
@@ -4441,6 +4456,7 @@ fn tab_strip(tabs: &Tabs, t: Tokens) -> Element<'_, Message> {
             } else {
                 t.lang.pick("Fechar aba (Ctrl+W)", "Close tab (Ctrl+W)")
             },
+            Position::Bottom,
         );
         // Padding de 1px: o hover dos botões não cobre a moldura.
         strip = strip.push(
@@ -6568,6 +6584,38 @@ mod tests {
         assert_eq!(
             search_count_text(&two, false, Lang::Pt).as_deref(),
             Some("2 de 2")
+        );
+    }
+
+    /// Inventário das dicas: cada uma pendura o alvo no `ui::tooltip`, e nenhum
+    /// sítio volta a montar a pílula à mão. São 29 — 23 aqui e 6 nos itens de
+    /// segmentado (pager 2, zoom 4), onde quem pendura é o componente dono.
+    #[test]
+    fn every_dica_hangs_from_the_ui_tooltip_family() {
+        const VIEW: &str = include_str!("view.rs");
+        // As agulhas são concatenadas: escritas inteiras, elas apareceriam no
+        // próprio arquivo e contariam a si mesmas.
+        let raw = concat!("tooltip::", "Tooltip::new");
+        let local = concat!("fn ", "tip<");
+        let below = concat!("Position", "::Bottom");
+        let item = concat!(".", "tooltip(");
+        assert!(
+            !VIEW.contains(raw),
+            "dica construída à mão: a pílula é do `ui::tooltip`"
+        );
+        assert!(
+            !VIEW.contains(local),
+            "sem dica local: o sítio chama o `ui::tooltip` direto"
+        );
+        assert_eq!(
+            VIEW.matches(below).count(),
+            23,
+            "dicas penduradas em alvo, uma por sítio do `view.rs`"
+        );
+        assert_eq!(
+            VIEW.matches(item).count(),
+            6,
+            "dicas dos itens de segmentado (pager 2, zoom 4)"
         );
     }
 }

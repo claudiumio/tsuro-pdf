@@ -49,7 +49,9 @@ pub fn bubble<'a, M: 'a>(tokens: Tokens, label: impl Into<String>) -> Container<
     .style(move |_| paint(tokens, spec))
 }
 
-/// Dica pendurada no alvo, na posição pedida.
+/// Dica pendurada no alvo, na posição pedida. `snap_within_viewport` já é
+/// `true` por padrão no `Tooltip` do iced 0.13: a pílula do HUD, perto do
+/// rodapé, não é cortada pela borda da janela.
 pub fn tip<'a, M: Clone + 'a>(
     tokens: Tokens,
     content: impl Into<Element<'a, M>>,
