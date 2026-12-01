@@ -636,7 +636,7 @@ function sector(cx: number, cy: number, r0: number, r1: number, from: number, to
   return [...outer, ...inner];
 }
 
-ICONS["page-plus"] = leaf(2.2, 2, 13.8, 14, 2.8, [cross(8, 8, 3.2, 1.4)]);
+ICONS["page-plus"] = leaf(2.2, 2, 13.8, 14, 2.8, [cross(7.6, 8, 2.0, 1.4)]);
 ICONS["page-minus"] = leaf(2.2, 2, 13.8, 14, 2.8, [slot(4.8, 7.1, 11.2, 8.9)]);
 ICONS["page-rotate"] = [
   rect(3, 6, 4.8, 10, 11.2),
@@ -970,7 +970,9 @@ const INK_RANGE: Record<string, [number, number] | null> = {
   annotate: [35.8, 107.3], // n=11, mediana 71.5
   edit: [32.4, 97.2], // n=9, mediana 64.8
   file: [48.5, 145.5], // n=20, mediana 97.0
-  nav: [21.8, 65.3], // n=19, mediana 43.5
+  "nav-directional": [21.9, 65.6], // n=14, mediana 43.75 — traço: chevron, seta, painel, tela cheia, alça, link
+  "nav-command": null, // n=3, sem mediana até a cobertura trazer mais comandos
+  overflow: null, // n=2, provisória
   page: [53.0, 158.9], // n=15, mediana 105.9
   sign: [41.0, 123.1], // n=11, mediana 82.1
   print: null, // n=1, provisória
@@ -989,12 +991,12 @@ const INK_RANGE: Record<string, [number, number] | null> = {
 // valor medido a 16 px → alvo. Desenho novo entra conforme ou não entra, nunca aqui.
 const DEBT_INK = new Set([
   "swatch", // 125,3 → teto 107,3 de annotate
-  "home", // 103,5 → teto 65,3 de nav
-  "more", // 12,8 → piso 21,8 de nav
-  "panel-left", // 72,2 → teto 65,3 de nav
-  "panel-right", // 72,1 → teto 65,3 de nav
-  "external-link", // 69,3 → teto 65,3 de nav
-  "more-vertical", // 13,2 → piso 21,8 de nav
+  "home", // 103,5 → alvo pendente: amostra insuficiente da categoria comando
+  "more", // 12,8 → alvo pendente: amostra insuficiente do balde overflow
+  "panel-left", // 72,2 → teto 65,6 de nav-directional
+  "panel-right", // 72,1 → teto 65,6 de nav-directional
+  "external-link", // 69,3 → alvo pendente: amostra insuficiente da categoria comando
+  "more-vertical", // 13,2 → alvo pendente: amostra insuficiente do balde overflow
   "page-rotate", // 41,5 → piso 53,0 de page
   "page-crop", // 47,2 → piso 53,0 de page
 ]);
@@ -1173,11 +1175,18 @@ function main(): void {
   console.log(
     `envelope mediano ${envelope[0].toFixed(2)} × ${envelope[1].toFixed(2)} (Phosphor fill p50 13,0 × 12,5)`,
   );
-  for (const n of DEBT_INK) if (!debtInk.includes(n)) errs.push(`${n}: na DEBT_INK mas já passa — remova da lista`);
+  // Dívida cuja categoria ainda não tem faixa continua listada: sem régua não há
+  // "já passa", e apagar a linha seria apagar o que falta medir.
+  for (const n of DEBT_INK) {
+    const rg = INK_RANGE[known.get(n)?.category ?? ""];
+    if (rg && !debtInk.includes(n)) errs.push(`${n}: na DEBT_INK mas já passa — remova da lista`);
+  }
   for (const n of DEBT_BAND) if (!debtBand.includes(n)) errs.push(`${n}: na DEBT_BAND mas já passa — remova da lista`);
-  if (debtInk.length || debtBand.length) {
+  const debtPending = [...DEBT_INK].filter((n) => !INK_RANGE[known.get(n)?.category ?? ""]);
+  if (debtInk.length || debtBand.length || debtPending.length) {
     console.log(`
-dívida aberta: ${debtInk.length} de tinta, ${debtBand.length} de vão`);
+dívida aberta: ${debtInk.length} de tinta, ${debtBand.length} de vão` +
+      (debtPending.length ? ` · ${debtPending.length} sem alvo: ${debtPending.join(", ")}` : ""));
   }
   if (nearEdge.length) {
     console.log(`
