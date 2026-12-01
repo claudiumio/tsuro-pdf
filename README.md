@@ -71,6 +71,8 @@ No builds for Intel Macs or Linux yet.
 
 **First launch on Windows.** If SmartScreen appears: More info → Run anyway.
 
+**Code signing policy.** Who signs a release, how it is approved, and what a signature does and does not guarantee: [docs/code-signing.md](docs/code-signing.md).
+
 ## Shortcuts
 
 `Cmd` on macOS, `Ctrl` elsewhere unless noted. Plain keys are ignored while a text field has focus.
