@@ -985,6 +985,11 @@ const ENVELOPE_MIN: [number, number] = [12.5, 12.0];
  * 1,5 vale para desenho novo; os que já existiam ficam em `MARGIN_LEGACY` com o
  * valor que a régua antiga lhes deu, e a auditoria reprova a lista se um deles
  * passar a passar.
+ *
+ * Quem garante o piso é o encaixe, não uma recusa: o `at()` prende a coordenada
+ * em [piso, 16 − piso]. Então um desenho que pedia 1,4 sai em 1,5, e o que a
+ * auditoria faz é **nomear** quem foi empurrado — o silêncio do encaixe seria a
+ * régua mentindo sobre o que fez.
  */
 const MARGIN_MIN = 1.5;
 /** Nomes medidos abaixo de 1,5 em 01/12/2026 (piso 1,0 da régua anterior). */
@@ -1072,7 +1077,7 @@ function box(facets: Facet[]): { x0: number; y0: number; x1: number; y1: number 
   return { x0, y0, x1, y1 };
 }
 
-function fitToField(facets: Facet[], floor: number): Facet[] {
+function fitToField(facets: Facet[], floor: number): { facets: Facet[]; held: boolean } {
   const b = box(facets);
   const room = 8 - floor;
   const margin = Math.min(
@@ -1082,16 +1087,27 @@ function fitToField(facets: Facet[], floor: number): Facet[] {
     room / Math.max(b.y1 - 8, 0.01),
   );
   const s = Math.min(ENVELOPE[0] / (b.x1 - b.x0), ENVELOPE[1] / (b.y1 - b.y0), margin);
-  const at = (v: number) => {  // cresce e volta para a grade 0,2
+  let held = false;
+  const at = (v: number) => {  // cresce e volta para a grade 0,2 — e o piso ganha da grade
     const snapped = Math.round((8 + (v - 8) * s) * 5) / 5;
-    return Math.min(16 - floor, Math.max(floor, snapped));
+    const bounded = Math.min(16 - floor, Math.max(floor, snapped));
+    if (bounded !== snapped) held = true;
+    return bounded;
   };
   const scale = (pts: Pt[]): Pt[] => pts.map(([x, y]) => [at(x), at(y)]);
-  return facets.map((f) => ({ tone: f.tone, pts: scale(f.pts), holes: f.holes?.map(scale) }));
+  return {
+    facets: facets.map((f) => ({ tone: f.tone, pts: scale(f.pts), holes: f.holes?.map(scale) })),
+    held,
+  };
 }
 
+/** Desenhos novos que pediram menos que o piso e saíram prensados nele. */
+const MARGIN_HELD: string[] = [];
 for (const name of Object.keys(ICONS)) {
-  ICONS[name] = fitToField(ICONS[name], MARGIN_LEGACY.has(name) ? 1 : MARGIN_MIN);
+  const floor = MARGIN_LEGACY.has(name) ? 1 : MARGIN_MIN;
+  const fitted = fitToField(ICONS[name], floor);
+  ICONS[name] = fitted.facets;
+  if (fitted.held && !MARGIN_LEGACY.has(name)) MARGIN_HELD.push(name);
 }
 
 // ---------------------------------------------------------------- escrita
@@ -1139,11 +1155,7 @@ function main(): void {
     }
     const b = box(facets);
     const margin = Math.min(b.x0, b.y0, 16 - b.x1, 16 - b.y1);
-    if (MARGIN_LEGACY.has(name)) {
-      if (margin >= MARGIN_MIN - 0.05) legacyMarginStale.push(name);
-    } else if (margin < MARGIN_MIN - 0.05) {
-      errs.push(`${name}: margem ${margin.toFixed(1)} abaixo do piso ${MARGIN_MIN} até a borda do envelope`);
-    }
+    if (MARGIN_LEGACY.has(name) && margin >= MARGIN_MIN - 0.05) legacyMarginStale.push(name);
     boxes.push({ w: b.x1 - b.x0, h: b.y1 - b.y0 });
     metrics.push({ name, m, b });
     const source = svg(name, entry?.category ?? "?", facets);
@@ -1236,6 +1248,10 @@ function main(): void {
     console.log(
       `\nmargem externa: piso ${MARGIN_MIN} para desenho novo · ${MARGIN_LEGACY.size} nomes no piso 1,0 anterior`,
     );
+  }
+  if (MARGIN_HELD.length) {
+    console.log(`\nno piso e prensados nele (${MARGIN_HELD.length}):`);
+    for (const n of MARGIN_HELD) console.log(`  ${n}`);
   }
   const debtPending = [...DEBT_INK].filter((n) => !INK_RANGE[known.get(n)?.category ?? ""]);
   if (debtInk.length || debtBand.length || debtPending.length) {
