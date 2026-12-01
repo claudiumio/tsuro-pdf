@@ -43,9 +43,11 @@ Rust edition 2021, stable toolchain (`rust-toolchain.toml`). Viewer: `iced 0.13`
 - `crates/tsuro/src/kiri.rs` — Kiri tokens + chrome styles (`Theme`, `Tokens`, `CheckSeverity`, `worst_check_color`); icons Ori in `assets/icons/ori/`
 - `crates/tsuro/assets/fonts/` — Inter Regular/Medium/SemiBold/Bold + OFL.txt
 - `docs/design/01-fundacao-visual.md` — escala tipográfica, papéis de cor, espaçamento, raios, sombras e spec de cada componente (base macOS, paridade Windows/Linux); fonte dos tokens do `kiri.rs`
+- `docs/design/04-bancada-visual.md` — como provar uma mudança de UI por número, sem olho (receita do `scripts/verify-toolbar.ts`)
 - `crates/tsuro/src/prefs.rs` — `theme=dark|light` prefs file (mirrors `recents_file()` pattern)
 - `crates/tsuro-sign/` — PDF + CMS signature engine (`SigError`, `CertificateInfo`)
 - `scripts/install-tsuro.ts` — instalador Bun (não entra no `.app`)
+- `scripts/verify-toolbar.ts` — bancada visual: `--shot` recorta a área cliente do app, `--diff` conta e localiza pixels, `--probe` lê cor por ponto; ver `docs/design/04-bancada-visual.md`
 - `.github/workflows/pr.yml` — `cargo test` on pull_request
 - `.github/workflows/review.yml` — rustfmt --check and clippy on pull_request
 - `.github/workflows/issues.yml` — triage labels on issues
