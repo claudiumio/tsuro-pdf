@@ -226,6 +226,28 @@ fn segmented_section(t: Tokens) -> Element<'static, Msg> {
         .view(),
     )
     .width(Length::Fixed(248.0));
+    // O seletor de tema do menu: três ícones sem rótulo, a palavra no tooltip.
+    let theme = container(
+        segmented::segmented(
+            t,
+            segmented::Variant::Track,
+            vec![
+                segmented::Item::icon("system")
+                    .selected(true)
+                    .tooltip("Sistema")
+                    .on_press(Msg::Nope),
+                segmented::Item::icon("sun")
+                    .tooltip("Claro")
+                    .on_press(Msg::Nope),
+                segmented::Item::icon("moon")
+                    .tooltip("Escuro")
+                    .on_press(Msg::Nope),
+            ],
+        )
+        .width(segmented::Width::Fill)
+        .view(),
+    )
+    .width(Length::Fixed(248.0));
     let sheet = segmented::segmented(
         t,
         segmented::Variant::Sheet,
@@ -271,9 +293,10 @@ fn segmented_section(t: Tokens) -> Element<'static, Msg> {
     .view();
     section(
         t,
-        "Segmentado · painel, folha, barra",
+        "Segmentado · painel, tema, folha, barra",
         column![
             track,
+            theme,
             row![sheet, Space::with_width(Length::Fixed(12.0)), pill].align_y(Alignment::Center),
             states
         ]
@@ -335,6 +358,11 @@ fn menu_section(t: Tokens) -> Element<'static, Msg> {
                 .selected(true)
                 .on_press(Msg::Nope)
                 .view(),
+            menu::row(t, "Foco no teclado")
+                .icon("keyboard")
+                .hint("Enter")
+                .on_press(Msg::Nope)
+                .preview(State::Focus),
             menu::row(t, "Somente leitura").icon("shield").view(),
             menu::row(t, "Recente.pdf")
                 .hint("ontem")
@@ -351,7 +379,7 @@ fn menu_section(t: Tokens) -> Element<'static, Msg> {
         "Linha de menu · 24, raio 8",
         column![
             card,
-            text("hover · selecionado · desabilitado · recente (recuado)")
+            text("hover · selecionado · foco · desabilitado · recente (recuado)")
                 .size(10)
                 .color(t.faint)
         ]

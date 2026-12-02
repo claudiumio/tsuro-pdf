@@ -1204,10 +1204,14 @@ fn menu_recent(
 
 /// Sistema/Claro/Escuro num segmentado (o "Device/iPad" da referência): o
 /// controle do Kiri no trilho do menu, com o vigente em pílula.
+/// O ícone carrega a palavra no tooltip: sem rótulo o
+/// segmentado economiza 3 × ~40 px de texto, mas "sistema" não tem desenho
+/// óbvio, então a dica é o que mantém o significado.
 fn menu_theme(t: Tokens, pref: ThemePref) -> Element<'static, Message> {
-    let item = |label: &str, value: ThemePref| {
-        SegmentItem::text(label)
+    let item = |icon: &'static str, label: &'static str, value: ThemePref| {
+        SegmentItem::icon(icon)
             .selected(pref == value)
+            .tooltip(label)
             .on_press(Message::SetTheme(value))
     };
     container(
@@ -1215,9 +1219,13 @@ fn menu_theme(t: Tokens, pref: ThemePref) -> Element<'static, Message> {
             t,
             SegVariant::Track,
             vec![
-                item(t.lang.pick("Sistema", "System"), ThemePref::System),
-                item(t.lang.pick("Claro", "Light"), ThemePref::Light),
-                item(t.lang.pick("Escuro", "Dark"), ThemePref::Dark),
+                item(
+                    "system",
+                    t.lang.pick("Sistema", "System"),
+                    ThemePref::System,
+                ),
+                item("sun", t.lang.pick("Claro", "Light"), ThemePref::Light),
+                item("moon", t.lang.pick("Escuro", "Dark"), ThemePref::Dark),
             ],
         )
         .width(SegWidth::Fill)
@@ -6376,8 +6384,9 @@ mod tests {
     }
 
     /// Inventário das dicas: cada uma pendura o alvo no `ui::tooltip`, e nenhum
-    /// sítio volta a montar a pílula à mão. São 29 — 23 aqui e 6 nos itens de
-    /// segmentado (pager 2, zoom 4), onde quem pendura é o componente dono.
+    /// sítio volta a montar a pílula à mão. São 30 — 22 aqui e 8 nos itens de
+    /// segmentado (pager 2, zoom 4, tema 3), onde quem pendura é o componente
+    /// dono.
     #[test]
     fn every_dica_hangs_from_the_ui_tooltip_family() {
         const VIEW: &str = include_str!("view.rs");
@@ -6402,8 +6411,8 @@ mod tests {
         );
         assert_eq!(
             VIEW.matches(item).count(),
-            7,
-            "dicas de item de segmentado: pager 2, zoom 4 e o `seg` da barra da seleção, que estampa os quatro ícones"
+            8,
+            "dicas de item de segmentado: pager 2, zoom 4, o `seg` da barra da seleção (quatro ícones) e o seletor de tema (três)"
         );
     }
 }

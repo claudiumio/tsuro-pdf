@@ -946,6 +946,17 @@ const crescent = (dx: number): Pt[] =>
   [...arc(8, 8, 6.2, 57, 303, 8), ...arc(11.4, 8, 5.2, 270, 90, 6)].map(([x, y]) => [x + dx, y] as Pt);
 ICONS["moon"] = [poly(2, ...crescent(1.2)), poly(1, ...crescent(0))];
 
+/** Sistema: a tela na sombra com o vão escavado, o pé na luz. */
+ICONS["system"] = [
+  holed(
+    2,
+    [[2, 2.4], [14, 2.4], [14, 11.6], [2, 11.6]],
+    [[4, 4.4], [12, 4.4], [12, 9.6], [4, 9.6]],
+  ),
+  rect(1, 6.4, 11.6, 9.6, 12.9),
+  rect(1, 4.6, 12.9, 11.4, 14.2),
+];
+
 /** Compartilhar: três nós na luz, as duas dobras na sombra. */
 ICONS["share"] = [
   band(2, [[3.6, 8], [12.2, 3.8]], 0.7, -0.7),

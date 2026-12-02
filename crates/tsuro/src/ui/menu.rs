@@ -163,7 +163,10 @@ impl<'a, M: Clone + 'static> MenuRow<'a, M> {
         let disabled =
             matches!(forced, Some(State::Disabled)) || (forced.is_none() && on_press.is_none());
         let ink = row_ink(tokens, tone, disabled);
-        let mut content = Row::new().spacing(spec.gap).align_y(Alignment::Center);
+        let mut content = Row::new()
+            .spacing(spec.gap)
+            .align_y(Alignment::Center)
+            .height(Length::Fill);
         if let Some(icon) = icon {
             content = content.push(kiri::ori_icon(icon, spec.icon, ink));
         }

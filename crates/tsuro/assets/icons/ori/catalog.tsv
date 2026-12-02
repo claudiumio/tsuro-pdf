@@ -162,5 +162,6 @@ help               action          drawn
 keyboard           action          drawn
 sun                action          drawn
 moon               action          drawn
+system             action          drawn
 share              action          drawn
 flag               action          drawn
