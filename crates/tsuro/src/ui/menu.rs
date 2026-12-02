@@ -32,7 +32,7 @@ pub struct Spec {
 pub fn spec() -> Spec {
     let padding = Padding::from([0.0, 10.0]);
     Spec {
-        height: 24.0,
+        height: kiri::MENU_ITEM_HEIGHT,
         padding,
         indent: Padding {
             left: padding.left + 16.0 + 8.0,
