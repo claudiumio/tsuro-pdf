@@ -711,7 +711,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                         .on_input(Message::PageInput)
                         .on_submit(Message::PageSubmit)
                         .style(kiri::bar_input_style(t))
-                        .font(iced::Font::MONOSPACE)
+                        .font(crate::font::inter(font::Weight::Normal))
                         .size(body.size)
                         .line_height(body.line_height)
                         .align_x(Alignment::Center)
@@ -727,7 +727,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                     text(format!("/{n}"))
                         .size(body.size)
                         .line_height(body.line_height)
-                        .font(iced::Font::MONOSPACE)
+                        .font(crate::font::inter(font::Weight::Normal))
                         .color(t.muted),
                 )
                 .width(Length::Fixed(total_w))
@@ -775,7 +775,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
                         text(format!("{}%", ready.zoom_percent()))
                             .size(body.size)
                             .line_height(body.line_height)
-                            .font(iced::Font::MONOSPACE)
+                            .font(crate::font::inter(font::Weight::Normal))
                             .color(t.muted),
                     )
                     .padding(Padding::from([0, 6])),
@@ -896,7 +896,7 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
             let hint = |key: &'static str| {
                 text(key)
                     .size(10)
-                    .font(iced::Font::MONOSPACE)
+                    .font(crate::font::inter(font::Weight::Normal))
                     .color(t.muted)
             };
             // Rótulo só com janela larga (Stitch: `hidden xl:inline`, 1280px);
@@ -1153,7 +1153,7 @@ fn recent_label(path: &std::path::Path) -> String {
     middle_truncate(&full, 30)
 }
 
-/// Linha de ação do menu: ícone de 16, gap 8, rótulo 13 e o atalho em 12 à
+/// Linha de ação do menu: ícone de 16, gap 8, rótulo 12 e o atalho em 12 à
 /// direita. Sem ícone a linha recua até o rótulo das demais (filho de
 /// submenu); sem mensagem nasce morta, em `faint` e sem cursor.
 fn menu_row(t: Tokens, cmd: MenuCommand, focus: bool) -> Element<'static, Message> {
@@ -1169,16 +1169,16 @@ fn menu_row(t: Tokens, cmd: MenuCommand, focus: bool) -> Element<'static, Messag
     } else {
         t.faint
     };
-    let body = kiri::text_style(kiri::TextKind::Body, false);
+    let style = kiri::menu_text_style();
     let mut content = row![].spacing(8).align_y(Alignment::Center);
     if let Some(icon) = cmd.icon {
         content = content.push(kiri::ori_icon(icon, 16.0, ink));
     }
     content = content.push(
         text(cmd.label)
-            .size(body.size)
-            .line_height(body.line_height)
-            .font(crate::font::inter(font::Weight::Medium))
+            .size(style.size)
+            .line_height(style.line_height)
+            .font(style.font())
             .color(ink)
             .wrapping(text::Wrapping::None),
     );
@@ -1186,7 +1186,14 @@ fn menu_row(t: Tokens, cmd: MenuCommand, focus: bool) -> Element<'static, Messag
     if let Some(hint) = cmd.message.as_ref().and_then(crate::session::shortcut_hint) {
         // `muted`, não `faint`: no cartão claro o `faint` dá 1,84:1 e o atalho
         // some junto com o papel de desabilitado. Medido em 3,95:1 aqui.
-        content = content.push(text(hint).size(12).color(t.muted));
+        let hint_style = kiri::menu_shortcut_style();
+        content = content.push(
+            text(hint)
+                .size(hint_style.size)
+                .line_height(hint_style.line_height)
+                .font(hint_style.font())
+                .color(t.muted),
+        );
     }
     button(content)
         .width(Length::Fill)
@@ -1200,7 +1207,7 @@ fn menu_row(t: Tokens, cmd: MenuCommand, focus: bool) -> Element<'static, Messag
 /// Sub-trigger Recentes: a linha abre e fecha a lista, e o chevron à direita
 /// diz em que estado ela está (padrão `DropdownMenuSubTrigger`).
 fn menu_recents(t: Tokens, open: bool, focus: bool) -> Element<'static, Message> {
-    let body = kiri::text_style(kiri::TextKind::Body, false);
+    let style = kiri::menu_text_style();
     let content = row![
         kiri::ori_icon(
             "recent",
@@ -1208,9 +1215,9 @@ fn menu_recents(t: Tokens, open: bool, focus: bool) -> Element<'static, Message>
             kiri::menu_row_ink(t, kiri::MenuTone::Normal)
         ),
         text(t.lang.pick("Recentes", "Recent"))
-            .size(body.size)
-            .line_height(body.line_height)
-            .font(crate::font::inter(font::Weight::Medium))
+            .size(style.size)
+            .line_height(style.line_height)
+            .font(style.font())
             .color(t.ink)
             .wrapping(text::Wrapping::None),
         Space::with_width(Length::Fill),
@@ -1245,13 +1252,13 @@ fn menu_recent(
     path: &std::path::Path,
     focus: bool,
 ) -> Element<'static, Message> {
-    let body = kiri::text_style(kiri::TextKind::Body, false);
+    let style = kiri::menu_text_style();
     button(
         row![
             text(label)
-                .size(body.size)
-                .line_height(body.line_height)
-                .font(crate::font::inter(font::Weight::Medium))
+                .size(style.size)
+                .line_height(style.line_height)
+                .font(style.font())
                 .color(t.ink)
                 .wrapping(text::Wrapping::None),
             Space::with_width(Length::Fill),
@@ -4726,7 +4733,7 @@ fn thumbs_tab(ready: &Ready, t: Tokens) -> Element<'_, Message> {
                             .style(kiri::panel_thumb_style(t, active)),
                         text(format!("{}", i + 1))
                             .size(10)
-                            .font(iced::Font::MONOSPACE)
+                            .font(crate::font::inter(font::Weight::Normal))
                             .color(if active { t.accent } else { t.muted }),
                     ]
                     .spacing(4)
@@ -5966,8 +5973,10 @@ fn failed<'a>(source: &'a OpenSource, message: &'a str, t: Tokens) -> Element<'a
 /// total `/N`. As duas crescem com o número de dígitos do documento, então o
 /// par fica centrado e com o mesmo peso visual em 2 ou em 900 páginas.
 fn pager_widths(pages: u32) -> (f32, f32) {
-    // Um dígito mono na escala do corpo (13 px) mede cerca de 8 px.
-    const DIGIT: f32 = 8.0;
+    // Dígito mais largo da Inter na escala do corpo (13 px): 1323/2048 em ≈
+    // 8,4 px. A Inter é proporcional, então a reserva usa o maior dígito para
+    // o par "N / M" não pular quando o número muda.
+    const DIGIT: f32 = 8.4;
     let digits = pages.to_string().len();
     // O campo aceita digitar até o número de dígitos do documento, com um
     // mínimo de dois para o texto não encostar na borda.
@@ -6215,10 +6224,14 @@ mod tests {
 
     #[test]
     fn pager_widths_fit_the_document_page_count() {
-        // Dois dígitos no campo e "/2" no total.
-        assert_eq!(pager_widths(2), (28.0, 22.0));
+        // Dois dígitos no campo e "/2" no total, reservando o dígito mais largo
+        // da Inter (8,4 px a 13 px).
+        let w = |pages: u32| pager_widths(pages);
+        assert!((w(2).0 - 28.8).abs() < 0.01, "{:?}", w(2));
+        assert!((w(2).1 - 22.8).abs() < 0.01, "{:?}", w(2));
         // Documento de três dígitos: o par cresce junto.
-        assert_eq!(pager_widths(120), (36.0, 38.0));
+        assert!((w(120).0 - 37.2).abs() < 0.01, "{:?}", w(120));
+        assert!((w(120).1 - 39.6).abs() < 0.01, "{:?}", w(120));
         assert!(pager_widths(900).1 > pager_widths(9).1);
         assert!(pager_widths(900).0 >= pager_widths(9).0);
     }

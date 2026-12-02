@@ -152,6 +152,33 @@ mod tests {
         assert!(uncovered.is_empty(), "no embedded face for {uncovered:?}");
     }
 
+    /// O chrome nunca pede outra família: o `default_font` é Inter, mas um
+    /// `Font::MONOSPACE` ou `Font::DEFAULT` escrito à mão trocaria a fonte num
+    /// ponto só, e a barra passaria a ter duas famílias. Fora do escopo deste
+    /// teste: este arquivo, que monta o `Font` da Inter a partir de
+    /// `Font::DEFAULT`.
+    #[test]
+    fn chrome_text_never_leaves_inter() {
+        for (name, source) in [
+            ("view.rs", include_str!("view.rs")),
+            ("kiri.rs", include_str!("kiri.rs")),
+            ("ui/button.rs", include_str!("ui/button.rs")),
+            ("ui/field.rs", include_str!("ui/field.rs")),
+            ("ui/menu.rs", include_str!("ui/menu.rs")),
+            ("ui/segmented.rs", include_str!("ui/segmented.rs")),
+            ("ui/tooltip.rs", include_str!("ui/tooltip.rs")),
+        ] {
+            for (index, line) in source.lines().enumerate() {
+                let code = line.split("//").next().unwrap_or("");
+                assert!(
+                    !code.contains("Font::MONOSPACE") && !code.contains("Font::DEFAULT"),
+                    "{name}:{} pede uma família que não é a Inter",
+                    index + 1
+                );
+            }
+        }
+    }
+
     /// True when any `cmap` subtable maps `cp` to a glyph.
     fn covers(bytes: &[u8], cp: u32) -> bool {
         let mut cmap_off = 0usize;

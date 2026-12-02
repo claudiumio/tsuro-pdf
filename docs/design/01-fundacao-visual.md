@@ -27,6 +27,7 @@ SF Pro não pode ser embarcada `[HIG]` e não pode ir para Windows/Linux (licen�
 - Piso de 10 pt, padrão 13 pt `[HIG]`. Hoje o app usa 10, 11, 12, 13, 14 e 16 soltos, sem par tamanho/peso.
 - Não usar peso abaixo de Regular `[HIG]`. Sem caixa alta em rótulo de seção (o sistema atual usa capitalização de título).
 - Tracking da SF não se aplica à Inter `[INF]`: copiamos tamanho e entrelinha, não o tracking.
+- **Tamanho óptico `[medido]`:** a escala acima é da SF Pro. A Inter tem x-height de 0,546 em contra 0,508, então 13 px de Inter medem como 14 px da SF. Para bater o tamanho da referência, a superfície desce uma casa em vez de trocar de fonte: o menu ⋯ usa 12/15.
 
 ## 3. Cor
 
@@ -107,9 +108,9 @@ Papéis semânticos, não nomes de cor `[HIG]`. Valores do kit `[kit]`.
 
 ### Menu
 - Contêiner: raio **12**, padding 16/6, vidro #E6E6E6 55% (claro) / #5A5A5A 50% (escuro) `[kit]`; sem vidro real, usamos superfície elevada opaca.
-- Item: **24** de altura, gap 8, rótulo 13/16 w500, atalho 13/16 terciário `[kit]`.
+- Item: **24** de altura, gap 8, rótulo 12/15 w500 (uma casa abaixo do Body pelo x-height da Inter), atalho 12/15 w400 em `label_2` `[kit]`.
 - Hover: fundo de acento com **raio 8**, ocupando a largura toda `[kit]`.
-- Separador: 11 de altura com linha de 1 px; cabeçalho de grupo 13/16 w700 secundário.
+- Separador: 11 de altura com linha de 1 px; cabeçalho de grupo 12/15 w500 em `label_2`, sem caixa alta.
 - Itens indisponíveis: esmaecidos no menu de barra, **escondidos** no menu de contexto `[HIG]`.
 
 ### Popover, tooltip, rolagem, progresso
