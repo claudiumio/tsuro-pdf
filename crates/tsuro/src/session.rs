@@ -2544,8 +2544,11 @@ pub struct Ready {
     /// aberto — `menu_cursor()` é a leitura, para nenhum caminho que fecha o
     /// menu precisar lembrar de zerar.
     pub menu_at: Option<usize>,
-    /// O ⋯ devolveu o foco ao fechar pelo Esc (anel no botão) até o próximo
-    /// gesto — o iced não dá foco a botão, então o anel vem daqui.
+    /// O ⋯ é o dono do teclado: o anel no botão vale da abertura do menu (o
+    /// clique ou a tecla que abriu) até o Esc que fecha, e some no gesto
+    /// seguinte que não é do menu. Abrir já acende porque o menu não tem anel
+    /// próprio fora da linha do cursor — sem isso, abrir por teclado não
+    /// mostraria onde o foco estava.
     pub dots_focus: bool,
     /// Cartão Sobre aberto (Ajuda). Fecha no fundo, no botão e no Esc.
     pub about_open: bool,

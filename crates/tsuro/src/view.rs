@@ -864,8 +864,8 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
         if let Some(badge) = update_badge(t, &session.settings().update) {
             right = right.push(badge);
         }
-        // O anel de foco vem do estado (`dots_focus`): o Esc que fecha o ⋯
-        // devolve o foco ao botão que o abriu.
+        // O anel de foco vem do estado (`dots_focus`): aceso da abertura até
+        // o Esc que fecha, nunca do próprio botão.
         right = right.push(tip(
             t,
             crate::ui::button::bar(t, "more")

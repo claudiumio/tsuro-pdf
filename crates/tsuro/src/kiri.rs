@@ -1018,24 +1018,38 @@ pub fn menu_group_label(
             .size(style.size)
             .line_height(style.line_height)
             .font(style.font())
-            .color(tokens.muted),
+            .color(menu_group_ink(tokens)),
     )
     .padding([4, 10])
     .into()
 }
 
+/// Cor do cabeçalho de grupo: `muted`, o mesmo papel do `section_title`.
+pub fn menu_group_ink(tokens: Tokens) -> Color {
+    tokens.muted
+}
+
+/// Altura pintada do fio e o respiro em cima e embaixo. O fundo pinta só
+/// `MENU_RULE_H`: no container de fora ele cobriria a caixa inteira e o fio
+/// viraria um retângulo de 9 px.
+pub const MENU_RULE_H: f32 = 1.0;
+pub const MENU_RULE_GAP: f32 = 4.0;
+
 /// Fio entre grupos do menu ⋯ (padrão shadcn `DropdownMenuSeparator`): 1 px
 /// em `line`, 4 de respiro em cima e embaixo, sem sangrar até a borda.
 pub fn menu_separator(tokens: Tokens) -> iced::Element<'static, crate::session::Message> {
-    container(Space::with_height(Length::Fixed(1.0)))
-        .width(Length::Fill)
-        .height(Length::Fixed(9.0))
-        .padding([4, 10])
-        .style(move |_| container::Style {
-            background: Some(Background::Color(tokens.line)),
-            ..container::Style::default()
-        })
-        .into()
+    container(
+        container(Space::with_height(Length::Fixed(MENU_RULE_H)))
+            .width(Length::Fill)
+            .height(Length::Fixed(MENU_RULE_H))
+            .style(move |_| container::Style {
+                background: Some(Background::Color(tokens.line)),
+                ..container::Style::default()
+            }),
+    )
+    .width(Length::Fill)
+    .padding([MENU_RULE_GAP, 10.0])
+    .into()
 }
 
 /// Cartão de recente (empty state): fundo `elevated`, raio 8, padding no uso.
@@ -1861,7 +1875,19 @@ mod tests {
         }
     }
 
-    /// O cabeçalho de grupo é o `Section` do spec §2 em `faint` — 11/14 w700.
+    /// O fio pinta só `MENU_RULE_H`: dentro da caixa de 9 px ele virava uma
+    /// faixa de 9 px na cor `line`, não um fio.
+    #[test]
+    fn menu_separator_paints_one_pixel_inside_the_gap() {
+        assert_eq!(MENU_RULE_H, 1.0);
+        assert_eq!(MENU_RULE_H + 2.0 * MENU_RULE_GAP, 9.0);
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = Tokens::for_theme(theme, Lang::Pt);
+            assert_eq!(menu_group_ink(t), t.muted);
+        }
+    }
+
+    /// O cabeçalho de grupo é o `Section` do spec §2 em `muted` — 11/14 w700.
     #[test]
     fn menu_group_label_is_the_section_style() {
         let style = text_style(TextKind::Section, false);
@@ -1869,6 +1895,10 @@ mod tests {
             (style.size, style.line_height.0, style.weight),
             (11.0, 14.0, 700)
         );
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = Tokens::for_theme(theme, Lang::Pt);
+            assert_ne!(menu_group_ink(t), t.faint);
+        }
     }
 
     #[test]
