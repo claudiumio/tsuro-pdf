@@ -310,11 +310,11 @@ impl Roles {
             },
             Theme::Light => Self {
                 label: hex(0x26, 0x26, 0x26),              // #000 85% over #FFF
-                label_2: hex(0x80, 0x80, 0x80),            // #000 50%
-                label_3: hex(0xbf, 0xbf, 0xbf),            // #000 25%
-                fill_1: hex(0xe6, 0xe6, 0xe6),             // #000 10%
-                fill_3: hex(0xf2, 0xf2, 0xf2),             // #000 5%
-                separator: hex(0xc6, 0xc6, 0xc8),          // #3C3C43 29%
+                label_2: hex(0x6b, 0x6b, 0x6b), // #000 58% over #FFF: 4,5:1 on every solid light surface
+                label_3: hex(0xbf, 0xbf, 0xbf), // #000 25%
+                fill_1: hex(0xe6, 0xe6, 0xe6),  // #000 10%
+                fill_3: hex(0xf2, 0xf2, 0xf2),  // #000 5%
+                separator: hex(0xc6, 0xc6, 0xc8), // #3C3C43 29%
                 separator_elevated: hex(0xc6, 0xc6, 0xc8), // elevated is white: same value
                 window_bg: Color::WHITE,
                 under_page: hex(0xef, 0xef, 0xed),
@@ -1580,6 +1580,24 @@ pub fn panel_card_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::S
 mod tests {
     use super::*;
 
+    /// WCAG relative luminance of an sRGB color, and the contrast ratio
+    /// between two luminances. Shared by the contrast tests.
+    fn linear(v: f32) -> f32 {
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    }
+
+    fn luminance(c: Color) -> f32 {
+        0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+    }
+
+    fn ratio(a: f32, b: f32) -> f32 {
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
     #[test]
     fn platform_metrics_follow_the_spec_table() {
         let mac = Metrics::for_platform(Platform::MacOs);
@@ -1785,19 +1803,6 @@ mod tests {
     /// contra o papel e contra o trilho nos dois temas.
     #[test]
     fn mark_palette_stays_pastel_on_paper_and_readable_as_stroke() {
-        fn linear(v: f32) -> f32 {
-            if v <= 0.04045 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        }
-        fn luminance(c: Color) -> f32 {
-            0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
-        }
-        fn ratio(a: f32, b: f32) -> f32 {
-            (a.max(b) + 0.05) / (a.min(b) + 0.05)
-        }
         // Multiply em RGB de device, componente a componente, como o Pdfium e
         // o Acrobat pintam `/BM /Multiply`.
         let multiply =
@@ -2038,7 +2043,7 @@ mod tests {
 
         let l = Roles::for_theme(Theme::Light);
         assert_eq!(l.label, hex(0x26, 0x26, 0x26));
-        assert_eq!(l.label_2, hex(0x80, 0x80, 0x80));
+        assert_eq!(l.label_2, hex(0x6b, 0x6b, 0x6b));
         assert_eq!(l.label_3, hex(0xbf, 0xbf, 0xbf));
         assert_eq!(l.fill_1, hex(0xe6, 0xe6, 0xe6));
         assert_eq!(l.fill_3, hex(0xf2, 0xf2, 0xf2));
@@ -2055,6 +2060,26 @@ mod tests {
         // no-op for the accent.
         assert_eq!(d.accent, Tokens::for_theme(Theme::Dark, Lang::Pt).accent);
         assert_eq!(l.accent, Tokens::for_theme(Theme::Light, Lang::Pt).accent);
+    }
+
+    /// O `label_2` claro precisa de 4,5:1 nos fundos neutros em que o texto
+    /// secundário senta: janela, cartão, painel, trilho e mesa. O valor do kit
+    /// (#000 50%, #808080) media 3,95:1 no branco e 3,43:1 na mesa.
+    #[test]
+    fn secondary_text_clears_contrast_on_light_surfaces() {
+        let light = Roles::for_theme(Theme::Light);
+        for surface in [
+            light.window_bg,
+            light.elevated,
+            light.panel,
+            light.rail,
+            light.under_page,
+        ] {
+            let on = ratio(luminance(light.label_2), luminance(surface));
+            assert!(on >= 4.5, "label_2 sobre {surface:?}: {on:.2}:1");
+        }
+        // `sumi_2` fica de fora: o rodapé do Início senta sobre a arte de tinta
+        // com véu de 88%, então o fundo varia e o token sozinho não garante.
     }
 
     #[test]
