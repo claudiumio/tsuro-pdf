@@ -3620,6 +3620,7 @@ impl Session {
                     &message,
                     Message::PanelKey(_) | Message::MenuLetter(_) | Message::ToggleOverflow
                 )
+                && !the_app_sent_it(&message)
             {
                 tabs.dots_focus = false;
             }
@@ -6774,6 +6775,10 @@ fn menu_event(event: Event, status: event::Status, id: window::Id) -> Option<Mes
 
 /// Letra solta com o ⋯ aberto: `MenuLetter` para o cursor do menu pular.
 /// Tudo com modificador continua indo para o atalho (⌘P e afins).
+///
+/// Sem guarda de "um caractere só": a composição de IME entrega a palavra
+/// inteira e a guarda mudaria o comportamento; sobra a primeira letra, que
+/// quando não acha linha nenhuma não aciona nada.
 fn menu_letter(
     key: &Key,
     modifiers: keyboard::Modifiers,
@@ -6799,6 +6804,22 @@ fn event_with_cursor(event: Event, status: event::Status, id: window::Id) -> Opt
         Event::Mouse(mouse::Event::CursorMoved { .. }) => Some(Message::HudWake),
         other => window_event(other, status, id),
     }
+}
+
+/// Mensagens que o app manda para si mesmo: os tiques dos relógios e o DPR que
+/// a janela informa. Nenhuma é gesto do usuário, então nenhuma apaga o anel de
+/// foco do ⋯ — sem isso, redimensionar a janela matava o anel sem ninguém
+/// tocar em nada.
+fn the_app_sent_it(message: &Message) -> bool {
+    matches!(
+        message,
+        Message::WindowScale(_)
+            | Message::LoadingTick
+            | Message::FileTick
+            | Message::HudTick
+            | Message::PrintSendingTick
+            | Message::CheckpointDue { .. }
+    )
 }
 
 /// Mensagens que agem no documento ativo (navegar, zoom, busca, marcar,
@@ -15982,7 +16003,14 @@ mod tests {
         assert!(!active_ready(&session).overflow_open);
         assert!(active_ready(&session).dots_focus);
         assert_eq!(active_ready(&session).menu_cursor(), None);
+        // Redimensionar não é gesto do usuário: o anel fica.
+        apply(&mut session, Message::WindowScale(1.0));
+        assert!(active_ready(&session).dots_focus);
+        // Um tique de relógio também não é.
         apply(&mut session, Message::FileTick);
+        assert!(active_ready(&session).dots_focus);
+        // Gesto do usuário de verdade apaga.
+        apply(&mut session, Message::ZoomIn);
         assert!(!active_ready(&session).dots_focus);
     }
 
@@ -16018,6 +16046,38 @@ mod tests {
         assert_eq!(active_ready(&session).menu_cursor(), None);
         apply(&mut session, Message::MenuLetter(letter));
         assert_eq!(active_ready(&session).menu_cursor(), None);
+    }
+
+    /// Campo de texto focado: o iced entrega a tecla como `Captured` e ela é do
+    /// campo. O menu aberto não pode pular o cursor nem virar atalho por cima.
+    #[test]
+    fn a_typed_key_is_not_the_menus() {
+        let typed = Key::Character("f".into());
+        let plain = keyboard::Modifiers::default();
+        assert!(
+            matches!(
+                menu_letter(&typed, plain, event::Status::Ignored),
+                Some(Message::MenuLetter('f'))
+            ),
+            "ignorada é o caminho do menu"
+        );
+        assert!(
+            menu_letter(&typed, plain, event::Status::Captured).is_none(),
+            "capturada é do campo"
+        );
+
+        let down = Key::Named(Named::ArrowDown);
+        assert!(
+            matches!(
+                keyboard_message(down.clone(), plain, event::Status::Ignored),
+                Some(Message::PanelKey(PanelKey::Next))
+            ),
+            "ignorada é o caminho da lista"
+        );
+        assert!(
+            keyboard_message(down, plain, event::Status::Captured).is_none(),
+            "↓ com o campo focado anda o campo, não a lista"
+        );
     }
 
     #[test]
