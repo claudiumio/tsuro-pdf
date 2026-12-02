@@ -1035,6 +1035,15 @@ pub fn menu_group_ink(tokens: Tokens) -> Color {
 pub const MENU_RULE_H: f32 = 1.0;
 pub const MENU_RULE_GAP: f32 = 4.0;
 
+/// Cor e forma do fio: só o container interno de `MENU_RULE_H` carrega este
+/// fundo, para o fio não virar faixa.
+pub fn menu_rule_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(Background::Color(tokens.line)),
+        ..container::Style::default()
+    }
+}
+
 /// Fio entre grupos do menu ⋯ (padrão shadcn `DropdownMenuSeparator`): 1 px
 /// em `line`, 4 de respiro em cima e embaixo, sem sangrar até a borda.
 pub fn menu_separator(tokens: Tokens) -> iced::Element<'static, crate::session::Message> {
@@ -1042,10 +1051,7 @@ pub fn menu_separator(tokens: Tokens) -> iced::Element<'static, crate::session::
         container(Space::with_height(Length::Fixed(MENU_RULE_H)))
             .width(Length::Fill)
             .height(Length::Fixed(MENU_RULE_H))
-            .style(move |_| container::Style {
-                background: Some(Background::Color(tokens.line)),
-                ..container::Style::default()
-            }),
+            .style(menu_rule_style(tokens)),
     )
     .width(Length::Fill)
     .padding([MENU_RULE_GAP, 10.0])
@@ -1883,7 +1889,8 @@ mod tests {
         assert_eq!(MENU_RULE_H + 2.0 * MENU_RULE_GAP, 9.0);
         for theme in [Theme::Light, Theme::Dark] {
             let t = Tokens::for_theme(theme, Lang::Pt);
-            assert_eq!(menu_group_ink(t), t.muted);
+            let rule = menu_rule_style(t)(&iced::Theme::Light);
+            assert_eq!(rule.background, Some(Background::Color(t.line)));
         }
     }
 
