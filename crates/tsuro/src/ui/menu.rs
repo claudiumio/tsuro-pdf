@@ -57,6 +57,8 @@ fn row_tone(selected: bool, destructive: bool) -> MenuTone {
 }
 
 /// Cor do conteúdo: o tom manda, e a linha morta vai para `faint`.
+/// O destrutivo usa a tinta de texto (`danger_ink`), não o vermelho de
+/// marca: o de marca mede 3,57:1 no cartão claro.
 fn row_ink(tokens: Tokens, tone: MenuTone, disabled: bool) -> Color {
     if disabled {
         tokens.faint
@@ -246,7 +248,10 @@ mod tests {
         let tokens = Tokens::for_theme(crate::kiri::Theme::Dark, crate::i18n::Lang::Pt);
         assert_eq!(row_ink(tokens, MenuTone::Normal, false), tokens.ink);
         assert_eq!(row_ink(tokens, MenuTone::Selected, false), tokens.accent);
-        assert_eq!(row_ink(tokens, MenuTone::Destructive, false), tokens.danger);
+        assert_eq!(
+            row_ink(tokens, MenuTone::Destructive, false),
+            tokens.danger_ink
+        );
         assert_eq!(row_ink(tokens, MenuTone::Normal, true), tokens.faint);
     }
 

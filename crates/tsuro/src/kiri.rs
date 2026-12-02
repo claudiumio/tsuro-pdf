@@ -49,6 +49,10 @@ pub struct Tokens {
     pub ok: Color,
     pub warn: Color,
     pub danger: Color,
+    /// Texto destrutivo: o `danger` de marca não passa 4,5:1 como texto
+    /// (#FF383C mede 3,57:1 no cartão claro), então a tinta de texto é
+    /// escurecida por tema; marca e fundo de erro continuam em `danger`.
+    pub danger_ink: Color,
     /// Folha PDF — sempre branca, qualquer tema.
     pub page: Color,
     /// Highlight de busca.
@@ -97,6 +101,7 @@ impl Tokens {
             ok: r.green,
             warn: r.orange,
             danger: r.red,
+            danger_ink: r.red_ink,
             page: r.page,
             mark: hex(0xfd, 0xe6, 0x8a),
             mark_current: hex(0xf5, 0x9e, 0x0b),
@@ -240,6 +245,11 @@ pub struct Roles {
     /// Brand accent, Kiri teal (decision D-4 — not the kit's system blue).
     pub accent: Color,
     pub red: Color,
+    /// Tinta de texto destrutivo por tema: passa 4,5:1 no cartão, onde o
+    /// `red` de marca não passa (#FF383C mede 3,57:1 no claro; #FF4747 mede
+    /// 3,92:1 no escuro). Só tinta de texto usa este papel; fundo de erro e
+    /// marca continuam em `red`.
+    pub red_ink: Color,
     pub green: Color,
     pub orange: Color,
     /// PDF sheet — always white in both themes (declared exception, spec §3).
@@ -291,6 +301,7 @@ impl Roles {
                 under_page: hex(0x18, 0x18, 0x18),
                 accent: hex(0x4d, 0xb8, 0xb0), // D-4 teal (kit blue: #0A99FF)
                 red: hex(0xff, 0x47, 0x47),
+                red_ink: hex(0xff, 0x8f, 0x8f), // #FF4747 mede 3,92:1 no #303030
                 green: hex(0x3b, 0xdb, 0x63),
                 orange: hex(0xff, 0x9e, 0x33),
                 page: Color::WHITE,
@@ -320,6 +331,7 @@ impl Roles {
                 under_page: hex(0xef, 0xef, 0xed),
                 accent: hex(0x1f, 0x7d, 0x76), // D-4 teal (kit blue: #0078F0)
                 red: hex(0xff, 0x38, 0x3c),
+                red_ink: hex(0xc8, 0x1e, 0x1e), // #FF383C mede 3,57:1 no branco
                 green: hex(0x34, 0xc7, 0x59),
                 orange: hex(0xff, 0x8d, 0x28),
                 page: Color::WHITE,
@@ -1027,11 +1039,13 @@ pub enum MenuTone {
 }
 
 /// Cor do conteúdo da linha (ícone, rótulo e atalho herdam o papel do tom).
+/// O destrutivo usa a tinta de texto, não o vermelho de marca: o de marca
+/// (#FF383C) mede 3,57:1 no cartão claro, abaixo dos 4,5:1 do texto.
 pub fn menu_row_ink(tokens: Tokens, tone: MenuTone) -> Color {
     match tone {
         MenuTone::Normal => tokens.ink,
         MenuTone::Selected => tokens.accent,
-        MenuTone::Destructive => tokens.danger,
+        MenuTone::Destructive => tokens.danger_ink,
     }
 }
 
@@ -1889,11 +1903,11 @@ mod tests {
                 &iced::Theme::Light,
                 button::Status::Active,
             );
-            assert_eq!(destructive.text_color, t.danger);
+            assert_eq!(destructive.text_color, t.danger_ink);
             assert_eq!(
                 menu_row_ink(t, MenuTone::Destructive),
-                t.danger,
-                "ícone e atalho herdam o vermelho do rótulo"
+                t.danger_ink,
+                "ícone e atalho herdam a tinta do rótulo"
             );
 
             let focus = menu_row_style(t, MenuTone::Normal, true)(
@@ -2037,6 +2051,7 @@ mod tests {
         assert_eq!(d.under_page, hex(0x18, 0x18, 0x18));
         assert_eq!(d.accent, hex(0x4d, 0xb8, 0xb0));
         assert_eq!(d.red, hex(0xff, 0x47, 0x47));
+        assert_eq!(d.red_ink, hex(0xff, 0x8f, 0x8f));
         assert_eq!(d.green, hex(0x3b, 0xdb, 0x63));
         assert_eq!(d.orange, hex(0xff, 0x9e, 0x33));
         assert_eq!(d.page, Color::WHITE);
@@ -2052,6 +2067,7 @@ mod tests {
         assert_eq!(l.under_page, hex(0xef, 0xef, 0xed));
         assert_eq!(l.accent, hex(0x1f, 0x7d, 0x76));
         assert_eq!(l.red, hex(0xff, 0x38, 0x3c));
+        assert_eq!(l.red_ink, hex(0xc8, 0x1e, 0x1e));
         assert_eq!(l.green, hex(0x34, 0xc7, 0x59));
         assert_eq!(l.orange, hex(0xff, 0x8d, 0x28));
         assert_eq!(l.page, Color::WHITE);
@@ -2060,6 +2076,23 @@ mod tests {
         // no-op for the accent.
         assert_eq!(d.accent, Tokens::for_theme(Theme::Dark, Lang::Pt).accent);
         assert_eq!(l.accent, Tokens::for_theme(Theme::Light, Lang::Pt).accent);
+    }
+
+    /// O `danger_ink` precisa de 4,5:1 onde o texto destrutivo senta: cartão
+    /// e hover nos dois temas. O `red` de marca não passa (#FF383C mede
+    /// 3,57:1 no cartão claro; #FF4747 mede 3,92:1 no escuro).
+    #[test]
+    fn destructive_text_clears_contrast_on_menu_surfaces() {
+        let light = Roles::for_theme(Theme::Light);
+        for surface in [light.window_bg, light.elevated, light.hover] {
+            let on = ratio(luminance(light.red_ink), luminance(surface));
+            assert!(on >= 4.5, "red_ink claro sobre {surface:?}: {on:.2}:1");
+        }
+        let dark = Roles::for_theme(Theme::Dark);
+        for surface in [dark.elevated, dark.hover] {
+            let on = ratio(luminance(dark.red_ink), luminance(surface));
+            assert!(on >= 4.5, "red_ink escuro sobre {surface:?}: {on:.2}:1");
+        }
     }
 
     /// O `label_2` claro precisa de 4,5:1 nos fundos neutros em que o texto
