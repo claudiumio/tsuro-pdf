@@ -6806,19 +6806,46 @@ fn event_with_cursor(event: Event, status: event::Status, id: window::Id) -> Opt
     }
 }
 
-/// Mensagens que o app manda para si mesmo: os tiques dos relógios e o DPR que
-/// a janela informa. Nenhuma é gesto do usuário, então nenhuma apaga o anel de
-/// foco do ⋯ — sem isso, redimensionar a janela matava o anel sem ninguém
-/// tocar em nada.
+/// Mensagens que chegam sem gesto do usuário agora: a resposta de uma tarefa
+/// que o app mesmo disparou (abrir, reler, rasterizar, salvar, atualizar) e o
+/// que a janela ou um relógio informa (DPR, tamanho, tiques). Nenhuma apaga o
+/// anel de foco do ⋯ — sem isso, o fim de um render apagava o anel do mesmo
+/// jeito que o resize apagava.
 fn the_app_sent_it(message: &Message) -> bool {
+    // A checagem de permissão do TCC só existe no macOS, então fica fora da
+    // lista que as duas plataformas compartilham.
+    #[cfg(target_os = "macos")]
+    if matches!(message, Message::PermissionsChecked(_)) {
+        return true;
+    }
     matches!(
         message,
         Message::WindowScale(_)
+            | Message::WindowMetrics { .. }
             | Message::LoadingTick
             | Message::FileTick
             | Message::HudTick
             | Message::PrintSendingTick
             | Message::CheckpointDue { .. }
+            | Message::Opened { .. }
+            | Message::Reloaded { .. }
+            | Message::PageData { .. }
+            | Message::MediaBoxes { .. }
+            | Message::Rendered { .. }
+            | Message::Checkpointed { .. }
+            | Message::OutlineLoaded { .. }
+            | Message::RecentsReady(_)
+            | Message::ListingReady { .. }
+            | Message::ThumbReady { .. }
+            | Message::FontsLoaded(_)
+            | Message::PrintersLoaded(_)
+            | Message::PrintMarksReady { .. }
+            | Message::PrintMarksRendered { .. }
+            | Message::PrintSubmitted { .. }
+            | Message::PrintPdfOpened { .. }
+            | Message::SaveCopyDone { .. }
+            | Message::UpdateChecked(_)
+            | Message::UpdateInstalled(..)
     )
 }
 
@@ -16003,11 +16030,31 @@ mod tests {
         assert!(!active_ready(&session).overflow_open);
         assert!(active_ready(&session).dots_focus);
         assert_eq!(active_ready(&session).menu_cursor(), None);
-        // Redimensionar não é gesto do usuário: o anel fica.
-        apply(&mut session, Message::WindowScale(1.0));
+        // Arrastar a borda da janela manda `WindowMetrics` — não é gesto sobre
+        // o ⋯, então o anel fica. (O `WindowScale` só vem depois, quando o DPR
+        // muda, por isso o teste usa a mensagem que o resize realmente manda.)
+        apply(
+            &mut session,
+            Message::WindowMetrics {
+                width: 800.0,
+                height: 600.0,
+                id: window::Id::unique(),
+            },
+        );
         assert!(active_ready(&session).dots_focus);
-        // Um tique de relógio também não é.
-        apply(&mut session, Message::FileTick);
+        // O fim de um render também não é: a resposta vem da tarefa que o app
+        // disparou, não do usuário, e antes apagava o anel.
+        apply(
+            &mut session,
+            Message::Rendered {
+                page: PageNo::first(),
+                scale: Scale::from_factor(1.0),
+                rotation: 0,
+                doc_gen: 0,
+                render_gen: 0,
+                surface: None,
+            },
+        );
         assert!(active_ready(&session).dots_focus);
         // Gesto do usuário de verdade apaga.
         apply(&mut session, Message::ZoomIn);
