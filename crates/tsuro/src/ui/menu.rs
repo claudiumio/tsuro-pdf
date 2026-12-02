@@ -1,23 +1,26 @@
 //! Linha de menu Kiri (spec §5): 24 de altura, raio 8, ícone de 16, gap 8,
-//! rótulo 13/16 w500 e atalho 13/16 terciário à direita. Sem ícone a linha é
-//! recuada até o rótulo das demais (a linha de recente) — o componente infere
-//! o recuo do conteúdo, o chamador não informa padding.
+//! rótulo 12/15 w500 e atalho 12/15 w400 em `muted` à direita. Sem ícone a
+//! linha é recuada até o rótulo das demais (a linha de recente) — o componente
+//! infere o recuo do conteúdo, o chamador não informa padding.
+//!
+//! O texto desce uma casa em relação ao Body (13/16): a Inter tem x-height de
+//! 0,546 em contra 0,508 da SF Pro, então 13 px dela medem como 14 px da SF.
+//! [`kiri::menu_text_style`] é a fonte da medida aqui e no `view.rs`.
 //!
 //! O menu em si (raio 12, padding 16/6) continua sendo o contêiner de quem
-//! chama; a linha é este componente.
+//! chama; a linha é este componente, e é a mesma que o app desenha.
 
 use iced::widget::text::Wrapping;
 use iced::widget::{button, text, Row, Space};
-use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Pixels, Shadow};
+use iced::{Alignment, Color, Element, Length, Padding};
 
-use crate::kiri::{self, radius, Radius, TextKind, TextStyle, Tokens};
+use crate::kiri::{self, MenuTone, TextStyle, Tokens};
 use crate::ui::State;
 
 /// Medidas da linha.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Spec {
     pub height: f32,
-    pub radius: f32,
     pub padding: Padding,
     pub indent: Padding,
     pub icon: f32,
@@ -30,7 +33,6 @@ pub fn spec() -> Spec {
     let padding = Padding::from([0.0, 10.0]);
     Spec {
         height: 24.0,
-        radius: radius(Radius::Item),
         padding,
         indent: Padding {
             left: padding.left + 16.0 + 8.0,
@@ -38,12 +40,28 @@ pub fn spec() -> Spec {
         },
         icon: 16.0,
         gap: 8.0,
-        text: TextStyle {
-            size: 13.0,
-            line_height: Pixels(16.0),
-            weight: 500,
-        },
-        hint: kiri::text_style(TextKind::Body, false),
+        text: kiri::menu_text_style(),
+        hint: kiri::menu_shortcut_style(),
+    }
+}
+
+/// Peso da linha: o padrão, o modo vigente e a ação que apaga trabalho.
+fn row_tone(selected: bool, destructive: bool) -> MenuTone {
+    if destructive {
+        MenuTone::Destructive
+    } else if selected {
+        MenuTone::Selected
+    } else {
+        MenuTone::Normal
+    }
+}
+
+/// Cor do conteúdo: o tom manda, e a linha morta vai para `faint`.
+fn row_ink(tokens: Tokens, tone: MenuTone, disabled: bool) -> Color {
+    if disabled {
+        tokens.faint
+    } else {
+        kiri::menu_row_ink(tokens, tone)
     }
 }
 
@@ -52,8 +70,10 @@ pub struct MenuRow<'a, M> {
     tokens: Tokens,
     label: String,
     icon: Option<&'a str>,
+    trailing: Option<&'a str>,
     hint: Option<String>,
     selected: bool,
+    destructive: bool,
     focus: bool,
     on_press: Option<M>,
 }
@@ -63,8 +83,10 @@ pub fn row<'a, M>(tokens: Tokens, label: impl Into<String>) -> MenuRow<'a, M> {
         tokens,
         label: label.into(),
         icon: None,
+        trailing: None,
         hint: None,
         selected: false,
+        destructive: false,
         focus: false,
         on_press: None,
     }
@@ -76,7 +98,13 @@ impl<'a, M: Clone + 'static> MenuRow<'a, M> {
         self
     }
 
-    /// Atalho à direita, em `faint`.
+    /// Ícone à direita, depois do atalho: o chevron do submenu.
+    pub fn trailing(mut self, icon: &'a str) -> Self {
+        self.trailing = Some(icon);
+        self
+    }
+
+    /// Atalho à direita, em `muted`.
     pub fn hint(mut self, hint: impl Into<String>) -> Self {
         self.hint = Some(hint.into());
         self
@@ -84,6 +112,11 @@ impl<'a, M: Clone + 'static> MenuRow<'a, M> {
 
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
+        self
+    }
+
+    pub fn destructive(mut self, destructive: bool) -> Self {
+        self.destructive = destructive;
         self
     }
 
@@ -116,46 +149,42 @@ impl<'a, M: Clone + 'static> MenuRow<'a, M> {
             tokens,
             label,
             icon,
+            trailing,
             hint,
             selected,
+            destructive,
             focus,
             on_press,
         } = self;
         let spec = spec();
+        let tone = row_tone(selected, destructive);
         let disabled =
             matches!(forced, Some(State::Disabled)) || (forced.is_none() && on_press.is_none());
-        let color = if disabled {
-            tokens.faint
-        } else if selected {
-            tokens.accent
-        } else {
-            tokens.ink
-        };
+        let ink = row_ink(tokens, tone, disabled);
         let mut content = Row::new().spacing(spec.gap).align_y(Alignment::Center);
         if let Some(icon) = icon {
-            let icon_color = if disabled {
-                tokens.faint
-            } else {
-                tokens.accent
-            };
-            content = content.push(kiri::ori_icon(icon, spec.icon, icon_color));
+            content = content.push(kiri::ori_icon(icon, spec.icon, ink));
         }
         content = content.push(
             text(label)
                 .size(spec.text.size)
                 .line_height(spec.text.line_height)
                 .font(spec.text.font())
-                .color(color)
+                .color(ink)
                 .wrapping(Wrapping::None),
         );
+        content = content.push(Space::with_width(Length::Fill));
         if let Some(hint) = hint {
-            content = content.push(Space::with_width(Length::Fill)).push(
+            content = content.push(
                 text(hint)
                     .size(spec.hint.size)
                     .line_height(spec.hint.line_height)
                     .font(spec.hint.font())
-                    .color(tokens.faint),
+                    .color(if disabled { tokens.faint } else { tokens.muted }),
             );
+        }
+        if let Some(icon) = trailing {
+            content = content.push(kiri::ori_icon(icon, spec.icon, tokens.muted));
         }
         let padding = if icon.is_some() {
             spec.padding
@@ -167,69 +196,18 @@ impl<'a, M: Clone + 'static> MenuRow<'a, M> {
             .height(Length::Fixed(spec.height))
             .padding(padding);
         let widget = match forced {
-            Some(state) => widget.style(move |_theme: &iced::Theme, _status: button::Status| {
-                paint(
-                    tokens,
-                    spec,
-                    selected,
-                    matches!(state, State::Focus),
+            Some(state) => widget.style(move |theme: &iced::Theme, _status| {
+                kiri::menu_row_style(tokens, tone, matches!(state, State::Focus))(
+                    theme,
                     state.status(),
                 )
             }),
-            None => widget.style(move |_theme: &iced::Theme, status: button::Status| {
-                paint(tokens, spec, selected, focus, status)
+            None => widget.style(move |theme: &iced::Theme, status| {
+                kiri::menu_row_style(tokens, tone, focus)(theme, status)
             }),
         };
         let handler = if disabled { None } else { on_press };
         widget.on_press_maybe(handler).into()
-    }
-}
-
-fn paint(
-    tokens: Tokens,
-    spec: Spec,
-    selected: bool,
-    focus: bool,
-    status: button::Status,
-) -> button::Style {
-    use button::Status;
-    let disabled = matches!(status, Status::Disabled);
-    let hot = matches!(status, Status::Hovered | Status::Pressed);
-    let pressed = matches!(status, Status::Pressed);
-    let background = if disabled {
-        Color::TRANSPARENT
-    } else if selected {
-        tokens.accent_bg
-    } else if pressed {
-        tokens.line
-    } else if hot {
-        tokens.hover
-    } else {
-        Color::TRANSPARENT
-    };
-    let border = if focus && !disabled {
-        Border {
-            color: tokens.accent,
-            width: 2.0,
-            radius: spec.radius.into(),
-        }
-    } else {
-        Border {
-            radius: spec.radius.into(),
-            ..Border::default()
-        }
-    };
-    button::Style {
-        background: Some(Background::Color(background)),
-        text_color: if disabled {
-            tokens.faint
-        } else if selected {
-            tokens.accent
-        } else {
-            tokens.ink
-        },
-        border,
-        shadow: Shadow::default(),
     }
 }
 
@@ -238,16 +216,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn row_is_the_24_item_with_radius_8() {
+    fn row_is_the_24_item_with_the_menu_text_style() {
         let spec = spec();
         assert_eq!(spec.height, 24.0, "spec §5: item de menu 24");
-        assert_eq!(spec.radius, 8.0, "spec §5: raio 8");
         assert_eq!(spec.icon, 16.0);
         assert_eq!(spec.gap, 8.0, "spec §5: gap 8");
-        assert_eq!(spec.text.size, 13.0);
-        assert_eq!(spec.text.line_height.0, 16.0);
-        assert_eq!(spec.text.weight, 500, "spec §5: rótulo 13/16 w500");
-        assert_eq!(spec.hint.size, 13.0);
+        assert_eq!(spec.text, kiri::menu_text_style());
+        assert_eq!(spec.text.size, 12.0);
+        assert_eq!(spec.text.line_height.0, 15.0);
+        assert_eq!(spec.text.weight, 500, "spec §5: rótulo 12/15 w500");
+        assert_eq!(spec.hint, kiri::menu_shortcut_style());
+        assert_eq!(spec.hint.size, 12.0);
+        assert_eq!(spec.hint.weight, 400);
     }
 
     #[test]
@@ -262,32 +242,25 @@ mod tests {
     }
 
     #[test]
-    fn selected_uses_the_selection_tint_and_disabled_goes_faint() {
+    fn the_tone_picks_the_ink_and_disabled_goes_faint() {
         let tokens = Tokens::for_theme(crate::kiri::Theme::Dark, crate::i18n::Lang::Pt);
-        let spec = spec();
-        let selected = paint(tokens, spec, true, false, button::Status::Active);
-        assert_eq!(
-            selected.background,
-            Some(Background::Color(tokens.accent_bg))
-        );
-        assert_eq!(selected.text_color, tokens.accent);
-        let disabled = paint(tokens, spec, false, false, button::Status::Disabled);
-        assert_eq!(
-            disabled.background,
-            Some(Background::Color(Color::TRANSPARENT))
-        );
-        assert_eq!(disabled.text_color, tokens.faint);
+        assert_eq!(row_ink(tokens, MenuTone::Normal, false), tokens.ink);
+        assert_eq!(row_ink(tokens, MenuTone::Selected, false), tokens.accent);
+        assert_eq!(row_ink(tokens, MenuTone::Destructive, false), tokens.danger);
+        assert_eq!(row_ink(tokens, MenuTone::Normal, true), tokens.faint);
     }
 
     #[test]
-    fn the_paint_and_the_builder_read_the_spec() {
+    fn destructive_wins_over_selected() {
+        assert_eq!(row_tone(false, false), MenuTone::Normal);
+        assert_eq!(row_tone(true, false), MenuTone::Selected);
+        assert_eq!(row_tone(true, true), MenuTone::Destructive);
+        assert_eq!(row_tone(false, true), MenuTone::Destructive);
+    }
+
+    #[test]
+    fn the_builder_compiles_every_state() {
         let tokens = Tokens::for_theme(crate::kiri::Theme::Light, crate::i18n::Lang::Pt);
-        let spec = Spec {
-            radius: 3.0,
-            ..spec()
-        };
-        let focus = paint(tokens, spec, false, true, button::Status::Active);
-        assert_eq!(focus.border.radius, 3.0.into());
         for state in [
             State::Rest,
             State::Hover,

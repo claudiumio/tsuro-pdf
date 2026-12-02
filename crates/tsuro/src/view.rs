@@ -1153,124 +1153,53 @@ fn recent_label(path: &std::path::Path) -> String {
     middle_truncate(&full, 30)
 }
 
-/// Linha de ação do menu: ícone de 16, gap 8, rótulo 12 e o atalho em 12 à
-/// direita. Sem ícone a linha recua até o rótulo das demais (filho de
-/// submenu); sem mensagem nasce morta, em `faint` e sem cursor.
+/// Linha de ação do menu. O desenho vem de [`crate::ui::menu`], a mesma linha
+/// que o catálogo mostra: ícone de 16, gap 8, rótulo 12/15 e atalho em `muted`
+/// à direita. Sem ícone a linha recua até o rótulo das demais; sem mensagem
+/// nasce morta, em `faint` e sem cursor.
 fn menu_row(t: Tokens, cmd: MenuCommand, focus: bool) -> Element<'static, Message> {
-    let tone = if cmd.destructive {
-        kiri::MenuTone::Destructive
-    } else if cmd.selected {
-        kiri::MenuTone::Selected
-    } else {
-        kiri::MenuTone::Normal
-    };
-    let ink = if cmd.message.is_some() {
-        kiri::menu_row_ink(t, tone)
-    } else {
-        t.faint
-    };
-    let style = kiri::menu_text_style();
-    let mut content = row![].spacing(8).align_y(Alignment::Center);
+    let hint = cmd.message.as_ref().and_then(crate::session::shortcut_hint);
+    let mut row = crate::ui::menu::row(t, cmd.label)
+        .selected(cmd.selected)
+        .destructive(cmd.destructive)
+        .focus(focus)
+        .on_press_maybe(cmd.message);
     if let Some(icon) = cmd.icon {
-        content = content.push(kiri::ori_icon(icon, 16.0, ink));
+        row = row.icon(icon);
     }
-    content = content.push(
-        text(cmd.label)
-            .size(style.size)
-            .line_height(style.line_height)
-            .font(style.font())
-            .color(ink)
-            .wrapping(text::Wrapping::None),
-    );
-    content = content.push(Space::with_width(Length::Fill));
-    if let Some(hint) = cmd.message.as_ref().and_then(crate::session::shortcut_hint) {
-        // `muted`, não `faint`: no cartão claro o `faint` dá 1,84:1 e o atalho
-        // some junto com o papel de desabilitado. Medido em 3,95:1 aqui.
-        let hint_style = kiri::menu_shortcut_style();
-        content = content.push(
-            text(hint)
-                .size(hint_style.size)
-                .line_height(hint_style.line_height)
-                .font(hint_style.font())
-                .color(t.muted),
-        );
+    if let Some(hint) = hint {
+        row = row.hint(hint);
     }
-    button(content)
-        .width(Length::Fill)
-        .height(Length::Fixed(kiri::MENU_ITEM_HEIGHT))
-        .padding(row_padding(cmd.icon.is_some()))
-        .style(kiri::menu_row_style(t, tone, focus))
-        .on_press_maybe(cmd.message)
-        .into()
+    row.view()
 }
 
 /// Sub-trigger Recentes: a linha abre e fecha a lista, e o chevron à direita
 /// diz em que estado ela está (padrão `DropdownMenuSubTrigger`).
 fn menu_recents(t: Tokens, open: bool, focus: bool) -> Element<'static, Message> {
-    let style = kiri::menu_text_style();
-    let content = row![
-        kiri::ori_icon(
-            "recent",
-            16.0,
-            kiri::menu_row_ink(t, kiri::MenuTone::Normal)
-        ),
-        text(t.lang.pick("Recentes", "Recent"))
-            .size(style.size)
-            .line_height(style.line_height)
-            .font(style.font())
-            .color(t.ink)
-            .wrapping(text::Wrapping::None),
-        Space::with_width(Length::Fill),
-        kiri::ori_icon(
-            if open {
-                "chevron-down"
-            } else {
-                "chevron-right"
-            },
-            16.0,
-            t.muted,
-        ),
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center);
-    button(content)
-        .width(Length::Fill)
-        .height(Length::Fixed(kiri::MENU_ITEM_HEIGHT))
-        .padding(row_padding(true))
-        .style(kiri::menu_row_style(t, kiri::MenuTone::Normal, focus))
+    crate::ui::menu::row(t, t.lang.pick("Recentes", "Recent"))
+        .icon("recent")
+        .trailing(if open {
+            "chevron-down"
+        } else {
+            "chevron-right"
+        })
+        .focus(focus)
         .on_press(Message::ToggleRecents)
-        .into()
+        .view()
 }
 
-/// Filho do submenu: documento recente, sem ícone — recua até o rótulo das
-/// linhas para ler como filho, não como comando do Arquivo. O `Space::Fill`
-/// existe porque o iced centraliza o conteúdo do botão: sem ele o nome
-/// flutua no meio da linha em vez de começar no recuo.
+/// Filho do submenu: documento recente, sem ícone. O componente recua a linha
+/// até o rótulo das demais para ela ler como filho, não como comando.
 fn menu_recent(
     t: Tokens,
     label: String,
     path: &std::path::Path,
     focus: bool,
 ) -> Element<'static, Message> {
-    let style = kiri::menu_text_style();
-    button(
-        row![
-            text(label)
-                .size(style.size)
-                .line_height(style.line_height)
-                .font(style.font())
-                .color(t.ink)
-                .wrapping(text::Wrapping::None),
-            Space::with_width(Length::Fill),
-        ]
-        .align_y(Alignment::Center),
-    )
-    .width(Length::Fill)
-    .height(Length::Fixed(kiri::MENU_ITEM_HEIGHT))
-    .padding(row_padding(false))
-    .style(kiri::menu_row_style(t, kiri::MenuTone::Normal, focus))
-    .on_press(Message::OpenRecent(path.to_path_buf()))
-    .into()
+    crate::ui::menu::row(t, label)
+        .focus(focus)
+        .on_press(Message::OpenRecent(path.to_path_buf()))
+        .view()
 }
 
 /// Sistema/Claro/Escuro num segmentado (o "Device/iPad" da referência): o
@@ -1296,21 +1225,6 @@ fn menu_theme(t: Tokens, pref: ThemePref) -> Element<'static, Message> {
     )
     .padding(Padding::from([4, 4]))
     .into()
-}
-
-/// Recuo da linha: 10 do padding até a borda, ou o rótulo das demais quando
-/// não há ícone (10 + 16 do ícone + 8 do gap).
-fn row_padding(icon: bool) -> Padding {
-    if icon {
-        Padding::from([0, 10])
-    } else {
-        Padding {
-            top: 0.0,
-            right: 10.0,
-            bottom: 0.0,
-            left: 34.0,
-        }
-    }
 }
 
 /// Painel de impressão (spec §4): folha com padding 20, prévia à esquerda e
