@@ -2539,6 +2539,14 @@ pub struct Ready {
     /// Grupo Recentes expandido no ⋯; colapsado por padrão. Só existe em
     /// `Ready`; zera ao trocar de documento.
     pub recents_expanded: bool,
+    /// Linha do ⋯ sob o cursor do teclado (índice em `menu_entries`); `None`
+    /// = nenhuma ainda, e o primeiro ↑/↓ entra na lista. Só vale com o menu
+    /// aberto — `menu_cursor()` é a leitura, para nenhum caminho que fecha o
+    /// menu precisar lembrar de zerar.
+    pub menu_at: Option<usize>,
+    /// O ⋯ devolveu o foco ao fechar pelo Esc (anel no botão) até o próximo
+    /// gesto — o iced não dá foco a botão, então o anel vem daqui.
+    pub dots_focus: bool,
     /// Cartão Sobre aberto (Ajuda). Fecha no fundo, no botão e no Esc.
     pub about_open: bool,
     /// Diálogo de impressão aberto (`None` = fechado). Só existe em `Ready`.
@@ -3321,8 +3329,11 @@ pub enum Message {
     /// Clique em um item do sumário: navega (com clamp) para a página do item.
     OutlineJump(PageNo),
     /// ↑/↓/Enter na lista da aba aberta (sumário ou marcações); sem aba de
-    /// lista a mensagem é ignorada.
+    /// lista a mensagem é ignorada. Com o ⋯ aberto, andam pelo menu.
     PanelKey(PanelKey),
+    /// Letra solta com o ⋯ aberto: pula o cursor para a linha que começa por
+    /// ela (padrão de menu nativo). Sem o ⋯ aberto é ignorada.
+    MenuLetter(char),
     /// Busca da lista de marcações (trecho e nota).
     AnnotQuery(String),
     /// Clique numa linha da lista de marcações: cursor + salto + trecho.
@@ -3582,6 +3593,32 @@ impl Session {
                     PanelKey::Next => self.palette_move(1),
                     PanelKey::Activate => self.palette_confirm(),
                 };
+            }
+        }
+        // ⋯ aberto come ↑/↓/Enter e as letras: o menu anda antes do documento
+        // (setas viram cursor do menu, não vira página atrás dele).
+        if matches!(self, Session::Ready(tabs) if tabs.overflow_open) {
+            match &message {
+                Message::PanelKey(cmd) => {
+                    return match cmd {
+                        PanelKey::Prev => self.menu_step(false),
+                        PanelKey::Next => self.menu_step(true),
+                        PanelKey::Activate => self.menu_activate(),
+                    };
+                }
+                Message::MenuLetter(typed) => return self.menu_jump(*typed),
+                _ => {}
+            }
+        }
+        // O anel de foco no ⋯ dura até o próximo gesto que não é dele.
+        if let Session::Ready(tabs) = self {
+            if tabs.dots_focus
+                && !matches!(
+                    &message,
+                    Message::PanelKey(_) | Message::MenuLetter(_) | Message::ToggleOverflow
+                )
+            {
+                tabs.dots_focus = false;
             }
         }
         // Início aberto: o documento ativo está escondido, então o que age
@@ -4485,6 +4522,9 @@ impl Session {
             Message::ToggleOverflow => {
                 if let Session::Ready(ready) = self {
                     ready.overflow_open = !ready.overflow_open;
+                    // Lista nova a cada abertura: o cursor começa do zero.
+                    ready.menu_at = None;
+                    ready.dots_focus = ready.overflow_open;
                 }
                 Task::none()
             }
@@ -4645,6 +4685,8 @@ impl Session {
             }
             Message::OutlineJump(page) => self.outline_jump(page),
             Message::PanelKey(cmd) => self.panel_key(cmd),
+            // Sem o ⋯ aberto a letra solta não tem menu para navegar.
+            Message::MenuLetter(_) => Task::none(),
             Message::AnnotQuery(query) => {
                 if let Session::Ready(ready) = self {
                     ready.annot_query = query;
@@ -4738,6 +4780,11 @@ impl Session {
                     // documento assinado.
                     ready.note_drag = None;
                     ready.save_warning = false;
+                    if ready.overflow_open {
+                        // Esc fecha o ⋯ e devolve o foco ao botão que o abriu.
+                        ready.menu_at = None;
+                        ready.dots_focus = true;
+                    }
                     ready.overflow_open = false;
                     ready.about_open = false;
                     // Esc limpa a busca ativa antes de mexer na seleção: é o
@@ -5389,7 +5436,10 @@ impl Session {
         // O mouse só entra no filtro quando o HUD quer saber dele: fora isso,
         // mover o cursor não gera mensagem nenhuma (nem redesenho).
         let wants_cursor = matches!(self, Session::Ready(tabs) if tabs.hud.wants_cursor());
-        let events = if wants_cursor {
+        // O ⋯ aberto troca o mapa de teclas do documento pelo do menu.
+        let events = if matches!(self, Session::Ready(tabs) if tabs.overflow_open) {
+            event::listen_with(menu_event)
+        } else if wants_cursor {
             event::listen_with(event_with_cursor)
         } else {
             event::listen_with(window_event)
@@ -6343,6 +6393,85 @@ impl Session {
         }
     }
 
+    /// ↑/↓ no ⋯: anda uma linha viva (com ação), dando a volta nas pontas.
+    /// Sem cursor ainda, a primeira seta entra pela ponta de onde veio.
+    fn menu_step(&mut self, forward: bool) -> Task<Message> {
+        let rows = match self {
+            Session::Ready(tabs) => Ready::menu_rows(&tabs.menu_entries(tabs.settings.theme_pref)),
+            _ => Vec::new(),
+        };
+        let Session::Ready(tabs) = self else {
+            return Task::none();
+        };
+        if rows.is_empty() {
+            return Task::none();
+        }
+        let at = tabs
+            .menu_cursor()
+            .and_then(|cursor| rows.iter().position(|row| *row == cursor));
+        let next = match (at, forward) {
+            (None, true) => 0,
+            (None, false) => rows.len() - 1,
+            (Some(at), true) => (at + 1) % rows.len(),
+            (Some(at), false) => (at + rows.len() - 1) % rows.len(),
+        };
+        tabs.menu_at = Some(rows[next]);
+        Task::none()
+    }
+
+    /// Letra solta no ⋯: pula para a próxima linha que começa por ela, a
+    /// partir do cursor, e dá a volta. Letra sem linha correspondente não move
+    /// nada — o menu não fecha por engano.
+    fn menu_jump(&mut self, typed: char) -> Task<Message> {
+        let Session::Ready(tabs) = self else {
+            return Task::none();
+        };
+        let entries = tabs.menu_entries(tabs.settings.theme_pref);
+        let rows = Ready::menu_rows(&entries);
+        if rows.is_empty() {
+            return Task::none();
+        }
+        let start = tabs
+            .menu_cursor()
+            .and_then(|cursor| rows.iter().position(|row| *row == cursor))
+            .map_or(0, |at| at + 1);
+        let typed = typed.to_lowercase().next().unwrap_or(typed);
+        let hit = (0..rows.len())
+            .map(|offset| rows[(start + offset) % rows.len()])
+            .find(|index| {
+                entries[*index].jump_label().is_some_and(|label| {
+                    label
+                        .to_lowercase()
+                        .starts_with(&typed.to_lowercase().to_string())
+                })
+            });
+        if let Some(index) = hit {
+            tabs.menu_at = Some(index);
+        }
+        Task::none()
+    }
+
+    /// Enter no ⋯: dispara a linha sob o cursor. Sem cursor, nada — o menu é
+    /// navegado antes de ser acionado, então um Enter solto não fecha o
+    /// documento.
+    fn menu_activate(&mut self) -> Task<Message> {
+        let message = match self {
+            Session::Ready(tabs) => tabs
+                .menu_cursor()
+                .and_then(|index| {
+                    tabs.menu_entries(tabs.settings.theme_pref)
+                        .into_iter()
+                        .nth(index)
+                })
+                .and_then(|entry| entry.message()),
+            _ => None,
+        };
+        match message {
+            Some(message) => self.update(message),
+            None => Task::none(),
+        }
+    }
+
     /// Confirma uma marcação da paleta: a identidade é o par (geração da aba,
     /// id), porque o mesmo PDF pode estar aberto em duas abas. Aba fechada
     /// desde a consulta não salta; a linha de status avisa, como o id que
@@ -6622,6 +6751,41 @@ fn window_event(event: Event, status: event::Status, id: window::Id) -> Option<M
         Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
             Some(Message::ModifiersChanged(modifiers))
         }
+        _ => None,
+    }
+}
+
+/// Eventos com o ⋯ aberto: a letra solta navega o menu em vez de acionar o
+/// documento. Setas, Enter, Esc e os atalhos com ⌘ seguem no mapa normal, e
+/// o tratamento é quem decide com o menu na frente. Assinatura de função,
+/// não closure: `listen_with` não aceita closure que captura estado.
+fn menu_event(event: Event, status: event::Status, id: window::Id) -> Option<Message> {
+    match event {
+        Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) => {
+            menu_letter(&key, modifiers, status)
+                .or_else(|| keyboard_message(key, modifiers, status))
+        }
+        other => window_event(other, status, id),
+    }
+}
+
+/// Letra solta com o ⋯ aberto: `MenuLetter` para o cursor do menu pular.
+/// Tudo com modificador continua indo para o atalho (⌘P e afins).
+fn menu_letter(
+    key: &Key,
+    modifiers: keyboard::Modifiers,
+    status: event::Status,
+) -> Option<Message> {
+    if status != event::Status::Ignored
+        || modifiers.shift()
+        || modifiers.control()
+        || modifiers.alt()
+        || modifiers.logo()
+    {
+        return None;
+    }
+    match key.as_ref() {
+        Key::Character(text) => text.chars().next().map(Message::MenuLetter),
         _ => None,
     }
 }
@@ -7112,6 +7276,265 @@ pub(crate) fn shortcut_hint(msg: &Message) -> Option<&'static str> {
             "Alt+Right"
         }),
         _ => None,
+    }
+}
+
+/// Linha do menu ⋯. `Ready::menu_entries` é a fonte única da lista: a vista
+/// desenha, o teclado anda e o Enter escolhe pela mesma lista, então linha
+/// nova entra nos três de uma vez.
+pub(crate) enum MenuEntry {
+    /// Cabeçalho de grupo; abre o grupo e não recebe cursor.
+    Group(&'static str),
+    Command(MenuCommand),
+    /// Filho do sub-trigger Recentes (o rótulo é da vista: `recent_label`).
+    Recent(PathBuf),
+    /// Sub-trigger Recentes: a linha abre e fecha a lista de documentos.
+    Recents {
+        open: bool,
+    },
+    /// Segmentado Sistema/Claro/Escuro no estado vigente.
+    Theme(ThemePref),
+}
+
+/// Ação de uma linha: ícone Ori antes do rótulo, atalho à direita e o peso —
+/// vigente (modo atual) ou destrutiva (apaga trabalho).
+pub(crate) struct MenuCommand {
+    /// `None` recua a linha até o rótulo das demais: linha filha, ou a
+    /// mensagem "nada aqui" do submenu vazio.
+    pub icon: Option<&'static str>,
+    pub label: String,
+    /// `None` = linha morta (sem ação, sem cursor).
+    pub message: Option<Message>,
+    pub selected: bool,
+    pub destructive: bool,
+}
+
+impl MenuEntry {
+    /// Ação da linha; `None` em grupo, cabeçalho, segmentado e linha morta.
+    /// O sub-trigger Recentes age: abre e fecha a lista.
+    fn message(&self) -> Option<Message> {
+        match self {
+            MenuEntry::Command(cmd) => cmd.message.clone(),
+            MenuEntry::Recent(path) => Some(Message::OpenRecent(path.clone())),
+            MenuEntry::Recents { .. } => Some(Message::ToggleRecents),
+            MenuEntry::Group(_) | MenuEntry::Theme(_) => None,
+        }
+    }
+
+    /// A linha recebe o cursor do teclado? Toda linha com ação, filho de
+    /// submenu incluído; grupo, segmentado e linha morta não.
+    fn focusable(&self) -> bool {
+        self.message().is_some()
+    }
+
+    /// Texto que a letra solta procura. Recents ficam de fora: o rótulo é o
+    /// nome do arquivo, que não é um comando do menu.
+    fn jump_label(&self) -> Option<&str> {
+        match self {
+            MenuEntry::Command(cmd) if cmd.message.is_some() => Some(&cmd.label),
+            _ => None,
+        }
+    }
+}
+
+impl Ready {
+    /// Linhas do menu ⋯ na ordem da tela: Arquivo, Editar (só com o que editar),
+    /// Ver, Ir (só com histórico) e Ajuda.
+    pub(crate) fn menu_entries(&self, pref: ThemePref) -> Vec<MenuEntry> {
+        let lang = self.lang;
+        let cmd = |icon: &'static str, label: &'static str, message: Message| {
+            MenuEntry::Command(MenuCommand {
+                icon: Some(icon),
+                label: label.to_string(),
+                message: Some(message),
+                selected: false,
+                destructive: false,
+            })
+        };
+        let mut entries = vec![MenuEntry::Group(lang.pick("Arquivo", "File"))];
+        entries.push(cmd(
+            "folder-open",
+            lang.pick("Abrir…", "Open…"),
+            Message::PickFile,
+        ));
+        entries.push(MenuEntry::Recents {
+            open: self.recents_expanded,
+        });
+        if self.recents_expanded {
+            let recents: Vec<PathBuf> = self.recents().iter().take(5).cloned().collect();
+            if recents.is_empty() {
+                entries.push(MenuEntry::Command(MenuCommand {
+                    icon: None,
+                    label: lang
+                        .pick("Nenhum arquivo recente", "No recent files")
+                        .to_string(),
+                    message: None,
+                    selected: false,
+                    destructive: false,
+                }));
+            }
+            entries.extend(recents.into_iter().map(MenuEntry::Recent));
+        }
+        entries.push(cmd(
+            "print",
+            lang.pick("Imprimir", "Print"),
+            Message::OpenPrintDialog,
+        ));
+        if !self.annotations.is_empty() {
+            entries.push(cmd(
+                "save",
+                lang.pick("Salvar cópia com marcações…", "Save copy with marks…"),
+                Message::SaveCopyRequested,
+            ));
+        }
+        entries.push(MenuEntry::Command(MenuCommand {
+            icon: Some("x"),
+            label: lang.pick("Fechar documento", "Close document").to_string(),
+            message: Some(Message::CloseTabActive),
+            selected: false,
+            destructive: true,
+        }));
+
+        let can_edit = self.selection_plain_text().is_some()
+            || !self.annotations.is_empty()
+            || self.can_annot_undo()
+            || self.can_annot_redo()
+            || self.selected_annot().is_some();
+        if can_edit {
+            entries.push(MenuEntry::Group(lang.pick("Editar", "Edit")));
+            if self.selection_plain_text().is_some() {
+                entries.push(cmd(
+                    "copy",
+                    lang.pick("Copiar seleção", "Copy selection"),
+                    Message::CopySelection,
+                ));
+            }
+            if !self.annotations.is_empty() {
+                entries.push(cmd(
+                    "copy",
+                    lang.pick(
+                        "Copiar destaques como Markdown",
+                        "Copy highlights as Markdown",
+                    ),
+                    Message::CopyAnnotations,
+                ));
+                entries.push(cmd(
+                    "file-text",
+                    lang.pick("Exportar marcações…", "Export annotations…"),
+                    Message::ExportAnnotations,
+                ));
+            }
+            if self.selected_annot().is_some() {
+                entries.push(MenuEntry::Command(MenuCommand {
+                    icon: Some("x"),
+                    label: lang.pick("Apagar marcação", "Delete mark").to_string(),
+                    message: Some(Message::DeleteSelectedAnnot),
+                    selected: false,
+                    destructive: true,
+                }));
+            }
+            if self.can_annot_undo() {
+                entries.push(cmd(
+                    "undo",
+                    lang.pick("Desfazer marcação", "Undo mark"),
+                    Message::AnnotUndo,
+                ));
+            }
+            if self.can_annot_redo() {
+                entries.push(cmd(
+                    "redo",
+                    lang.pick("Refazer marcação", "Redo mark"),
+                    Message::AnnotRedo,
+                ));
+            }
+        }
+
+        entries.push(MenuEntry::Group(lang.pick("Ver", "View")));
+        entries.push(cmd(
+            "fit-page",
+            lang.pick("Ajustar página inteira", "Fit page"),
+            Message::SetZoom(Zoom::Page),
+        ));
+        entries.push(cmd(
+            "rotate",
+            lang.pick("Girar vista (90°)", "Rotate view (90°)"),
+            Message::RotateView,
+        ));
+        let single = self.view_mode == ViewMode::Single;
+        entries.push(MenuEntry::Command(MenuCommand {
+            icon: Some("page-single"),
+            label: lang.pick("Página única", "Single page").to_string(),
+            message: Some(Message::SetViewMode(ViewMode::Single)),
+            selected: single,
+            destructive: false,
+        }));
+        entries.push(MenuEntry::Command(MenuCommand {
+            icon: Some("continuous"),
+            label: lang
+                .pick("Rolagem contínua", "Continuous scroll")
+                .to_string(),
+            message: Some(Message::SetViewMode(ViewMode::Continuous)),
+            selected: !single,
+            destructive: false,
+        }));
+        entries.push(MenuEntry::Theme(pref));
+
+        if self.can_history_back() || self.can_history_forward() {
+            entries.push(MenuEntry::Group(lang.pick("Ir", "Go")));
+            if self.can_history_back() {
+                entries.push(cmd(
+                    "chevron-left",
+                    lang.pick("Voltar", "Back"),
+                    Message::HistoryBack,
+                ));
+            }
+            if self.can_history_forward() {
+                entries.push(cmd(
+                    "chevron-right",
+                    lang.pick("Avançar", "Forward"),
+                    Message::HistoryForward,
+                ));
+            }
+        }
+
+        entries.push(MenuEntry::Group(lang.pick("Ajuda", "Help")));
+        entries.push(cmd(
+            "settings",
+            lang.pick("Configurações", "Settings"),
+            Message::ToggleSettings,
+        ));
+        entries.push(cmd(
+            "home",
+            lang.pick("Definir como leitor padrão…", "Set as default reader…"),
+            Message::SetDefaultReader,
+        ));
+        entries.push(cmd(
+            "info",
+            lang.pick("Sobre o Tsuro PDF", "About Tsuro PDF"),
+            Message::ToggleAbout,
+        ));
+        entries
+    }
+
+    /// Linha do ⋯ sob o cursor do teclado. Só existe com o menu aberto: o
+    /// fechamento (Esc, escolha, clique no fundo) não precisa zerar campo.
+    pub(crate) fn menu_cursor(&self) -> Option<usize> {
+        if self.overflow_open {
+            self.menu_at
+        } else {
+            None
+        }
+    }
+
+    /// Índices das linhas que o teclado alcança: cabeçalho, segmentado e
+    /// linha morta ficam de fora.
+    pub(crate) fn menu_rows(entries: &[MenuEntry]) -> Vec<usize> {
+        entries
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| entry.focusable())
+            .map(|(index, _)| index)
+            .collect()
     }
 }
 
@@ -8948,6 +9371,8 @@ impl Document {
             lang: Lang::Pt,
             overflow_open: false,
             recents_expanded: false,
+            menu_at: None,
+            dots_focus: false,
             about_open: false,
             print_dialog: None,
             print_status: None,
@@ -15486,6 +15911,110 @@ mod tests {
         }
         apply(&mut session, Message::ToggleOverflow);
         assert!(matches!(session, Session::Empty(_)));
+    }
+
+    #[test]
+    fn menu_entries_are_the_one_list_for_the_view_and_the_keyboard() {
+        let Some(ready) = sample_ready() else {
+            return;
+        };
+        let mut session = Session::Ready(Tabs::single(ready));
+        apply(&mut session, Message::ToggleOverflow);
+        let entries = match &session {
+            Session::Ready(tabs) => tabs.menu_entries(tabs.settings.theme_pref),
+            other => panic!("esperava Ready, veio {other:?}"),
+        };
+        // Abre pelo grupo do Arquivo e cada linha viva tem ação.
+        assert!(matches!(entries.first(), Some(MenuEntry::Group(_))));
+        let rows = Ready::menu_rows(&entries);
+        assert!(rows.len() >= 5, "poucas linhas alcançáveis: {rows:?}");
+        for index in &rows {
+            assert!(
+                entries[*index].message().is_some(),
+                "linha {index} sem ação"
+            );
+        }
+        // Fechar documento é destrutiva; o tema vem num segmentado, não em
+        // três linhas soltas.
+        let close = entries
+            .iter()
+            .find_map(|entry| match entry {
+                MenuEntry::Command(cmd) if matches!(cmd.message, Some(Message::CloseTabActive)) => {
+                    Some(cmd)
+                }
+                _ => None,
+            })
+            .expect("Fechar documento no Arquivo");
+        assert!(close.destructive);
+        assert!(entries
+            .iter()
+            .any(|entry| matches!(entry, MenuEntry::Theme(_))));
+    }
+
+    #[test]
+    fn menu_keys_walk_the_live_rows_and_escape_returns_focus_to_the_dots() {
+        let Some(ready) = sample_ready() else {
+            return;
+        };
+        let mut session = Session::Ready(Tabs::single(ready));
+        apply(&mut session, Message::ToggleOverflow);
+        let rows = match &session {
+            Session::Ready(tabs) => Ready::menu_rows(&tabs.menu_entries(tabs.settings.theme_pref)),
+            other => panic!("esperava Ready, veio {other:?}"),
+        };
+        // A primeira seta cai na primeira linha viva, não no cabeçalho.
+        apply(&mut session, Message::PanelKey(PanelKey::Next));
+        assert_eq!(active_ready(&session).menu_cursor(), Some(rows[0]));
+        apply(&mut session, Message::PanelKey(PanelKey::Next));
+        assert_eq!(active_ready(&session).menu_cursor(), Some(rows[1]));
+        // A ponta dá a volta.
+        apply(&mut session, Message::PanelKey(PanelKey::Prev));
+        apply(&mut session, Message::PanelKey(PanelKey::Prev));
+        assert_eq!(
+            active_ready(&session).menu_cursor(),
+            Some(*rows.last().unwrap())
+        );
+        // Esc fecha e devolve o anel de foco ao ⋯; o próximo gesto o apaga.
+        apply(&mut session, Message::ClosePrintDialog);
+        assert!(!active_ready(&session).overflow_open);
+        assert!(active_ready(&session).dots_focus);
+        assert_eq!(active_ready(&session).menu_cursor(), None);
+        apply(&mut session, Message::FileTick);
+        assert!(!active_ready(&session).dots_focus);
+    }
+
+    #[test]
+    fn a_letter_jumps_to_the_row_and_enter_runs_it() {
+        let Some(ready) = sample_ready() else {
+            return;
+        };
+        let mut session = Session::Ready(Tabs::single(ready));
+        apply(&mut session, Message::SetViewMode(ViewMode::Continuous));
+        apply(&mut session, Message::ToggleOverflow);
+        let label = active_ready(&session)
+            .lang
+            .pick("Página única", "Single page");
+        let letter = label.chars().next().expect("rótulo não vazio");
+        // A linha é única para esta letra no menu atual ("Página única").
+        apply(&mut session, Message::MenuLetter(letter));
+        let cursor = active_ready(&session)
+            .menu_cursor()
+            .expect("cursor no rótulo");
+        let lives = match &session {
+            Session::Ready(tabs) => tabs.menu_entries(tabs.settings.theme_pref),
+            other => panic!("esperava Ready, veio {other:?}"),
+        };
+        match &lives[cursor] {
+            MenuEntry::Command(cmd) => assert_eq!(cmd.label, label),
+            _ => panic!("o cursor parou numa linha sem rótulo"),
+        }
+        apply(&mut session, Message::PanelKey(PanelKey::Activate));
+        assert_eq!(active_ready(&session).view_mode, ViewMode::Single);
+        assert!(!active_ready(&session).overflow_open, "escolher fecha o ⋯");
+        // Sem o ⋯ aberto a letra não pula nada.
+        assert_eq!(active_ready(&session).menu_cursor(), None);
+        apply(&mut session, Message::MenuLetter(letter));
+        assert_eq!(active_ready(&session).menu_cursor(), None);
     }
 
     #[test]

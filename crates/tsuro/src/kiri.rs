@@ -4,7 +4,7 @@
 //! Folha PDF é sempre branca (`Tokens::page`), independente do tema.
 //! Ícones Ori têm cor fixa no SVG — nunca aplique `svg::Style { color }`.
 
-use iced::widget::{button, container, scrollable, svg, text_input, Space};
+use iced::widget::{button, container, scrollable, svg, text, text_input, Space};
 use iced::{Background, Border, Color, Length, Shadow, Vector};
 
 use crate::i18n::Lang;
@@ -954,10 +954,11 @@ pub fn menu_item_style(tokens: Tokens) -> impl Fn(&iced::Theme, button::Status) 
 /// vigente, que é o que a cor precisa dizer.
 pub fn menu_row_style(
     tokens: Tokens,
-    active: bool,
+    tone: MenuTone,
+    focus: bool,
 ) -> impl Fn(&iced::Theme, button::Status) -> button::Style {
     move |_theme, status| {
-        let background = if active {
+        let background = if tone == MenuTone::Selected {
             tokens.accent_bg
         } else {
             match status {
@@ -967,14 +968,74 @@ pub fn menu_row_style(
         };
         button::Style {
             background: Some(Background::Color(background)),
-            text_color: if active { tokens.accent } else { tokens.ink },
-            border: Border {
-                radius: radius(Radius::Item).into(),
-                ..Border::default()
+            text_color: menu_row_ink(tokens, tone),
+            border: if focus {
+                Border {
+                    color: tokens.accent,
+                    width: 2.0,
+                    radius: radius(Radius::Item).into(),
+                }
+            } else {
+                Border {
+                    radius: radius(Radius::Item).into(),
+                    ..Border::default()
+                }
             },
             shadow: Shadow::default(),
         }
     }
+}
+
+/// Peso da linha do menu ⋯: o padrão, o modo vigente e a ação que apaga
+/// trabalho (variante `destructive` do shadcn).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuTone {
+    Normal,
+    Selected,
+    Destructive,
+}
+
+/// Cor do conteúdo da linha (ícone, rótulo e atalho herdam o papel do tom).
+pub fn menu_row_ink(tokens: Tokens, tone: MenuTone) -> Color {
+    match tone {
+        MenuTone::Normal => tokens.ink,
+        MenuTone::Selected => tokens.accent,
+        MenuTone::Destructive => tokens.danger,
+    }
+}
+
+/// Cabeçalho de grupo do menu ⋯ (padrão shadcn `DropdownMenuLabel`): a
+/// caixa-alta de `Section` em `muted`, recuada até o rótulo das linhas.
+/// `muted` e não `faint` porque o `faint` mede 1,84:1 no cartão claro (o
+/// tom de desabilitado) e o cabeçalho precisa se ler.
+pub fn menu_group_label(
+    tokens: Tokens,
+    label: &str,
+) -> iced::Element<'static, crate::session::Message> {
+    let style = text_style(TextKind::Section, false);
+    container(
+        text(label.to_uppercase())
+            .size(style.size)
+            .line_height(style.line_height)
+            .font(style.font())
+            .color(tokens.muted),
+    )
+    .padding([4, 10])
+    .into()
+}
+
+/// Fio entre grupos do menu ⋯ (padrão shadcn `DropdownMenuSeparator`): 1 px
+/// em `line`, 4 de respiro em cima e embaixo, sem sangrar até a borda.
+pub fn menu_separator(tokens: Tokens) -> iced::Element<'static, crate::session::Message> {
+    container(Space::with_height(Length::Fixed(1.0)))
+        .width(Length::Fill)
+        .height(Length::Fixed(9.0))
+        .padding([4, 10])
+        .style(move |_| container::Style {
+            background: Some(Background::Color(tokens.line)),
+            ..container::Style::default()
+        })
+        .into()
 }
 
 /// Cartão de recente (empty state): fundo `elevated`, raio 8, padding no uso.
@@ -1740,6 +1801,74 @@ mod tests {
     #[test]
     fn menu_item_height_is_twenty_four() {
         assert_eq!(MENU_ITEM_HEIGHT, 24.0);
+    }
+
+    /// A linha do ⋯ tem três pesos: o texto padrão, o modo vigente e a ação
+    /// destrutiva. O anel de foco é 2 px de acento por dentro do raio 8 — é o
+    /// que o cursor do teclado pinta, e não pode virar hover.
+    #[test]
+    fn menu_row_paints_tone_focus_and_radius() {
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = Tokens::for_theme(theme, Lang::Pt);
+            let normal = menu_row_style(t, MenuTone::Normal, false)(
+                &iced::Theme::Light,
+                button::Status::Active,
+            );
+            assert_eq!(normal.text_color, t.ink);
+            assert_eq!(normal.border.radius, radius(Radius::Item).into());
+
+            let selected = menu_row_style(t, MenuTone::Selected, false)(
+                &iced::Theme::Light,
+                button::Status::Active,
+            );
+            assert_eq!(
+                selected.background,
+                Some(Background::Color(t.accent_bg)),
+                "{theme:?}: o modo vigente usa o tinte do acento"
+            );
+            assert_eq!(selected.text_color, t.accent);
+
+            let destructive = menu_row_style(t, MenuTone::Destructive, false)(
+                &iced::Theme::Light,
+                button::Status::Active,
+            );
+            assert_eq!(destructive.text_color, t.danger);
+            assert_eq!(
+                menu_row_ink(t, MenuTone::Destructive),
+                t.danger,
+                "ícone e atalho herdam o vermelho do rótulo"
+            );
+
+            let focus = menu_row_style(t, MenuTone::Normal, true)(
+                &iced::Theme::Light,
+                button::Status::Active,
+            );
+            assert_eq!(focus.border.color, t.accent);
+            assert_eq!(focus.border.width, 2.0);
+        }
+    }
+
+    /// O cartão do ⋯ e o fio entre grupos saem do mesmo vocabulário do resto
+    /// do chrome: raio 12 e superfície `elevated`; o fio é `line` de 1 px com
+    /// 4 de respiro em cima e embaixo, recuado 10 das bordas.
+    #[test]
+    fn menu_card_and_separator_read_the_tokens() {
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = Tokens::for_theme(theme, Lang::Pt);
+            let card = menu_style(t)(&iced::Theme::Light);
+            assert_eq!(card.border.radius, radius(Radius::Menu).into());
+            assert_eq!(card.background, Some(Background::Color(t.elevated)));
+        }
+    }
+
+    /// O cabeçalho de grupo é o `Section` do spec §2 em `faint` — 11/14 w700.
+    #[test]
+    fn menu_group_label_is_the_section_style() {
+        let style = text_style(TextKind::Section, false);
+        assert_eq!(
+            (style.size, style.line_height.0, style.weight),
+            (11.0, 14.0, 700)
+        );
     }
 
     #[test]

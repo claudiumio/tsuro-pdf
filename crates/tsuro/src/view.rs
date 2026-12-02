@@ -22,14 +22,14 @@ use crate::search::Search;
 use crate::session::PermissionsState;
 use crate::session::{
     display_pt, display_rect, marker_side, page_pt_at, AnnotColor, AnnotKind, AnnotScope,
-    AnnotationRow, Message, NavCmd, NoteDraft, OpenSource, PaletteItem, PaletteState, PanelKey,
-    PanelTab, PrintDialog, RangeMode, Ready, RecoveryState, Session, SettingsPanel,
-    SettingsSection, Signatures, Tabs, UpdateState, ViewMode, Zoom, ZoomFactor, ANNOT_ROW,
-    DOC_PAD_BOTTOM, DOC_PAD_TOP, DOC_PAD_X, PAGES_PANEL_W, SIG_PANEL_W, THUMB_ROW,
+    AnnotationRow, MenuCommand, MenuEntry, Message, NavCmd, NoteDraft, OpenSource, PaletteItem,
+    PaletteState, PanelKey, PanelTab, PrintDialog, RangeMode, Ready, RecoveryState, Session,
+    SettingsPanel, SettingsSection, Signatures, Tabs, UpdateState, ViewMode, Zoom, ZoomFactor,
+    ANNOT_ROW, DOC_PAD_BOTTOM, DOC_PAD_TOP, DOC_PAD_X, PAGES_PANEL_W, SIG_PANEL_W, THUMB_ROW,
 };
 use crate::ui::button::Tone;
 use crate::ui::segmented::{
-    segmented, track as seg_track, Item as SegmentItem, Variant as SegVariant,
+    segmented, track as seg_track, Item as SegmentItem, Variant as SegVariant, Width as SegWidth,
 };
 use crate::ui::tooltip::{tip, Position};
 
@@ -864,9 +864,15 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
         if let Some(badge) = update_badge(t, &session.settings().update) {
             right = right.push(badge);
         }
+        // O anel de foco vem do estado (`dots_focus`): o Esc que fecha o ⋯
+        // devolve o foco ao botão que o abriu.
         right = right.push(tip(
             t,
-            bar_button(t, "more", ready.overflow_open, Message::ToggleOverflow),
+            crate::ui::button::bar(t, "more")
+                .selected(ready.overflow_open)
+                .focus(ready.dots_focus)
+                .on_press(Message::ToggleOverflow)
+                .view(),
             t.lang.pick("Mais opções", "More options"),
             Position::Bottom,
         ));
@@ -1077,7 +1083,7 @@ fn overflow_layer(tabs: &Tabs, t: Tokens) -> Element<'_, Message> {
         });
     // Abaixo do chrome inteiro: barra, progresso e faixa de abas quando há.
     let top = panel_top(tabs.home().is_none(), tabs.strip_visible());
-    let card = container(overflow_menu(tabs, tabs.settings.theme_pref, t))
+    let card = container(overflow_menu(tabs, t))
         .width(Length::Fill)
         .height(Length::Fill)
         .align_x(Alignment::End)
@@ -1091,230 +1097,33 @@ fn overflow_layer(tabs: &Tabs, t: Tokens) -> Element<'_, Message> {
     stack![mouse_area(dim).on_press(Message::ToggleOverflow), card].into()
 }
 
-/// Menu ⋯ (#42): grupos Arquivo/Editar/Ver/Ir/Ajuda com dicas de atalho.
-/// Recentes na mesma lista da tela vazia; Sobre abre o cartão de versão.
-fn overflow_menu(ready: &Ready, pref: ThemePref, t: Tokens) -> Element<'_, Message> {
+/// Menu ⋯ (#42): a lista vem de `Ready::menu_entries`, a mesma que o teclado
+/// percorre — vista e cursor não podem divergir. Padrão shadcn: grupo com
+/// rótulo e fio entre grupos, ícone Ori antes do rótulo, atalho à direita,
+/// submenu nos recentes e o tema num segmentado.
+fn overflow_menu(tabs: &Tabs, t: Tokens) -> Element<'_, Message> {
+    let entries = tabs.menu_entries(tabs.settings.theme_pref);
+    let cursor = tabs.menu_cursor();
     let mut items = column![].spacing(2).width(Length::Fill);
-    items = items.push(section_title(t.lang.pick("Arquivo", "File"), t));
-    items = items.push(menu_item(
-        t,
-        "folder-open",
-        t.lang.pick("Abrir…", "Open…"),
-        Message::PickFile,
-        false,
-    ));
-    items = items.push(menu_item(
-        t,
-        "folder",
-        if ready.recents_expanded {
-            t.lang.pick("Recentes ▼", "Recent ▼")
-        } else {
-            t.lang.pick("Recentes ▶", "Recent ▶")
-        },
-        Message::ToggleRecents,
-        false,
-    ));
-    if ready.recents_expanded {
-        let recents: Vec<_> = ready.recents().iter().take(5).collect();
-        if recents.is_empty() {
-            items = items.push(menu_disabled(
-                t,
-                t.lang.pick("Nenhum arquivo recente", "No recent files"),
-            ));
-        } else {
-            for path in recents {
-                items = items.push(menu_recent(
-                    t,
-                    recent_label(path),
-                    Message::OpenRecent(path.clone()),
-                ));
+    let mut opened = false;
+    for (index, entry) in entries.into_iter().enumerate() {
+        let focus = cursor == Some(index);
+        match entry {
+            MenuEntry::Group(label) => {
+                if opened {
+                    items = items.push(kiri::menu_separator(t));
+                }
+                items = items.push(kiri::menu_group_label(t, label));
+                opened = true;
             }
+            MenuEntry::Command(cmd) => items = items.push(menu_row(t, cmd, focus)),
+            MenuEntry::Recents { open } => items = items.push(menu_recents(t, open, focus)),
+            MenuEntry::Recent(path) => {
+                items = items.push(menu_recent(t, recent_label(&path), &path, focus))
+            }
+            MenuEntry::Theme(pref) => items = items.push(menu_theme(t, pref)),
         }
     }
-    items = items.push(menu_item(
-        t,
-        "print",
-        t.lang.pick("Imprimir", "Print"),
-        Message::OpenPrintDialog,
-        false,
-    ));
-    if !ready.annotations.is_empty() {
-        items = items.push(menu_item(
-            t,
-            "save",
-            t.lang
-                .pick("Salvar cópia com marcações…", "Save copy with marks…"),
-            Message::SaveCopyRequested,
-            false,
-        ));
-    }
-    items = items.push(menu_item(
-        t,
-        "x",
-        t.lang.pick("Fechar documento", "Close document"),
-        Message::CloseTabActive,
-        false,
-    ));
-    let can_edit = ready.selection_plain_text().is_some()
-        || !ready.annotations.is_empty()
-        || ready.can_annot_undo()
-        || ready.can_annot_redo()
-        || ready.selected_annot().is_some();
-    if can_edit {
-        items = items.push(section_title(t.lang.pick("Editar", "Edit"), t));
-        if ready.selection_plain_text().is_some() {
-            items = items.push(menu_item(
-                t,
-                "copy",
-                t.lang.pick("Copiar seleção", "Copy selection"),
-                Message::CopySelection,
-                false,
-            ));
-        }
-        if !ready.annotations.is_empty() {
-            items = items.push(menu_item(
-                t,
-                "copy",
-                t.lang.pick(
-                    "Copiar destaques como Markdown",
-                    "Copy highlights as Markdown",
-                ),
-                Message::CopyAnnotations,
-                false,
-            ));
-            items = items.push(menu_item(
-                t,
-                "file-text",
-                t.lang.pick("Exportar marcações…", "Export annotations…"),
-                Message::ExportAnnotations,
-                false,
-            ));
-        }
-        if ready.selected_annot().is_some() {
-            items = items.push(menu_item(
-                t,
-                "x",
-                t.lang.pick("Apagar marcação", "Delete mark"),
-                Message::DeleteSelectedAnnot,
-                false,
-            ));
-        }
-        if ready.can_annot_undo() {
-            items = items.push(menu_item(
-                t,
-                "undo",
-                t.lang.pick("Desfazer marcação", "Undo mark"),
-                Message::AnnotUndo,
-                false,
-            ));
-        }
-        if ready.can_annot_redo() {
-            items = items.push(menu_item(
-                t,
-                "redo",
-                t.lang.pick("Refazer marcação", "Redo mark"),
-                Message::AnnotRedo,
-                false,
-            ));
-        }
-    }
-    items = items.push(section_title(t.lang.pick("Ver", "View"), t));
-    items = items.push(menu_item(
-        t,
-        "fit-page",
-        t.lang.pick("Ajustar página inteira", "Fit page"),
-        Message::SetZoom(Zoom::Page),
-        false,
-    ));
-    items = items.push(menu_item(
-        t,
-        "rotate",
-        t.lang.pick("Girar vista (90°)", "Rotate view (90°)"),
-        Message::RotateView,
-        false,
-    ));
-    let single = ready.view_mode == ViewMode::Single;
-    items = items.push(menu_item(
-        t,
-        "page-single",
-        t.lang.pick("Página única", "Single page"),
-        Message::SetViewMode(ViewMode::Single),
-        single,
-    ));
-    items = items.push(menu_item(
-        t,
-        "continuous",
-        t.lang.pick("Rolagem contínua", "Continuous scroll"),
-        Message::SetViewMode(ViewMode::Continuous),
-        !single,
-    ));
-    items = items.push(
-        row![
-            menu_theme_button(
-                t,
-                t.lang.pick("Sistema", "System"),
-                ThemePref::System,
-                pref == ThemePref::System
-            ),
-            menu_theme_button(
-                t,
-                t.lang.pick("Escuro", "Dark"),
-                ThemePref::Dark,
-                pref == ThemePref::Dark
-            ),
-            menu_theme_button(
-                t,
-                t.lang.pick("Claro", "Light"),
-                ThemePref::Light,
-                pref == ThemePref::Light
-            ),
-        ]
-        .spacing(4),
-    );
-    if ready.can_history_back() || ready.can_history_forward() {
-        items = items.push(section_title(t.lang.pick("Ir", "Go"), t));
-        if ready.can_history_back() {
-            items = items.push(menu_item(
-                t,
-                "chevron-left",
-                t.lang.pick("Voltar", "Back"),
-                Message::HistoryBack,
-                false,
-            ));
-        }
-        if ready.can_history_forward() {
-            items = items.push(menu_item(
-                t,
-                "chevron-right",
-                t.lang.pick("Avançar", "Forward"),
-                Message::HistoryForward,
-                false,
-            ));
-        }
-    }
-    items = items.push(section_title(t.lang.pick("Ajuda", "Help"), t));
-    items = items.push(menu_item(
-        t,
-        "more",
-        t.lang.pick("Configurações", "Settings"),
-        Message::ToggleSettings,
-        false,
-    ));
-    items = items.push(menu_item(
-        t,
-        "home",
-        t.lang
-            .pick("Definir como leitor padrão…", "Set as default reader…"),
-        Message::SetDefaultReader,
-        false,
-    ));
-    items = items.push(menu_item(
-        t,
-        "file-text",
-        t.lang.pick("Sobre o Tsuro PDF", "About Tsuro PDF"),
-        Message::ToggleAbout,
-        false,
-    ));
     container(scrollable(items))
         .width(Length::Fixed(300.0))
         // Altura máxima com rolagem interna: com muitos recentes o menu
@@ -1325,8 +1134,10 @@ fn overflow_menu(ready: &Ready, pref: ThemePref, t: Tokens) -> Element<'_, Messa
         .into()
 }
 
-/// Altura máxima do menu ⋯ antes de rolar por dentro.
-const MENU_MAX_H: f32 = 560.0;
+/// Altura máxima do menu ⋯ antes de rolar por dentro. Cobre o menu com os
+/// recentes abertos (561 px medidos), para que abrir o submenu não esconda
+/// o segmentado de tema atrás de uma rolagem.
+const MENU_MAX_H: f32 = 600.0;
 
 /// Rótulo de recente no menu: `pasta/arquivo.pdf` (como o cartão da tela
 /// vazia, numa linha só), com elipse no meio se passar de 30.
@@ -1342,87 +1153,157 @@ fn recent_label(path: &std::path::Path) -> String {
     middle_truncate(&full, 30)
 }
 
-/// Linha do menu ⋯: ícone Ori + rótulo + dica do atalho à direita;
-/// `active` pinta o modo vigente (`accent_bg` + texto `accent`).
-fn menu_item(
-    t: Tokens,
-    icon: &str,
-    label: impl Into<String>,
-    message: Message,
-    active: bool,
-) -> Element<'static, Message> {
-    let hint = crate::session::shortcut_hint(&message);
+/// Linha de ação do menu: ícone de 16, gap 8, rótulo 13 e o atalho em 12 à
+/// direita. Sem ícone a linha recua até o rótulo das demais (filho de
+/// submenu); sem mensagem nasce morta, em `faint` e sem cursor.
+fn menu_row(t: Tokens, cmd: MenuCommand, focus: bool) -> Element<'static, Message> {
+    let tone = if cmd.destructive {
+        kiri::MenuTone::Destructive
+    } else if cmd.selected {
+        kiri::MenuTone::Selected
+    } else {
+        kiri::MenuTone::Normal
+    };
+    let ink = if cmd.message.is_some() {
+        kiri::menu_row_ink(t, tone)
+    } else {
+        t.faint
+    };
     let body = kiri::text_style(kiri::TextKind::Body, false);
-    let mut content = row![
-        kiri::ori_icon(icon, 16.0, t.accent),
-        text(label.into())
+    let mut content = row![].spacing(8).align_y(Alignment::Center);
+    if let Some(icon) = cmd.icon {
+        content = content.push(kiri::ori_icon(icon, 16.0, ink));
+    }
+    content = content.push(
+        text(cmd.label)
             .size(body.size)
             .line_height(body.line_height)
             .font(crate::font::inter(font::Weight::Medium))
+            .color(ink)
             .wrapping(text::Wrapping::None),
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center);
-    if let Some(hint) = hint {
-        content = content
-            .push(Space::with_width(Length::Fill))
-            .push(text(hint).size(12).color(t.muted));
+    );
+    content = content.push(Space::with_width(Length::Fill));
+    if let Some(hint) = cmd.message.as_ref().and_then(crate::session::shortcut_hint) {
+        // `muted`, não `faint`: no cartão claro o `faint` dá 1,84:1 e o atalho
+        // some junto com o papel de desabilitado. Medido em 3,95:1 aqui.
+        content = content.push(text(hint).size(12).color(t.muted));
     }
     button(content)
         .width(Length::Fill)
         .height(Length::Fixed(kiri::MENU_ITEM_HEIGHT))
-        .padding(Padding::from([0, 10]))
-        .style(kiri::menu_row_style(t, active))
-        .on_press(message)
+        .padding(row_padding(cmd.icon.is_some()))
+        .style(kiri::menu_row_style(t, tone, focus))
+        .on_press_maybe(cmd.message)
         .into()
 }
 
-/// Linha de recente no grupo Recentes: sem ícone, recuada para marcar que é
-/// documento (filho do grupo), não comando do Arquivo. A linha tem 24 fixos,
-/// então o rótulo não quebra: 30 caracteres largos passariam de duas linhas e
-/// a segunda cairia sobre a linha seguinte.
-fn menu_recent(t: Tokens, label: String, message: Message) -> Element<'static, Message> {
+/// Sub-trigger Recentes: a linha abre e fecha a lista, e o chevron à direita
+/// diz em que estado ela está (padrão `DropdownMenuSubTrigger`).
+fn menu_recents(t: Tokens, open: bool, focus: bool) -> Element<'static, Message> {
     let body = kiri::text_style(kiri::TextKind::Body, false);
-    button(
-        text(label)
+    let content = row![
+        kiri::ori_icon(
+            "recent",
+            16.0,
+            kiri::menu_row_ink(t, kiri::MenuTone::Normal)
+        ),
+        text(t.lang.pick("Recentes", "Recent"))
             .size(body.size)
             .line_height(body.line_height)
             .font(crate::font::inter(font::Weight::Medium))
+            .color(t.ink)
             .wrapping(text::Wrapping::None),
-    )
-    .width(Length::Fill)
-    .height(Length::Fixed(kiri::MENU_ITEM_HEIGHT))
-    .padding(Padding {
-        top: 0.0,
-        right: 10.0,
-        bottom: 0.0,
-        left: 34.0,
-    })
-    .style(kiri::menu_row_style(t, false))
-    .on_press(message)
-    .into()
+        Space::with_width(Length::Fill),
+        kiri::ori_icon(
+            if open {
+                "chevron-down"
+            } else {
+                "chevron-right"
+            },
+            16.0,
+            t.muted,
+        ),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
+    button(content)
+        .width(Length::Fill)
+        .height(Length::Fixed(kiri::MENU_ITEM_HEIGHT))
+        .padding(row_padding(true))
+        .style(kiri::menu_row_style(t, kiri::MenuTone::Normal, focus))
+        .on_press(Message::ToggleRecents)
+        .into()
 }
 
-/// Linha desabilitada do menu (sem ação): rótulo `muted`, alinhado aos demais.
-fn menu_disabled(t: Tokens, label: &'static str) -> Element<'static, Message> {
+/// Filho do submenu: documento recente, sem ícone — recua até o rótulo das
+/// linhas para ler como filho, não como comando do Arquivo. O `Space::Fill`
+/// existe porque o iced centraliza o conteúdo do botão: sem ele o nome
+/// flutua no meio da linha em vez de começar no recuo.
+fn menu_recent(
+    t: Tokens,
+    label: String,
+    path: &std::path::Path,
+    focus: bool,
+) -> Element<'static, Message> {
     let body = kiri::text_style(kiri::TextKind::Body, false);
-    container(
+    button(
         row![
-            Space::with_width(Length::Fixed(16.0)),
             text(label)
                 .size(body.size)
                 .line_height(body.line_height)
                 .font(crate::font::inter(font::Weight::Medium))
-                .color(t.muted)
+                .color(t.ink)
                 .wrapping(text::Wrapping::None),
+            Space::with_width(Length::Fill),
         ]
-        .spacing(8)
         .align_y(Alignment::Center),
     )
     .width(Length::Fill)
     .height(Length::Fixed(kiri::MENU_ITEM_HEIGHT))
-    .padding(Padding::from([0, 10]))
+    .padding(row_padding(false))
+    .style(kiri::menu_row_style(t, kiri::MenuTone::Normal, focus))
+    .on_press(Message::OpenRecent(path.to_path_buf()))
     .into()
+}
+
+/// Sistema/Claro/Escuro num segmentado (o "Device/iPad" da referência): o
+/// controle do Kiri no trilho do menu, com o vigente em pílula.
+fn menu_theme(t: Tokens, pref: ThemePref) -> Element<'static, Message> {
+    let item = |label: &str, value: ThemePref| {
+        SegmentItem::text(label)
+            .selected(pref == value)
+            .on_press(Message::SetTheme(value))
+    };
+    container(
+        segmented(
+            t,
+            SegVariant::Track,
+            vec![
+                item(t.lang.pick("Sistema", "System"), ThemePref::System),
+                item(t.lang.pick("Claro", "Light"), ThemePref::Light),
+                item(t.lang.pick("Escuro", "Dark"), ThemePref::Dark),
+            ],
+        )
+        .width(SegWidth::Fill)
+        .view(),
+    )
+    .padding(Padding::from([4, 4]))
+    .into()
+}
+
+/// Recuo da linha: 10 do padding até a borda, ou o rótulo das demais quando
+/// não há ícone (10 + 16 do ícone + 8 do gap).
+fn row_padding(icon: bool) -> Padding {
+    if icon {
+        Padding::from([0, 10])
+    } else {
+        Padding {
+            top: 0.0,
+            right: 10.0,
+            bottom: 0.0,
+            left: 34.0,
+        }
+    }
 }
 
 /// Painel de impressão (spec §4): folha com padding 20, prévia à esquerda e
@@ -3768,21 +3649,6 @@ fn save_warning_card(t: Tokens) -> Element<'static, Message> {
     .width(Length::Fixed(440.0))
     .padding(16)
     .style(kiri::sheet_style(t))
-    .into()
-}
-
-fn menu_theme_button(
-    t: Tokens,
-    label: &'static str,
-    pref: ThemePref,
-    active: bool,
-) -> Element<'static, Message> {
-    control_active(
-        t,
-        button(text(label).size(13)).on_press(Message::SetTheme(pref)),
-        active,
-    )
-    .width(Length::Fill)
     .into()
 }
 

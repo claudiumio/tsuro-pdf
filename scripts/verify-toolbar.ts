@@ -3,7 +3,7 @@
 // uma mudança de interface é número: esta sonda abre o app, recorta a área
 // cliente, conta pixel que mudou e lê cor por ponto.
 //
-//   bun scripts/verify-toolbar.ts --shot [arquivo.png]
+//   bun scripts/verify-toolbar.ts --shot [arquivo.png] [--click x,y] [--key down|up|enter|esc]
 //   bun scripts/verify-toolbar.ts --diff <a.png> <b.png> [--tolerance N]
 //   bun scripts/verify-toolbar.ts --probe x,y[,x,y...] [--from arquivo.png]
 //
@@ -22,13 +22,15 @@ const SAMPLE = join(ROOT, "public", "samples", "guia-folio.pdf");
 // ---------------------------------------------------------------- argumentos
 
 const argv = process.argv.slice(2);
-const opts = { tolerance: 0, from: "", fresh: false };
+const opts = { tolerance: 0, from: "", fresh: false, click: "", key: "" };
 const free: string[] = [];
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === "--tolerance") opts.tolerance = Number(argv[++i] ?? 0);
   else if (a === "--from") opts.from = argv[++i] ?? "";
   else if (a === "--fresh") opts.fresh = true;
+  else if (a === "--click") opts.click = argv[++i] ?? "";
+  else if (a === "--key") opts.key = argv[++i] ?? "";
   else if (a === "-h" || a === "--help") usage(0);
   else free.push(a);
 }
@@ -36,11 +38,13 @@ for (let i = 0; i < argv.length; i++) {
 function usage(code: number): never {
   const doc = [
     "uso:",
-    "  bun scripts/verify-toolbar.ts --shot [arquivo.png]",
+    "  bun scripts/verify-toolbar.ts --shot [arquivo.png] [--click x,y] [--key down|up|enter|esc]",
     "  bun scripts/verify-toolbar.ts --diff <a.png> <b.png> [--tolerance N]",
     "  bun scripts/verify-toolbar.ts --probe x,y[,x,y...] [--from arquivo.png]",
     "",
     "--shot       abre (ou reaproveita) o TsuroPDF com public/samples/guia-folio.pdf e recorta a área cliente",
+    "--click      com --shot, clica o ponto da área cliente antes de recortar (abre menu, escolhe linha)",
+    "--key        com --shot, manda uma tecla depois do clique: down, up, enter ou esc",
     "--diff       conta os pixels diferentes entre dois shots e desenha as caixas das diferenças",
     "--probe      imprime a cor de cada ponto no shot mais recente (ou em --from)",
     "--tolerance  canal máximo que conta como igual no --diff (padrão 0, exato)",
@@ -67,6 +71,8 @@ param(
   [Parameter(Mandatory=$true)][string]$Out,
   [string]$WorkDir = "",
   [switch]$Fresh,
+  [string]$Click = "",
+  [string]$Key = "",
   [int]$TimeoutMs = 20000,
   [int]$SettleMs = 1400
 )
@@ -87,6 +93,9 @@ public class V {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool f);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
   public struct RECT { public int Left, Top, Right, Bottom; }
   public struct POINT { public int X, Y; }
@@ -156,6 +165,30 @@ $pt.X = 0
 $pt.Y = 0
 if (-not [V]::ClientToScreen($h, [ref]$pt)) { Fail "ClientToScreen falhou" }
 
+if ($Click) {
+  $parts = $Click.Split(",")
+  $cp = New-Object V+POINT
+  $cp.X = [int]$parts[0]
+  $cp.Y = [int]$parts[1]
+  if (-not [V]::ClientToScreen($h, [ref]$cp)) { Fail "ClientToScreen falhou no clique" }
+  [V]::SetCursorPos($cp.X, $cp.Y) | Out-Null
+  Start-Sleep -Milliseconds 150
+  [V]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 60
+  [V]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+  # Ponteiro longe da lista: hover parado não entra na medida.
+  [V]::SetCursorPos($pt.X + $w - 2, $pt.Y + $ht - 2) | Out-Null
+  Start-Sleep -Milliseconds 500
+}
+
+if ($Key) {
+  $vk = switch ($Key) { "down" { 0x28 } "up" { 0x26 } "enter" { 0x0D } "esc" { 0x1B } default { Fail "tecla desconhecida: $Key" } }
+  [V]::keybd_event([byte]$vk, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 60
+  [V]::keybd_event([byte]$vk, 0, 2, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 400
+}
+
 $bmp = New-Object System.Drawing.Bitmap($w, $ht)
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 try { $g.CopyFromScreen($pt.X, $pt.Y, 0, 0, $bmp.Size) } finally { $g.Dispose() }
@@ -217,6 +250,8 @@ function shot(asked: string | undefined): void {
     ROOT,
   ];
   if (opts.fresh) args.push("-Fresh");
+  if (opts.click) args.push("-Click", opts.click);
+  if (opts.key) args.push("-Key", opts.key);
 
   const run = Bun.spawnSync(["powershell", ...args], { stdout: "pipe", stderr: "pipe" });
   const text = new TextDecoder().decode(run.stdout).trim();
