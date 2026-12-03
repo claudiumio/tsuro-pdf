@@ -3942,7 +3942,7 @@ fn open_bar(tabs_open: bool, t: Tokens) -> Element<'static, Message> {
             row![
                 container(
                     image(image::Handle::from_bytes(
-                        &include_bytes!("../../../public/tsuro-horizontal-pdf.png")[..],
+                        &include_bytes!("../../../public/tsuru-horizontal-pdf.png")[..],
                     ))
                     .width(Length::Fixed(120.0)),
                 )

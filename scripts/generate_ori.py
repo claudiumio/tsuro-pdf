@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ori — gerador dos 21 icones da toolbar Tsuro.
+"""Ori — gerador dos 21 icones da toolbar Tsuru.
 
 Data-driven: ICONS mapeia nome -> lista de elementos; o render resolve as
 cores via HI/MID/DARK (nunca hex literal nos dados). Audita paleta e
@@ -182,7 +182,7 @@ def el_svg(el) -> str:
 
 def svg_text(name) -> str:
     body = "".join(el_svg(el) for el in ICONS[name])
-    return HDR + f"  <!-- Ori \u00b7 {name} \u00b7 Tsuro \u00b7 gen -->\n" + body + "</svg>\n"
+    return HDR + f"  <!-- Ori \u00b7 {name} \u00b7 Tsuru \u00b7 gen -->\n" + body + "</svg>\n"
 
 
 def audit(svgs) -> list:

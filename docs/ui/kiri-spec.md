@@ -1,10 +1,10 @@
-# Tsuro UI — Kiri
+# Tsuru UI — Kiri
 
 Mockup: [`e-kiri.html`](./e-kiri.html)
 
 ## Nome
 
-**Kiri** (きり) — estratégia visual do Tsuro. Chrome fino como neblina; documento em evidência. Nome para issues, PRs e código (`kiri::tokens`, namespace `kiri` em `view.rs`).
+**Kiri** (きり) — estratégia visual do Tsuru. Chrome fino como neblina; documento em evidência. Nome para issues, PRs e código (`kiri::tokens`, namespace `kiri` em `view.rs`).
 
 ## Objetivo
 

@@ -1,10 +1,10 @@
 <p align="right">🇺🇸 <a href="README.md">English</a></p>
 
 <p align="center">
-  <img src="docs/hero.png" alt="TsuroPDF hero — tsuru de origami sobre montanhas em névoa" width="100%">
+  <img src="docs/hero.png" alt="TsuruPDF hero — tsuru de origami sobre montanhas em névoa" width="100%">
 </p>
 
-<h1 align="center">TsuroPDF</h1>
+<h1 align="center">TsuruPDF</h1>
 
 <p align="center">
   <a href="https://github.com/claudiumio/tsuro-pdf/releases"><img src="https://img.shields.io/github/v/release/claudiumio/tsuro-pdf?sort=semver&display_name=release" alt="Última release"></a>
@@ -16,13 +16,13 @@
 
 <p align="center"><strong>Leitor de PDF de código aberto, rápido e leve, para o desktop. Ler, marcar, imprimir. Nada além disso.</strong></p>
 
-TsuroPDF é um visor nativo escrito em Rust ([iced](https://iced.rs/) + [Pdfium](https://pdfium.googlesource.com/pdfium/)). O alvo é qualquer PDF: arquivo grande, tipografia exigente, documento com assinatura digital. Se um recurso não deixa ler, marcar ou imprimir mais rápido, mais leve ou mais claro, ele não entra aqui. Sem formulários, sem nuvem, sem colaboração, sem suíte.
+TsuruPDF é um visor nativo escrito em Rust ([iced](https://iced.rs/) + [Pdfium](https://pdfium.googlesource.com/pdfium/)). O alvo é qualquer PDF: arquivo grande, tipografia exigente, documento com assinatura digital. Se um recurso não deixa ler, marcar ou imprimir mais rápido, mais leve ou mais claro, ele não entra aqui. Sem formulários, sem nuvem, sem colaboração, sem suíte.
 
 ## Por que Tsuru
 
-Tsuro vem do tsuru, o grou de origami. Um quadrado de papel, dobras e nada mais: sem cola, sem corte, sem segunda folha. O grou só se sustenta quando cada dobra merece seu lugar, e o resultado é preciso e leve. Essa é a tarefa inteira deste app. Ler, marcar, imprimir. Nada além disso.
+Tsuru é o grou de origami. Um quadrado de papel, dobras e nada mais: sem cola, sem corte, sem segunda folha. O grou só se sustenta quando cada dobra merece seu lugar, e o resultado é preciso e leve. Essa é a tarefa inteira deste app. Ler, marcar, imprimir. Nada além disso.
 
-História e fato, separados: o grou, as dobras e o que a ave representa são a história que o nome conta. O que o repositório mostra é o nome Tsuro, um conjunto de ícones chamado Ori (折, dobrar) desenhado como geometria plana de origami da mesma família do grou do logo (`docs/ui/kiri-spec.md`), e um ícone de app que é ele mesmo um grou dobrado (`public/tsuro-app-icon-1024.png`). A história define a régua; o código precisa passar por ela.
+História e fato, separados: o grou, as dobras e o que a ave representa são a história que o nome conta. O que o repositório mostra é o nome Tsuru, um conjunto de ícones chamado Ori (折, dobrar) desenhado como geometria plana de origami da mesma família do grou do logo (`docs/ui/kiri-spec.md`), e um ícone de app que é ele mesmo um grou dobrado (`public/tsuru-app-icon-1024.png`). A história define a régua; o código precisa passar por ela.
 
 ## Recursos
 
@@ -139,7 +139,7 @@ Há três PDFs em `public/samples/`:
 | `sumario-folio.pdf` | Bookmarks (sumário) alimentando a aba Sumário |
 | `contrato-assinado.pdf` | Campo `/Sig` com certificado autoassinado de demonstração |
 
-O certificado do contrato é **autoassinado**. TsuroPDF trata isso como assinatura criptograficamente íntegra, mas sem cadeia de confiança pública. O estado esperado é "íntegra (sem confiança pública)".
+O certificado do contrato é **autoassinado**. TsuruPDF trata isso como assinatura criptograficamente íntegra, mas sem cadeia de confiança pública. O estado esperado é "íntegra (sem confiança pública)".
 
 ## Assinaturas digitais
 
@@ -159,12 +159,12 @@ crates/tsuro                   visor nativo (iced + Pdfium) — o produto
 crates/tsuro/assets/icons/ori  ícones Ori (SVGs de origami plano)
 crates/tsuro-sign              motor de assinaturas (PDF + CMS)
 public/samples                 PDFs de exemplo
-public/tsuro-app-icon-1024.png ícone do app, grou dobrado
+public/tsuru-app-icon-1024.png ícone do app, grou dobrado
 docs/hero.png                  hero do README
 src-tauri, src                 visor legado (Tauri + React + PDF.js)
 ```
 
-O legado continua no repositório para consulta. Não é o que se empacota como TsuroPDF.
+O legado continua no repositório para consulta. Não é o que se empacota como TsuruPDF.
 
 ```bash
 npm install
@@ -175,8 +175,8 @@ npm run tauri dev
 
 ## Contribuir
 
-Contribuições de leitura, verificação e empacotamento são bem-vindas. TsuroPDF pretende continuar pequeno: toda proposta passa pela missão (ler, marcar ou imprimir mais rápido, mais leve ou mais claro). Issues, PRs e commits em inglês ou PT-BR, PRs e issues com corpo bilíngue, PRs pequenos, um assunto por vez. Veja o [guia de contribuição](CONTRIBUTING.pt-BR.md) para o guia completo e a ordem de prioridade das contribuições.
+Contribuições de leitura, verificação e empacotamento são bem-vindas. TsuruPDF pretende continuar pequeno: toda proposta passa pela missão (ler, marcar ou imprimir mais rápido, mais leve ou mais claro). Issues, PRs e commits em inglês ou PT-BR, PRs e issues com corpo bilíngue, PRs pequenos, um assunto por vez. Veja o [guia de contribuição](CONTRIBUTING.pt-BR.md) para o guia completo e a ordem de prioridade das contribuições.
 
 ## Licença
 
-[MIT](LICENSE). Copyright (c) 2026 Tsuro contributors.
+[MIT](LICENSE). Copyright (c) 2026 Tsuru contributors.

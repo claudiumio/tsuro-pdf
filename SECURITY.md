@@ -19,7 +19,7 @@ We aim to acknowledge reports within 48 hours and resolve confirmed issues befor
 
 ## Threat Model
 
-Tsuro PDF is a local desktop application. The threat model assumes:
+TsuruPDF is a local desktop application. The threat model assumes:
 
 - **In scope:** malicious or malformed PDF files, path traversal via opened files, unsafe FFI at platform boundaries, dependency supply chain.
 - **Out of scope:** network attacks against the update checker (the app uses `curl` to check GitHub for updates and downloads release assets during installation), privilege escalation beyond the user's own account, physical access to the machine.

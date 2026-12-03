@@ -46,7 +46,7 @@ for legacy in "$ROOT/dist/Tsuro.app" $ROOT/dist/Tsuro-*.dmg; do
   rm -rf "$legacy"
 done
 mkdir -p "$APP/Contents/Resources"
-ICON_MASTER="$ROOT/public/tsuro-app-icon-1024.png"
+ICON_MASTER="$ROOT/public/tsuru-app-icon-1024.png"
 if command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
   ICONSET="$(mktemp -d)/TsuroPDF.iconset"
   mkdir -p "$ICONSET"

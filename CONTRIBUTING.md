@@ -1,12 +1,12 @@
 <p align="right">🇧🇷 <a href="CONTRIBUTING.pt-BR.md">Português</a></p>
 
-# Contributing to TsuroPDF
+# Contributing to TsuruPDF
 
 Issues, PRs, and commits in **English or PT-BR** — both are first-class. Keep PRs small and one-topic.
 
 ## Mission gate
 
-TsuroPDF is a fast, lightweight PDF reader: read, mark, print. Nothing else. Before proposing anything, ask: does it make reading, marking, or printing faster, lighter, or clearer? Out of scope, on purpose: forms, cloud, collaboration, suites. Proposals outside the mission will be declined or deferred.
+TsuruPDF is a fast, lightweight PDF reader: read, mark, print. Nothing else. Before proposing anything, ask: does it make reading, marking, or printing faster, lighter, or clearer? Out of scope, on purpose: forms, cloud, collaboration, suites. Proposals outside the mission will be declined or deferred.
 
 ## What we want first
 
@@ -23,7 +23,7 @@ If you are picking up work, pick from the top. If you are proposing, this order 
 
 Check open issues first — duplicates get closed. A good report has:
 
-- TsuroPDF version (release tag, e.g. `v0.6.0`, or commit hash)
+- TsuruPDF version (release tag, e.g. `v0.6.0`, or commit hash)
 - OS (macOS Apple Silicon, Windows x64)
 - Steps to reproduce, expected vs. actual behavior
 - A sample PDF: attach one, or name a file in `public/samples/`

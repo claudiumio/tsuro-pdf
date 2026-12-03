@@ -1,6 +1,6 @@
 # Code signing policy
 
-What TsuroPDF signs, who approves it, and what a signature does and does not buy the person installing it.
+What TsuruPDF signs, who approves it, and what a signature does and does not buy the person installing it.
 
 ## What ships today
 
@@ -30,4 +30,4 @@ Every artifact is built by GitHub Actions from the tagged commit on `main`, and 
 
 ## Privacy policy
 
-TsuroPDF collects no telemetry and writes nothing outside your own machine. It contacts GitHub, and only in these two cases: once per session it sends an unauthenticated `GET` to `https://api.github.com/repos/claudiumio/tsuro-pdf/releases/latest` to learn whether a newer release exists, and when you accept an update it downloads that release's installer and its `SHA256SUMS` from `https://github.com/claudiumio/tsuro-pdf/releases/download/...` so it can verify the checksum and install it. Those requests carry no user data and go to no one else. This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+TsuruPDF collects no telemetry and writes nothing outside your own machine. It contacts GitHub, and only in these two cases: once per session it sends an unauthenticated `GET` to `https://api.github.com/repos/claudiumio/tsuro-pdf/releases/latest` to learn whether a newer release exists, and when you accept an update it downloads that release's installer and its `SHA256SUMS` from `https://github.com/claudiumio/tsuro-pdf/releases/download/...` so it can verify the checksum and install it. Those requests carry no user data and go to no one else. This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
