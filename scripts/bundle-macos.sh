@@ -137,6 +137,16 @@ echo "Pronto: $APP"
 echo "Pronto: $DMG"
 
 # Ponte do rename TsuroPDF → TsuruPDF (uma release só): o updater de 0.8.x
-# monta a URL do asset com o nome compilado, `TsuroPDF-<versão>-…`. O
-# SHA256SUMS, com as duas linhas, é montado no publish (`release.yml`).
-cp "$DMG" "$ROOT/dist/TsuroPDF-${VERSION}-${TRIPLE}.dmg"
+# procura `TsuroPDF.app` dentro do DMG (`mount.join(APP_NAME)` no update.rs
+# dele), então o DMG com o nome antigo carrega o bundle com o nome antigo —
+# mesmo conteúdo, só a pasta muda. O plist diz a versão nova, que é o que o
+# updater confere. O SHA256SUMS, com as duas linhas, é montado no publish.
+LEGACY_STAGE="$(mktemp -d)/TsuroPDF"
+mkdir -p "$LEGACY_STAGE"
+cp -R "$APP" "$LEGACY_STAGE/TsuroPDF.app"
+ln -s /Applications "$LEGACY_STAGE/Applications"
+LEGACY_DMG="$ROOT/dist/TsuroPDF-${VERSION}-${TRIPLE}.dmg"
+rm -f "$LEGACY_DMG"
+hdiutil create -volname "TsuroPDF" -srcfolder "$LEGACY_STAGE" -ov -format UDZO "$LEGACY_DMG" >/dev/null
+rm -rf "$(dirname "$LEGACY_STAGE")"
+echo "Pronto: $LEGACY_DMG"

@@ -113,7 +113,11 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: macos-dmg
-          path: dist/TsuruPDF-*-aarch64-apple-darwin.dmg
+          # O `TsuroPDF-*` é a ponte do rename: o updater de 0.8.x baixa esse
+          # nome e procura `TsuroPDF.app` dentro do DMG.
+          path: |
+            dist/TsuruPDF-*-aarch64-apple-darwin.dmg
+            dist/TsuroPDF-*-aarch64-apple-darwin.dmg
           if-no-files-found: error
 
   windows:
@@ -225,18 +229,14 @@ jobs:
           find artifacts -type f \( -name '*.dmg' -o -name '*.exe' \) -exec cp {} out/ \;
           test "$(find out -type f | wc -l)" -ge 2
           cd out
-          # Ponte do rename TsuroPDF → TsuruPDF, uma release só: o updater de
-          # 0.8.x monta a URL com o nome compilado (`TsuroPDF-<versão>-…`) e o
-          # checksum é procurado por nome dentro do SHA256SUMS, então a cópia
-          # com o nome antigo só atravessa o rename se as duas linhas existirem
-          # aqui. Byte-idêntica: é `cp`, não rebuild. NÃO remover achando que é
-          # lixo — depois do 0.9.0 ninguém pede o nome antigo, e é justamente
-          # por isso que a ponte morre sozinha.
-          for old in TsuroPDF-*.dmg TsuroPDF-*-setup.exe; do
-            [ -e "$old" ] || continue
-            new="${old/TsuroPDF-/TsuruPDF-}"
-            cp "$old" "$new"
-          done
+          # Ponte do rename (uma release só): o updater de 0.8.x pede o asset
+          # com o nome compilado e acha o checksum por nome de arquivo, então a
+          # cópia com o nome antigo só atravessa o rename se as duas linhas
+          # existirem aqui. Roda depois da assinatura (o `.exe` sai assinado) e
+          # antes do `sha256sum *`. NÃO remover achando que é lixo: depois do
+          # 0.9.0 ninguém pede o nome antigo, e é por isso que a ponte morre
+          # sozinha. O par do macOS já vem do bundle (DMG com `TsuroPDF.app`).
+          "$GITHUB_WORKSPACE/scripts/bridge-rename-assets.sh" .
           sha256sum * | tee SHA256SUMS
           NOTES="$(mktemp)"
           # A nota é escrita no repositório (docs/releases/$TAG.md): o corpo muda
