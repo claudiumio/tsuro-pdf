@@ -135,3 +135,8 @@ hdiutil create -volname "TsuruPDF" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >
 rm -rf "$(dirname "$STAGE")"
 echo "Pronto: $APP"
 echo "Pronto: $DMG"
+
+# Ponte do rename TsuroPDF → TsuruPDF (uma release só): o updater de 0.8.x
+# monta a URL do asset com o nome compilado, `TsuroPDF-<versão>-…`. O
+# SHA256SUMS, com as duas linhas, é montado no publish (`release.yml`).
+cp "$DMG" "$ROOT/dist/TsuroPDF-${VERSION}-${TRIPLE}.dmg"

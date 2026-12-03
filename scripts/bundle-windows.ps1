@@ -1,6 +1,9 @@
 # Empacota o visor nativo para Windows (NSIS CurrentUser).
 # Uso (PowerShell): powershell -File scripts/bundle-windows.ps1
 # Saída: dist/TsuruPDF-{versão}-x86_64-pc-windows-msvc-setup.exe
+#   e dist/TsuroPDF-{versão}-…-setup.exe, cópia byte-idêntica com o nome de
+#   antes: é o que o updater de 0.8.x baixa. O `release.yml` monta o
+#   SHA256SUMS depois, com as duas linhas.
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
@@ -63,3 +66,7 @@ $Nsi = Join-Path $Root "scripts\windows\tsuro.nsi"
 & $Makensis "/DVERSION=$Version" "/DSRC=$WinDir" "/DOUT=$Out" $Nsi
 if ($LASTEXITCODE -ne 0) { throw "makensis falhou" }
 Write-Host "Pronto: $Out"
+
+# Ponte do rename (uma release só): o updater de 0.8.x pede o asset com o nome
+# compilado, `TsuroPDF-<versão>-…`. O SHA256SUMS é montado no publish.
+Copy-Item $Out "$Root\dist\TsuroPDF-$Version-x86_64-pc-windows-msvc-setup.exe" -Force

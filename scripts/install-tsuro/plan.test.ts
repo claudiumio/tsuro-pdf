@@ -98,6 +98,41 @@ describe("release JSON → plano", () => {
     const release = load("latest-macos.json")!;
     expect(selectAsset(release, "aarch64-apple-darwin")?.name).toContain("aarch64-apple-darwin");
   });
+
+  test("instalação 0.8.x encontra o asset com o nome antigo na 0.9.0", () => {
+    const release = load("tag-v0.9.0-rename-bridge.json")!;
+    // O nome do asset é o que está compilado no updater de cada versão: o 0.8.x
+    // pede o nome antigo, e o SHA256SUMS (aqui, o `digest` de cada asset) tem de
+    // trazer a linha com esse nome, senão a ponte morre no checksum.
+    for (const [triple, old, sum] of [
+      ["aarch64-apple-darwin", "TsuroPDF-0.9.0-aarch64-apple-darwin.dmg", "a".repeat(64)],
+      [
+        "x86_64-pc-windows-msvc",
+        "TsuroPDF-0.9.0-x86_64-pc-windows-msvc-setup.exe",
+        "b".repeat(64),
+      ],
+    ] as const) {
+      const asset = release.assets.find((candidate) => candidate.name === old);
+      expect(asset?.browser_download_url).toBe(
+        `https://github.com/claudiumio/tsuro-pdf/releases/download/v0.9.0/${old}`,
+      );
+      expect(parseSha256File(`${sum}  ${old}\n`, old)).toBe(sum);
+      expect(new URL(asset!.browser_download_url).pathname.split("/").pop()).toBe(old);
+      // O triple continua no nome: é assim que o updater escolhe o asset.
+      expect(old).toContain(triple);
+    }
+
+    // O instalador provisório é a versão nova: segue baixando o nome novo.
+    for (const host of [mac, win]) {
+      const result = planFromRelease(release, host);
+      if (!("plan" in result)) throw new Error("a 0.9.0 ficou sem plano de instalação");
+      expect(result.plan.assetName).toBe(
+        host.os === "macos"
+          ? "TsuruPDF-0.9.0-aarch64-apple-darwin.dmg"
+          : "TsuruPDF-0.9.0-x86_64-pc-windows-msvc-setup.exe",
+      );
+    }
+  });
 });
 
 describe("semver e checksum", () => {
