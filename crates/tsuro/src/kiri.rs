@@ -4,7 +4,7 @@
 //! Folha PDF é sempre branca (`Tokens::page`), independente do tema.
 //! Ícones Ori têm cor fixa no SVG — nunca aplique `svg::Style { color }`.
 
-use iced::widget::{button, container, scrollable, svg, text_input, Space};
+use iced::widget::{button, container, scrollable, svg, text, text_input, Space};
 use iced::{Background, Border, Color, Length, Shadow, Vector};
 
 use crate::i18n::Lang;
@@ -40,12 +40,19 @@ pub struct Tokens {
     /// Terceiro nível de texto (spec §3): atalho, desabilitado, cabeçalho.
     pub faint: Color,
     pub line: Color,
+    /// `separator` composto sobre `elevated`, não sobre `window_bg`: é a
+    /// borda de cartão elevado (menu, folha, popover, dica).
+    pub line_elevated: Color,
     pub accent: Color,
     pub accent_bg: Color,
     pub hover: Color,
     pub ok: Color,
     pub warn: Color,
     pub danger: Color,
+    /// Texto destrutivo: o `danger` de marca não passa 4,5:1 como texto
+    /// (#FF383C mede 3,57:1 no cartão claro), então a tinta de texto é
+    /// escurecida por tema; marca e fundo de erro continuam em `danger`.
+    pub danger_ink: Color,
     /// Folha PDF — sempre branca, qualquer tema.
     pub page: Color,
     /// Highlight de busca.
@@ -87,12 +94,14 @@ impl Tokens {
             muted: r.label_2,
             faint: r.label_3,
             line: r.separator,
+            line_elevated: r.separator_elevated,
             accent: r.accent,
             accent_bg: r.accent_bg,
             hover: r.hover,
             ok: r.green,
             warn: r.orange,
             danger: r.red,
+            danger_ink: r.red_ink,
             page: r.page,
             mark: hex(0xfd, 0xe6, 0x8a),
             mark_current: hex(0xf5, 0x9e, 0x0b),
@@ -177,6 +186,27 @@ pub fn tooltip_text_style() -> TextStyle {
     }
 }
 
+/// Texto do menu ⋯: 12/15 w500. A escala da Apple foi copiada com a SF Pro em
+/// mente; a Inter tem x-height de 0,546 em contra 0,508, então 13 px de Inter
+/// mede como 14 px da SF. O menu desce uma casa para bater o tamanho óptico da
+/// referência: 12 px de Inter ≈ 13 px de SF Pro `[medido]`.
+pub fn menu_text_style() -> TextStyle {
+    TextStyle {
+        size: 12.0,
+        line_height: iced::Pixels(15.0),
+        weight: 500,
+    }
+}
+
+/// Atalho do menu: mesmo tamanho e entrelinha do rótulo, peso normal. Antes
+/// era 12 sem `line_height`, e a linha de base ficava 0,36 px acima.
+pub fn menu_shortcut_style() -> TextStyle {
+    TextStyle {
+        weight: 400,
+        ..menu_text_style()
+    }
+}
+
 impl TextStyle {
     /// iced font for the numeric weight (spec §2): 400 Regular, 500 Medium,
     /// 600 SemiBold, 700 Bold — all embedded Inter faces.
@@ -206,11 +236,20 @@ pub struct Roles {
     pub fill_1: Color,
     pub fill_3: Color,
     pub separator: Color,
+    /// `separator` composto sobre `elevated`. O valor puro some no escuro
+    /// (#353535 sobre #303030 mede 1,08:1); sobre a superfície certa ele mede
+    /// 1,38:1, o mesmo papel de fio que o claro já tinha (1,71:1).
+    pub separator_elevated: Color,
     pub window_bg: Color,
     pub under_page: Color,
     /// Brand accent, Kiri teal (decision D-4 — not the kit's system blue).
     pub accent: Color,
     pub red: Color,
+    /// Tinta de texto destrutivo por tema: passa 4,5:1 no cartão, onde o
+    /// `red` de marca não passa (#FF383C mede 3,57:1 no claro; #FF4747 mede
+    /// 3,92:1 no escuro). Só tinta de texto usa este papel; fundo de erro e
+    /// marca continuam em `red`.
+    pub red_ink: Color,
     pub green: Color,
     pub orange: Color,
     /// PDF sheet — always white in both themes (declared exception, spec §3).
@@ -251,16 +290,18 @@ impl Roles {
     pub fn for_theme(theme: Theme) -> Self {
         match theme {
             Theme::Dark => Self {
-                label: Color::WHITE,              // #FFF 100%
-                label_2: hex(0x9a, 0x9a, 0x9a),   // #FFF 55% over #1E1E1E
-                label_3: hex(0x56, 0x56, 0x56),   // #FFF 25%
-                fill_1: hex(0x35, 0x35, 0x35),    // #FFF 10%
-                fill_3: hex(0x29, 0x29, 0x29),    // #FFF 5%
-                separator: hex(0x35, 0x35, 0x35), // #FFF 10%
+                label: Color::WHITE,                       // #FFF 100%
+                label_2: hex(0x9a, 0x9a, 0x9a),            // #FFF 55% over #1E1E1E
+                label_3: hex(0x56, 0x56, 0x56),            // #FFF 25%
+                fill_1: hex(0x35, 0x35, 0x35),             // #FFF 10%
+                fill_3: hex(0x29, 0x29, 0x29),             // #FFF 5%
+                separator: hex(0x35, 0x35, 0x35),          // #FFF 10%
+                separator_elevated: hex(0x45, 0x45, 0x45), // #FFF 10% over elevated #303030
                 window_bg: hex(0x1e, 0x1e, 0x1e),
                 under_page: hex(0x18, 0x18, 0x18),
                 accent: hex(0x4d, 0xb8, 0xb0), // D-4 teal (kit blue: #0A99FF)
                 red: hex(0xff, 0x47, 0x47),
+                red_ink: hex(0xff, 0x8f, 0x8f), // #FF4747 mede 3,92:1 no #303030
                 green: hex(0x3b, 0xdb, 0x63),
                 orange: hex(0xff, 0x9e, 0x33),
                 page: Color::WHITE,
@@ -279,16 +320,18 @@ impl Roles {
                 accent_contrast: hex(0x0b, 0x15, 0x14),
             },
             Theme::Light => Self {
-                label: hex(0x26, 0x26, 0x26),     // #000 85% over #FFF
-                label_2: hex(0x80, 0x80, 0x80),   // #000 50%
-                label_3: hex(0xbf, 0xbf, 0xbf),   // #000 25%
-                fill_1: hex(0xe6, 0xe6, 0xe6),    // #000 10%
-                fill_3: hex(0xf2, 0xf2, 0xf2),    // #000 5%
+                label: hex(0x26, 0x26, 0x26),              // #000 85% over #FFF
+                label_2: hex(0x6b, 0x6b, 0x6b), // #000 58% over #FFF: 4,5:1 on every solid light surface
+                label_3: hex(0xbf, 0xbf, 0xbf), // #000 25%
+                fill_1: hex(0xe6, 0xe6, 0xe6),  // #000 10%
+                fill_3: hex(0xf2, 0xf2, 0xf2),  // #000 5%
                 separator: hex(0xc6, 0xc6, 0xc8), // #3C3C43 29%
+                separator_elevated: hex(0xc6, 0xc6, 0xc8), // elevated is white: same value
                 window_bg: Color::WHITE,
                 under_page: hex(0xef, 0xef, 0xed),
                 accent: hex(0x1f, 0x7d, 0x76), // D-4 teal (kit blue: #0078F0)
                 red: hex(0xff, 0x38, 0x3c),
+                red_ink: hex(0xc8, 0x1e, 0x1e), // #FF383C mede 3,57:1 no branco
                 green: hex(0x34, 0xc7, 0x59),
                 orange: hex(0xff, 0x8d, 0x28),
                 page: Color::WHITE,
@@ -873,7 +916,7 @@ fn raised(
     move |_| container::Style {
         background: Some(Background::Color(tokens.elevated)),
         border: Border {
-            color: tokens.line,
+            color: tokens.line_elevated,
             width: spec.ring.map_or(0.0, |(width, _)| width.max(1.0)),
             radius: radius(role).into(),
         },
@@ -915,7 +958,7 @@ pub fn tooltip_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Styl
     move |_| container::Style {
         background: Some(Background::Color(tokens.elevated)),
         border: Border {
-            color: tokens.line,
+            color: tokens.line_elevated,
             width: 1.0,
             radius: 6.0.into(),
         },
@@ -954,10 +997,11 @@ pub fn menu_item_style(tokens: Tokens) -> impl Fn(&iced::Theme, button::Status) 
 /// vigente, que é o que a cor precisa dizer.
 pub fn menu_row_style(
     tokens: Tokens,
-    active: bool,
+    tone: MenuTone,
+    focus: bool,
 ) -> impl Fn(&iced::Theme, button::Status) -> button::Style {
     move |_theme, status| {
-        let background = if active {
+        let background = if tone == MenuTone::Selected {
             tokens.accent_bg
         } else {
             match status {
@@ -967,14 +1011,97 @@ pub fn menu_row_style(
         };
         button::Style {
             background: Some(Background::Color(background)),
-            text_color: if active { tokens.accent } else { tokens.ink },
-            border: Border {
-                radius: radius(Radius::Item).into(),
-                ..Border::default()
+            text_color: menu_row_ink(tokens, tone),
+            border: if focus {
+                Border {
+                    color: tokens.accent,
+                    width: 2.0,
+                    radius: radius(Radius::Item).into(),
+                }
+            } else {
+                Border {
+                    radius: radius(Radius::Item).into(),
+                    ..Border::default()
+                }
             },
             shadow: Shadow::default(),
         }
     }
+}
+
+/// Peso da linha do menu ⋯: o padrão, o modo vigente e a ação que apaga
+/// trabalho (variante `destructive` do shadcn).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuTone {
+    Normal,
+    Selected,
+    Destructive,
+}
+
+/// Cor do conteúdo da linha (ícone, rótulo e atalho herdam o papel do tom).
+/// O destrutivo usa a tinta de texto, não o vermelho de marca: o de marca
+/// (#FF383C) mede 3,57:1 no cartão claro, abaixo dos 4,5:1 do texto.
+pub fn menu_row_ink(tokens: Tokens, tone: MenuTone) -> Color {
+    match tone {
+        MenuTone::Normal => tokens.ink,
+        MenuTone::Selected => tokens.accent,
+        MenuTone::Destructive => tokens.danger_ink,
+    }
+}
+
+/// Cabeçalho de grupo do menu ⋯ (padrão shadcn `DropdownMenuLabel`): o texto
+/// do menu em `muted`, sem caixa alta (spec §2). Alinha com a coluna do ícone,
+/// que é o recuo de 10 do shadcn, e não com o rótulo das linhas (34).
+/// `muted` e não `faint` porque o `faint` mede 1,84:1 no cartão claro (o
+/// tom de desabilitado) e o cabeçalho precisa se ler.
+pub fn menu_group_label(
+    tokens: Tokens,
+    label: &str,
+) -> iced::Element<'static, crate::session::Message> {
+    let style = menu_text_style();
+    container(
+        text(label.to_owned())
+            .size(style.size)
+            .line_height(style.line_height)
+            .font(style.font())
+            .color(menu_group_ink(tokens)),
+    )
+    .padding([4, 10])
+    .into()
+}
+
+/// Cor do cabeçalho de grupo: `muted`, o mesmo papel do `section_title`.
+pub fn menu_group_ink(tokens: Tokens) -> Color {
+    tokens.muted
+}
+
+/// Altura pintada do fio e o respiro em cima e embaixo. O fundo pinta só
+/// `MENU_RULE_H`: no container de fora ele cobriria a caixa inteira e o fio
+/// viraria um retângulo de 9 px.
+pub const MENU_RULE_H: f32 = 1.0;
+pub const MENU_RULE_GAP: f32 = 4.0;
+
+/// Cor e forma do fio: só o container interno de `MENU_RULE_H` carrega este
+/// fundo, para o fio não virar faixa.
+pub fn menu_rule_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(Background::Color(tokens.line_elevated)),
+        ..container::Style::default()
+    }
+}
+
+/// Fio entre grupos do menu ⋯ (padrão shadcn `DropdownMenuSeparator`): 1 px
+/// em `line`, 4 de respiro em cima e embaixo, sem sangrar até a borda.
+pub fn menu_separator(tokens: Tokens) -> iced::Element<'static, crate::session::Message> {
+    container(
+        container(Space::with_height(Length::Fixed(MENU_RULE_H)))
+            .width(Length::Fill)
+            .height(Length::Fixed(MENU_RULE_H))
+            .style(menu_rule_style(tokens)),
+    )
+    .width(Length::Fill)
+    .padding([MENU_RULE_GAP, 10.0])
+    .into()
 }
 
 /// Cartão de recente (empty state): fundo `elevated`, raio 8, padding no uso.
@@ -1467,6 +1594,24 @@ pub fn panel_card_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::S
 mod tests {
     use super::*;
 
+    /// WCAG relative luminance of an sRGB color, and the contrast ratio
+    /// between two luminances. Shared by the contrast tests.
+    fn linear(v: f32) -> f32 {
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    }
+
+    fn luminance(c: Color) -> f32 {
+        0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+    }
+
+    fn ratio(a: f32, b: f32) -> f32 {
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
     #[test]
     fn platform_metrics_follow_the_spec_table() {
         let mac = Metrics::for_platform(Platform::MacOs);
@@ -1672,19 +1817,6 @@ mod tests {
     /// contra o papel e contra o trilho nos dois temas.
     #[test]
     fn mark_palette_stays_pastel_on_paper_and_readable_as_stroke() {
-        fn linear(v: f32) -> f32 {
-            if v <= 0.04045 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        }
-        fn luminance(c: Color) -> f32 {
-            0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
-        }
-        fn ratio(a: f32, b: f32) -> f32 {
-            (a.max(b) + 0.05) / (a.min(b) + 0.05)
-        }
         // Multiply em RGB de device, componente a componente, como o Pdfium e
         // o Acrobat pintam `/BM /Multiply`.
         let multiply =
@@ -1740,6 +1872,124 @@ mod tests {
     #[test]
     fn menu_item_height_is_twenty_four() {
         assert_eq!(MENU_ITEM_HEIGHT, 24.0);
+    }
+
+    /// A linha do ⋯ tem três pesos: o texto padrão, o modo vigente e a ação
+    /// destrutiva. O anel de foco é 2 px de acento por dentro do raio 8 — é o
+    /// que o cursor do teclado pinta, e não pode virar hover.
+    #[test]
+    fn menu_row_paints_tone_focus_and_radius() {
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = Tokens::for_theme(theme, Lang::Pt);
+            let normal = menu_row_style(t, MenuTone::Normal, false)(
+                &iced::Theme::Light,
+                button::Status::Active,
+            );
+            assert_eq!(normal.text_color, t.ink);
+            assert_eq!(normal.border.radius, radius(Radius::Item).into());
+
+            let selected = menu_row_style(t, MenuTone::Selected, false)(
+                &iced::Theme::Light,
+                button::Status::Active,
+            );
+            assert_eq!(
+                selected.background,
+                Some(Background::Color(t.accent_bg)),
+                "{theme:?}: o modo vigente usa o tinte do acento"
+            );
+            assert_eq!(selected.text_color, t.accent);
+
+            let destructive = menu_row_style(t, MenuTone::Destructive, false)(
+                &iced::Theme::Light,
+                button::Status::Active,
+            );
+            assert_eq!(destructive.text_color, t.danger_ink);
+            assert_eq!(
+                menu_row_ink(t, MenuTone::Destructive),
+                t.danger_ink,
+                "ícone e atalho herdam a tinta do rótulo"
+            );
+
+            let focus = menu_row_style(t, MenuTone::Normal, true)(
+                &iced::Theme::Light,
+                button::Status::Active,
+            );
+            assert_eq!(focus.border.color, t.accent);
+            assert_eq!(focus.border.width, 2.0);
+        }
+    }
+
+    /// O cartão do ⋯ e o fio entre grupos saem do mesmo vocabulário do resto
+    /// do chrome: raio 12, superfície `elevated` e a borda composta sobre ela
+    /// (`line_elevated`), não sobre `window_bg`.
+    #[test]
+    fn menu_card_and_separator_read_the_tokens() {
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = Tokens::for_theme(theme, Lang::Pt);
+            let card = menu_style(t)(&iced::Theme::Light);
+            assert_eq!(card.border.radius, radius(Radius::Menu).into());
+            assert_eq!(card.background, Some(Background::Color(t.elevated)));
+            assert_eq!(card.border.color, t.line_elevated);
+        }
+    }
+
+    /// O fio pinta só `MENU_RULE_H`: dentro da caixa de 9 px ele virava uma
+    /// faixa de 9 px na cor do fio, não um fio.
+    #[test]
+    fn menu_separator_paints_one_pixel_inside_the_gap() {
+        assert_eq!(MENU_RULE_H, 1.0);
+        assert_eq!(MENU_RULE_H + 2.0 * MENU_RULE_GAP, 9.0);
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = Tokens::for_theme(theme, Lang::Pt);
+            let rule = menu_rule_style(t)(&iced::Theme::Light);
+            assert_eq!(rule.background, Some(Background::Color(t.line_elevated)));
+        }
+    }
+
+    /// O cabeçalho de grupo é o texto do menu em `muted`: 12/15 w500, sem
+    /// caixa alta. A caixa alta em 11 px Bold era o que mais parecia outra
+    /// família, e o §2 do spec proíbe caixa alta em rótulo de seção.
+    #[test]
+    fn menu_group_label_is_the_menu_text_style() {
+        let style = menu_text_style();
+        assert_eq!(
+            (style.size, style.line_height.0, style.weight),
+            (12.0, 15.0, 500)
+        );
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = Tokens::for_theme(theme, Lang::Pt);
+            assert_ne!(menu_group_ink(t), t.faint);
+        }
+    }
+
+    /// A borda do cartão elevado compõe o separador sobre `elevated`: o valor
+    /// puro dava 1,08:1 no escuro (#353535 sobre #303030).
+    #[test]
+    fn elevated_separator_is_composed_over_the_card() {
+        let dark = Roles::for_theme(Theme::Dark);
+        assert_eq!(dark.elevated, hex(0x30, 0x30, 0x30));
+        assert_eq!(dark.separator, hex(0x35, 0x35, 0x35));
+        assert_eq!(dark.separator_elevated, hex(0x45, 0x45, 0x45));
+        let light = Roles::for_theme(Theme::Light);
+        assert_eq!(light.separator, light.separator_elevated);
+    }
+
+    /// O texto do menu desce uma casa em relação ao Body: a Inter tem x-height
+    /// maior que a SF Pro, então 13 px dela mede como 14 px da SF.
+    #[test]
+    fn menu_text_compensates_inter_x_height() {
+        let menu = menu_text_style();
+        assert_eq!(
+            (menu.size, menu.line_height.0, menu.weight),
+            (12.0, 15.0, 500)
+        );
+        let hint = menu_shortcut_style();
+        assert_eq!(
+            (hint.size, hint.line_height.0, hint.weight),
+            (12.0, 15.0, 400)
+        );
+        assert_eq!(menu.font(), crate::font::inter(iced::font::Weight::Medium));
+        assert_eq!(hint.font(), crate::font::inter(iced::font::Weight::Normal));
     }
 
     #[test]
@@ -1801,13 +2051,14 @@ mod tests {
         assert_eq!(d.under_page, hex(0x18, 0x18, 0x18));
         assert_eq!(d.accent, hex(0x4d, 0xb8, 0xb0));
         assert_eq!(d.red, hex(0xff, 0x47, 0x47));
+        assert_eq!(d.red_ink, hex(0xff, 0x8f, 0x8f));
         assert_eq!(d.green, hex(0x3b, 0xdb, 0x63));
         assert_eq!(d.orange, hex(0xff, 0x9e, 0x33));
         assert_eq!(d.page, Color::WHITE);
 
         let l = Roles::for_theme(Theme::Light);
         assert_eq!(l.label, hex(0x26, 0x26, 0x26));
-        assert_eq!(l.label_2, hex(0x80, 0x80, 0x80));
+        assert_eq!(l.label_2, hex(0x6b, 0x6b, 0x6b));
         assert_eq!(l.label_3, hex(0xbf, 0xbf, 0xbf));
         assert_eq!(l.fill_1, hex(0xe6, 0xe6, 0xe6));
         assert_eq!(l.fill_3, hex(0xf2, 0xf2, 0xf2));
@@ -1816,6 +2067,7 @@ mod tests {
         assert_eq!(l.under_page, hex(0xef, 0xef, 0xed));
         assert_eq!(l.accent, hex(0x1f, 0x7d, 0x76));
         assert_eq!(l.red, hex(0xff, 0x38, 0x3c));
+        assert_eq!(l.red_ink, hex(0xc8, 0x1e, 0x1e));
         assert_eq!(l.green, hex(0x34, 0xc7, 0x59));
         assert_eq!(l.orange, hex(0xff, 0x8d, 0x28));
         assert_eq!(l.page, Color::WHITE);
@@ -1824,6 +2076,43 @@ mod tests {
         // no-op for the accent.
         assert_eq!(d.accent, Tokens::for_theme(Theme::Dark, Lang::Pt).accent);
         assert_eq!(l.accent, Tokens::for_theme(Theme::Light, Lang::Pt).accent);
+    }
+
+    /// O `danger_ink` precisa de 4,5:1 onde o texto destrutivo senta: cartão
+    /// e hover nos dois temas. O `red` de marca não passa (#FF383C mede
+    /// 3,57:1 no cartão claro; #FF4747 mede 3,92:1 no escuro).
+    #[test]
+    fn destructive_text_clears_contrast_on_menu_surfaces() {
+        let light = Roles::for_theme(Theme::Light);
+        for surface in [light.window_bg, light.elevated, light.hover] {
+            let on = ratio(luminance(light.red_ink), luminance(surface));
+            assert!(on >= 4.5, "red_ink claro sobre {surface:?}: {on:.2}:1");
+        }
+        let dark = Roles::for_theme(Theme::Dark);
+        for surface in [dark.elevated, dark.hover] {
+            let on = ratio(luminance(dark.red_ink), luminance(surface));
+            assert!(on >= 4.5, "red_ink escuro sobre {surface:?}: {on:.2}:1");
+        }
+    }
+
+    /// O `label_2` claro precisa de 4,5:1 nos fundos neutros em que o texto
+    /// secundário senta: janela, cartão, painel, trilho e mesa. O valor do kit
+    /// (#000 50%, #808080) media 3,95:1 no branco e 3,43:1 na mesa.
+    #[test]
+    fn secondary_text_clears_contrast_on_light_surfaces() {
+        let light = Roles::for_theme(Theme::Light);
+        for surface in [
+            light.window_bg,
+            light.elevated,
+            light.panel,
+            light.rail,
+            light.under_page,
+        ] {
+            let on = ratio(luminance(light.label_2), luminance(surface));
+            assert!(on >= 4.5, "label_2 sobre {surface:?}: {on:.2}:1");
+        }
+        // `sumi_2` fica de fora: o rodapé do Início senta sobre a arte de tinta
+        // com véu de 88%, então o fundo varia e o token sozinho não garante.
     }
 
     #[test]

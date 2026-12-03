@@ -24,7 +24,10 @@ use crate::ui::{centered, Size, State};
 /// o chamador não escolhe cor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Variant {
-    /// Painel: trilho `track`, fio, raio 6; selecionado `elevated`.
+    /// Painel: trilho `surface` (a página é `chrome`/branco, e branco sobre
+    /// branco escondia a pílula), fio, raio 6; selecionado `elevated` com fio
+    /// `line_elevated` — o par composto que separa a pílula do trilho nos dois
+    /// temas.
     Track,
     /// Folha de Configurações: trilho `surface`, fio suave; selecionado
     /// `elevated` com fio `faint` — a folha não usa o acento para dizer
@@ -395,7 +398,7 @@ fn track_style(
                 if tokens.is_dark {
                     tokens.track
                 } else {
-                    tokens.chrome
+                    tokens.surface
                 },
                 tokens.line,
                 None,
@@ -464,6 +467,16 @@ fn paint(
     } else if selected && variant == Variant::Sheet {
         Border {
             color: tokens.faint,
+            width: 1.0,
+            radius: spec.item_radius.into(),
+        }
+    } else if selected && variant == Variant::Track {
+        // O preenchimento sozinho não separa a pílula do trilho: `elevated`
+        // sobre `surface` mede 1,25:1 no claro e `elevated` sobre `track`,
+        // 1,11:1 no escuro. O fio composto é o mesmo recurso que resolveu o
+        // separador que sumia sobre o cartão escuro.
+        Border {
+            color: tokens.line_elevated,
             width: 1.0,
             radius: spec.item_radius.into(),
         }
@@ -599,6 +612,37 @@ mod tests {
         );
         assert_eq!(pill.background, Some(Background::Color(t.accent_bg)));
         assert_eq!(pill.text_color, t.accent);
+    }
+
+    /// A pílula do vigente não pode sumir no trilho: `elevated` sobre `chrome`
+    /// media 1,00:1 no claro (os dois `#FFFFFF`) e sobre `track`, 1,11:1 no
+    /// escuro. Com `surface` no trilho claro o preenchimento sozinho chega a
+    /// 1,25:1 no claro mas continua em 1,11:1 no escuro, então quem carrega a
+    /// separação é o fio composto — o mesmo recurso do `line_elevated`, que
+    /// existe porque o separador puro sumia sobre o cartão escuro.
+    #[test]
+    fn the_selected_pill_clears_the_track_in_both_themes() {
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = Tokens::for_theme(theme, Lang::Pt);
+            let spec = spec(Variant::Track, Size::Regular, mac());
+            let pill = paint(
+                t,
+                Variant::Track,
+                spec,
+                true,
+                false,
+                Tone::Neutral,
+                button::Status::Active,
+            );
+            assert_eq!(pill.background, Some(Background::Color(t.elevated)));
+            assert_eq!(pill.border.width, 1.0, "o fio da pílula tem 1 px");
+            assert_eq!(pill.border.color, t.line_elevated);
+            let ratio = contrast(pill.border.color, track_background(t, Variant::Track));
+            assert!(
+                ratio >= 1.25,
+                "{theme:?}: pílula contra trilho mede {ratio:.2}:1"
+            );
+        }
     }
 
     #[test]
