@@ -1124,11 +1124,16 @@ fn overflow_menu(tabs: &Tabs, t: Tokens) -> Element<'_, Message> {
             MenuEntry::Theme(pref) => items = items.push(menu_theme(t, pref)),
         }
     }
+    // Teto com a janela: 600 cobre o menu cheio (561 medidos com os recentes
+    // abertos), mas numa janela mais baixa o cartão encolhe até a margem em
+    // vez de passar da borda.
+    let top = panel_top(tabs.home().is_none(), tabs.strip_visible());
+    let max_h = (tabs.viewport().height - top - MENU_BOTTOM_MARGIN).clamp(1.0, MENU_MAX_H);
     container(scrollable(items))
         .width(Length::Fixed(300.0))
         // Altura máxima com rolagem interna: com muitos recentes o menu
         // nunca deixa item fora da tela.
-        .max_height(MENU_MAX_H)
+        .max_height(max_h)
         .padding(6)
         .style(kiri::menu_style(t))
         .into()
@@ -1136,8 +1141,12 @@ fn overflow_menu(tabs: &Tabs, t: Tokens) -> Element<'_, Message> {
 
 /// Altura máxima do menu ⋯ antes de rolar por dentro. Cobre o menu com os
 /// recentes abertos (561 px medidos), para que abrir o submenu não esconda
-/// o segmentado de tema atrás de uma rolagem.
+/// o segmentado de tema atrás de uma rolagem. É teto, não valor: o cartão
+/// usa o menor entre ele e a janela menos a margem.
 const MENU_MAX_H: f32 = 600.0;
+/// Respiro entre o cartão do ⋯ e a borda inferior da janela, espelhando os
+/// 8 px da direita.
+const MENU_BOTTOM_MARGIN: f32 = 8.0;
 
 /// Rótulo de recente no menu: `pasta/arquivo.pdf` (como o cartão da tela
 /// vazia, numa linha só), com elipse no meio se passar de 30.
@@ -1207,6 +1216,8 @@ fn menu_recent(
 /// O ícone carrega a palavra no tooltip: sem rótulo o
 /// segmentado economiza 3 × ~40 px de texto, mas "sistema" não tem desenho
 /// óbvio, então a dica é o que mantém o significado.
+/// Só mouse nesta versão (CLA-84): o cursor do teclado pula o controle;
+/// o painel de Configurações oferece os três modos por teclado.
 fn menu_theme(t: Tokens, pref: ThemePref) -> Element<'static, Message> {
     let item = |icon: &'static str, label: &'static str, value: ThemePref| {
         SegmentItem::icon(icon)

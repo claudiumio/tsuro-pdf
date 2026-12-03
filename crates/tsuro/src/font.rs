@@ -152,6 +152,27 @@ mod tests {
         assert!(uncovered.is_empty(), "no embedded face for {uncovered:?}");
     }
 
+    /// Trecho executável da linha: corta o `//` que abre comentário, mas só
+    /// fora de string — `//` dentro de `"https://…"` não abre comentário, e
+    /// cortar ali esconderia um `Font::DEFAULT` depois de uma URL na linha.
+    /// (Literais `'…'` e strings raw ficam fora do escopo: não aparecem com
+    /// `//` no chrome atual.)
+    fn code_part(line: &str) -> &str {
+        let bytes = line.as_bytes();
+        let mut in_string = false;
+        let mut i = 0;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'\\' if in_string => i += 1,
+                b'"' => in_string = !in_string,
+                b'/' if !in_string && bytes.get(i + 1) == Some(&b'/') => return &line[..i],
+                _ => {}
+            }
+            i += 1;
+        }
+        line
+    }
+
     /// O chrome nunca pede outra família: o `default_font` é Inter, mas um
     /// `Font::MONOSPACE` ou `Font::DEFAULT` escrito à mão trocaria a fonte num
     /// ponto só, e a barra passaria a ter duas famílias. Fora do escopo deste
@@ -169,7 +190,7 @@ mod tests {
             ("ui/tooltip.rs", include_str!("ui/tooltip.rs")),
         ] {
             for (index, line) in source.lines().enumerate() {
-                let code = line.split("//").next().unwrap_or("");
+                let code = code_part(line);
                 assert!(
                     !code.contains("Font::MONOSPACE") && !code.contains("Font::DEFAULT"),
                     "{name}:{} pede uma família que não é a Inter",
@@ -177,6 +198,16 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn code_part_ignores_slashes_inside_strings() {
+        assert_eq!(
+            code_part(r#"let u = "https://x"; Font::DEFAULT"#),
+            r#"let u = "https://x"; Font::DEFAULT"#
+        );
+        assert_eq!(code_part("foo(); // Font::DEFAULT"), "foo(); ");
+        assert_eq!(code_part("// tudo comentário"), "");
     }
 
     /// True when any `cmap` subtable maps `cp` to a glyph.

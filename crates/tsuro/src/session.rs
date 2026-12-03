@@ -6440,14 +6440,13 @@ impl Session {
             .and_then(|cursor| rows.iter().position(|row| *row == cursor))
             .map_or(0, |at| at + 1);
         let typed = typed.to_lowercase().next().unwrap_or(typed);
+        let needle = typed.to_string();
         let hit = (0..rows.len())
             .map(|offset| rows[(start + offset) % rows.len()])
             .find(|index| {
-                entries[*index].jump_label().is_some_and(|label| {
-                    label
-                        .to_lowercase()
-                        .starts_with(&typed.to_lowercase().to_string())
-                })
+                entries[*index]
+                    .jump_label()
+                    .is_some_and(|label| label.to_lowercase().starts_with(&needle))
             });
         if let Some(index) = hit {
             tabs.menu_at = Some(index);
@@ -7373,7 +7372,9 @@ impl MenuEntry {
     }
 
     /// A linha recebe o cursor do teclado? Toda linha com ação, filho de
-    /// submenu incluído; grupo, segmentado e linha morta não.
+    /// submenu incluído; grupo, segmentado e linha morta não. O segmentado
+    /// é só mouse nesta versão (CLA-84); o painel de Configurações tem o
+    /// mesmo controle por teclado.
     fn focusable(&self) -> bool {
         self.message().is_some()
     }
