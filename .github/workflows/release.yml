@@ -235,6 +235,12 @@ jobs:
             exit 1
           fi
           cat "$NOTES_FILE" >"$NOTES"
+          # A nota do Windows segue o que o build fez: assinado muda o que o
+          # usuário vê no primeiro "Executar".
+          WIN_NOTE="Se o SmartScreen aparecer: Mais informações → Executar assim mesmo."
+          if [ "$SIGNED" = "true" ]; then
+            WIN_NOTE="Assinado com certificado da SignPath Foundation — o editor aparece identificado."
+          fi
           # Roda-pé: PRs mergeadas com @autores, comparação com a release
           # anterior e o bloco de instalação. Falhar aqui não bloqueia a release.
           PREV="$(gh release list --json tagName --jq "[.[].tagName | select(. != env.TAG)] | .[0] // empty")"
