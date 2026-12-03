@@ -236,7 +236,7 @@ jobs:
           # antes do `sha256sum *`. NÃO remover achando que é lixo: depois do
           # 0.9.0 ninguém pede o nome antigo, e é por isso que a ponte morre
           # sozinha. O par do macOS já vem do bundle (DMG com `TsuroPDF.app`).
-          "$GITHUB_WORKSPACE/scripts/bridge-rename-assets.sh" .
+          bash "$GITHUB_WORKSPACE/scripts/bridge-rename-assets.sh" .
           sha256sum * | tee SHA256SUMS
           NOTES="$(mktemp)"
           # A nota é escrita no repositório (docs/releases/$TAG.md): o corpo muda
