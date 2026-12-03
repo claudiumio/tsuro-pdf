@@ -119,9 +119,26 @@ fn lower_plain_map(plain: &str) -> Vec<LowerChar> {
     // `unicode_string`, então o `plain` pode guardar NFD (`e` + combining)
     // enquanto o teclado entrega NFC (`é`). Compor aqui alinha os dois
     // lados sem mexer nos bytes — `byte_start/end` continuam no `plain`.
-    let mut mapped = Vec::new();
+    //
+    // ASCII é o caminho quente (documento inteiro por tecla): o `char` já
+    // está em NFC e cabe em um byte, então não há o que compor nem alocar.
+    // Só o caminho não-ASCII paga a composição abaixo.
+    let mut mapped = Vec::with_capacity(plain.chars().count());
     let mut cursor = plain;
     for ch in plain.chars().nfc() {
+        let byte_start = plain.len() - cursor.len();
+        if ch.is_ascii() {
+            // NFC de um ASCII é ele mesmo (a exceção, KELVIN SIGN, também
+            // mede 3 bytes no primeiro char cru, então o range é exato).
+            let width = cursor.chars().next().map_or(0, char::len_utf8);
+            mapped.push(LowerChar {
+                lower: ch.to_ascii_lowercase(),
+                byte_start,
+                byte_end: byte_start + width,
+            });
+            cursor = &cursor[width..];
+            continue;
+        }
         // Consome do `plain` os chars que compõem `ch`: 1 em NFC, 2+ em
         // NFD (`e` + combining). O range cobre os bytes originais.
         let mut width = 0usize;
@@ -133,7 +150,6 @@ fn lower_plain_map(plain: &str) -> Vec<LowerChar> {
                 break;
             }
         }
-        let byte_start = plain.len() - cursor.len();
         cursor = &cursor[width.min(cursor.len())..];
         let byte_end = byte_start + width;
         for lower in ch.to_lowercase() {
@@ -149,6 +165,25 @@ fn lower_plain_map(plain: &str) -> Vec<LowerChar> {
 
 fn case_insensitive_byte_ranges(plain: &str, needle: &str) -> Vec<(usize, usize)> {
     let needle_nfc: String = needle.chars().nfc().collect();
+    // Caminho rápido ASCII: sem NFC a fazer em nenhum dos lados, os offsets
+    // de `to_ascii_lowercase` coincidem byte a byte com o `plain` original.
+    // Varre sobreposto como o laço Unicode (`aaa` casa `aa` duas vezes).
+    if plain.is_ascii() && needle_nfc.is_ascii() {
+        let lower = plain.to_ascii_lowercase();
+        let needle_lower = needle_nfc.to_ascii_lowercase();
+        if needle_lower.is_empty() {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let mut from = 0usize;
+        while let Some(rel) = lower[from..].find(&needle_lower) {
+            let start = from + rel;
+            let end = start + needle_lower.len();
+            out.push((start, end));
+            from = start + 1;
+        }
+        return out;
+    }
     let needle_chars: Vec<char> = needle_nfc
         .chars()
         .flat_map(|ch| ch.to_lowercase())
@@ -421,6 +456,59 @@ mod tests {
         };
         let hits = find_hits("e\u{301}", &layer);
         assert_eq!(hits.len(), 1, "NFD e+combining vs NFC é");
+    }
+
+    #[test]
+    fn ascii_case_insensitive_uses_plain_byte_offsets() {
+        let layer = TextLayer {
+            page: PageNo::first(),
+            plain: "The the THE".into(),
+            glyphs: vec![Glyph::new(
+                "The the THE",
+                Quad::from_rect(0.0, 0.0, 30.0, 10.0),
+            )],
+        };
+        let ranges: Vec<(usize, usize)> = find_hits("the", &layer)
+            .iter()
+            .map(|hit| (hit.range.start, hit.range.end))
+            .collect();
+        assert_eq!(ranges, vec![(0, 3), (4, 7), (8, 11)]);
+        let upper: Vec<(usize, usize)> = find_hits("THE", &layer)
+            .iter()
+            .map(|hit| (hit.range.start, hit.range.end))
+            .collect();
+        assert_eq!(upper, ranges, "caixa da agulha não muda o resultado");
+    }
+
+    #[test]
+    fn ascii_fast_path_keeps_overlapping_matches() {
+        let layer = TextLayer {
+            page: PageNo::first(),
+            plain: "aaaa".into(),
+            glyphs: vec![Glyph::new("aaaa", Quad::from_rect(0.0, 0.0, 4.0, 10.0))],
+        };
+        let ranges: Vec<(usize, usize)> = find_hits("aa", &layer)
+            .iter()
+            .map(|hit| (hit.range.start, hit.range.end))
+            .collect();
+        assert_eq!(ranges, vec![(0, 2), (1, 3), (2, 4)]);
+    }
+
+    #[test]
+    fn unicode_fallback_matches_uppercase_accents() {
+        let layer = TextLayer {
+            page: PageNo::first(),
+            plain: "AÇÃO ação AÇÃO".into(),
+            glyphs: vec![Glyph::new(
+                "AÇÃO ação AÇÃO",
+                Quad::from_rect(0.0, 0.0, 30.0, 10.0),
+            )],
+        };
+        let ranges: Vec<(usize, usize)> = find_hits("ação", &layer)
+            .iter()
+            .map(|hit| (hit.range.start, hit.range.end))
+            .collect();
+        assert_eq!(ranges, vec![(0, 6), (7, 13), (14, 20)]);
     }
 
     #[test]
