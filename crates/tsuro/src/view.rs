@@ -558,17 +558,24 @@ fn middle_truncate(name: &str, max: usize) -> String {
 }
 
 /// Contador da busca (#43): `None` sem consulta, `"0"` sem hits, total puro
-/// digitando (`"12"`) e `"3 de 12"` navegando.
+/// digitando (`"12"`) e `"3 de 12"` navegando. O sufixo `+` marca total
+/// truncado pelo teto da busca.
 /// `scanning`: ainda há páginas sem texto na fila da busca — o "…" avisa
 /// que o total pode crescer.
 fn search_count_text(search: &Search, scanning: bool, lang: Lang) -> Option<String> {
     if search.query().is_empty() {
         return None;
     }
-    let total = search.hits().len();
+    let total = if search.truncated() {
+        format!("{}+", search.hits().len())
+    } else {
+        search.hits().len().to_string()
+    };
     let count = match search.current() {
-        Some(i) if total > 0 => format!("{} {} {}", i + 1, lang.pick("de", "of"), total),
-        _ => total.to_string(),
+        Some(i) if !search.hits().is_empty() => {
+            format!("{} {} {}", i + 1, lang.pick("de", "of"), total)
+        }
+        _ => total,
     };
     Some(if scanning {
         format!("{count}…")
@@ -6391,6 +6398,26 @@ mod tests {
         assert_eq!(
             search_count_text(&two, false, Lang::Pt).as_deref(),
             Some("2 de 2")
+        );
+        let plain = "a ".repeat(crate::search::MAX_SEARCH_HITS + 1);
+        let big = TextLayer {
+            page: PageNo::first(),
+            glyphs: vec![Glyph::new(&plain, Quad::from_rect(0.0, 0.0, 10.0, 10.0))],
+            plain,
+        };
+        let mut capped = Search::derive("a", &[Some(big)]);
+        assert_eq!(
+            search_count_text(&capped, false, Lang::Pt).as_deref(),
+            Some("2000+")
+        );
+        capped.step(1);
+        assert_eq!(
+            search_count_text(&capped, false, Lang::Pt).as_deref(),
+            Some("1 de 2000+")
+        );
+        assert_eq!(
+            search_count_text(&capped, true, Lang::Pt).as_deref(),
+            Some("1 de 2000+…")
         );
     }
 

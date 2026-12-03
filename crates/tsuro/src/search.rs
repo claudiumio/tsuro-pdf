@@ -9,11 +9,16 @@ use crate::page::{Glyph, PageNo, Quad, TextLayer};
 use crate::session::TextRange;
 use unicode_normalization::UnicodeNormalization;
 
+/// Teto de hits da busca do documento: consulta comum não materializa
+/// centenas de milhares de hits nem deixa a UI varrer todos a cada frame.
+pub(crate) const MAX_SEARCH_HITS: usize = 2_000;
+
 #[derive(Debug, Clone)]
 pub struct Search {
     query: String,
     hits: Vec<Hit>,
     current: Option<usize>,
+    truncated: bool,
 }
 
 impl Search {
@@ -34,6 +39,11 @@ impl Search {
         self.current.and_then(|i| self.hits.get(i))
     }
 
+    /// `true` quando o teto de [`MAX_SEARCH_HITS`] cortou o total.
+    pub fn truncated(&self) -> bool {
+        self.truncated
+    }
+
     /// Passo com wrap: do vazio, +1 vai ao primeiro e −1 ao último.
     pub(crate) fn step(&mut self, delta: i32) {
         if self.hits.is_empty() {
@@ -50,7 +60,7 @@ impl Search {
     }
 
     pub(crate) fn derive(query: &str, pages: &[Option<TextLayer>]) -> Self {
-        Self::derive_capped(query, pages, usize::MAX)
+        Self::derive_capped(query, pages, MAX_SEARCH_HITS)
     }
 
     /// Como `derive`, mas para após `cap` hits: a paleta lista com teto
@@ -61,13 +71,16 @@ impl Search {
                 query: query.to_string(),
                 hits: Vec::new(),
                 current: None,
+                truncated: false,
             };
         }
         let mut hits = Vec::new();
+        let mut stopped = false;
         for layer in pages.iter().flatten() {
             hits.extend(find_hits(query, layer));
             if hits.len() >= cap {
                 hits.truncate(cap);
+                stopped = true;
                 break;
             }
         }
@@ -76,6 +89,8 @@ impl Search {
             query: query.to_string(),
             hits,
             current: None,
+            // `usize::MAX` nunca corta; o laço só para nele com hits infinitos.
+            truncated: stopped && cap != usize::MAX,
         }
     }
 
@@ -92,6 +107,10 @@ impl Search {
             .hits
             .partition_point(|hit| (hit.page.index(), hit.range.start) < (page_idx, 0));
         self.hits.splice(pos..pos, page_hits);
+        if self.hits.len() > MAX_SEARCH_HITS {
+            self.hits.truncate(MAX_SEARCH_HITS);
+            self.truncated = true;
+        }
         self.current = cur.and_then(|(page, range)| {
             self.hits
                 .iter()
@@ -436,11 +455,77 @@ mod tests {
         let pages = vec![Some(layer(0)), None, Some(layer(2)), Some(layer(3))];
         let capped = Search::derive_capped("alvo", &pages, 5);
         assert_eq!(capped.hits().len(), 5);
+        assert!(capped.truncated());
         let order: Vec<u32> = capped.hits().iter().map(|hit| hit.page.index()).collect();
         assert_eq!(order, vec![0, 0, 2, 2, 3]);
         let full = Search::derive("alvo", &pages);
         assert_eq!(full.hits().len(), 6);
-        assert!(Search::derive_capped("alvo", &pages, 0).hits().is_empty());
-        assert!(Search::derive_capped("", &pages, 5).hits().is_empty());
+        assert!(!full.truncated());
+        let zero = Search::derive_capped("alvo", &pages, 0);
+        assert!(zero.hits().is_empty());
+        assert!(!zero.truncated());
+        let empty = Search::derive_capped("", &pages, 5);
+        assert!(empty.hits().is_empty());
+        assert!(!empty.truncated());
+    }
+
+    fn hits_layer(index: u32, count: usize) -> TextLayer {
+        let plain = "a ".repeat(count);
+        TextLayer {
+            page: PageNo::from_index(index),
+            glyphs: vec![Glyph::new(&plain, Quad::from_rect(0.0, 0.0, 10.0, 10.0))],
+            plain,
+        }
+    }
+
+    #[test]
+    fn derive_caps_document_hits_and_flags_truncation() {
+        let pages: Vec<_> = (0..3).map(|index| Some(hits_layer(index, 1_000))).collect();
+        let search = Search::derive("a", &pages);
+        assert_eq!(search.hits().len(), MAX_SEARCH_HITS);
+        assert!(search.truncated());
+        assert_eq!(
+            search.hits().last().map(|hit| hit.page),
+            Some(PageNo::from_index(1)),
+            "o teto para no meio da 2ª página, sem pular página"
+        );
+    }
+
+    #[test]
+    fn derive_under_cap_is_not_truncated() {
+        let search = Search::derive("a", &[Some(hits_layer(0, 3))]);
+        assert_eq!(search.hits().len(), 3);
+        assert!(!search.truncated());
+        let none = Search::derive("zzz", &[Some(hits_layer(0, 3))]);
+        assert!(none.hits().is_empty());
+        assert!(!none.truncated());
+    }
+
+    #[test]
+    fn extend_page_respects_search_cap() {
+        let mut search = Search::derive("a", &[Some(hits_layer(0, 1))]);
+        search.step(1);
+        assert_eq!(
+            search.current_hit().map(|hit| hit.page),
+            Some(PageNo::first())
+        );
+
+        search.extend_page(&hits_layer(1, MAX_SEARCH_HITS + 500));
+        assert_eq!(search.hits().len(), MAX_SEARCH_HITS);
+        assert!(search.truncated());
+        assert_eq!(
+            search.current_hit().map(|hit| hit.page),
+            Some(PageNo::first()),
+            "hit atual anterior ao corte continua selecionado"
+        );
+
+        // Atual no último hit da página 1; a página 0 cheia empurra o rabo
+        // para fora do teto e o hit atual é cortado.
+        search.step(MAX_SEARCH_HITS as i32 - 1);
+        assert_eq!(search.current(), Some(MAX_SEARCH_HITS - 1));
+        search.extend_page(&hits_layer(0, 100));
+        assert_eq!(search.hits().len(), MAX_SEARCH_HITS);
+        assert!(search.truncated());
+        assert_eq!(search.current(), None, "hit cortado vira None");
     }
 }
