@@ -17,7 +17,7 @@ A signature from a public certificate authority names the publisher and makes ta
 
 Every artifact is built by GitHub Actions from the tagged commit on `main`, and only after `cargo test -p tsuro` and `cargo test -p tsuro-sign` pass (`.github/workflows/pr.yml`, `.github/workflows/review.yml`). Nothing is signed that was not built from this repository.
 
-- The signed artifact is `dist/TsuroPDF-{version}-x86_64-pc-windows-msvc-setup.exe`, produced by `scripts/bundle-windows.ps1`.
+- The signed artifact is `dist/TsuruPDF-{version}-x86_64-pc-windows-msvc-setup.exe`, produced by `scripts/bundle-windows.ps1`.
 - `.github/workflows/release.yml` uploads that build artifact, submits the signing request to SignPath, and waits for an approver.
 - SignPath's open-source policy requires a human approval for every signing request. The workflow waits up to one hour for it; if no approver answers in that time, the release fails rather than publishing an unsigned file as if it were signed.
 - After signing, the workflow reads the Authenticode status of the published file and fails the release unless it is `Valid`.

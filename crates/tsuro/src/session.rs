@@ -11897,7 +11897,7 @@ mod tests {
             &mut session,
             Message::UpdateInstalled(
                 "v99.0.0".into(),
-                Ok(PathBuf::from("/nonexistent/TsuroPDF.app")),
+                Ok(PathBuf::from("/nonexistent/TsuruPDF.app")),
             ),
         );
         assert_eq!(
@@ -12078,7 +12078,7 @@ mod tests {
 
     #[test]
     fn parse_latest_tag_reads_github_release() {
-        let body = r#"{"url":"x","tag_name":"v0.4.0","name":"TsuroPDF v0.4.0"}"#;
+        let body = r#"{"url":"x","tag_name":"v0.4.0","name":"TsuruPDF v0.4.0"}"#;
         assert_eq!(parse_latest_tag(body).as_deref(), Some("v0.4.0"));
         assert_eq!(parse_latest_tag("{}"), None);
         assert!(!update_available("0.4.0", "v0.4.0"));

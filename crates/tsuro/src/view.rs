@@ -2402,8 +2402,8 @@ fn about_card(t: Tokens) -> Element<'static, Message> {
     if cfg!(target_os = "macos") {
         body = body.push(
             text(t.lang.pick(
-                "Leitor padrão: Finder › Obter Informações › Abrir com › TsuroPDF › Alterar tudo.",
-                "Default reader: Finder › Get Info › Open With › TsuroPDF › Change All.",
+                "Leitor padrão: Finder › Obter Informações › Abrir com › TsuruPDF › Alterar tudo.",
+                "Default reader: Finder › Get Info › Open With › TsuruPDF › Change All.",
             ))
             .size(12)
             .color(t.muted),

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Instalador provisório do TsuroPDF (Bun). Não entra no .app.
+ * Instalador provisório do TsuruPDF (Bun). Não entra no .app.
  *
  * Flags (inglês): --check  --install  --version v0.2.0
  * Mensagens: português.
@@ -218,7 +218,7 @@ async function run(cmd: string[], cwd?: string): Promise<void> {
 }
 
 async function findApp(root: string): Promise<string> {
-  const glob = new Bun.Glob("**/TsuroPDF.app");
+  const glob = new Bun.Glob("**/TsuruPDF.app");
   for await (const match of glob.scan({ cwd: root, onlyFiles: false })) {
     const path = join(root, match);
     if (isTranslocated(path)) {
@@ -228,7 +228,7 @@ async function findApp(root: string): Promise<string> {
     }
     return path;
   }
-  throw new Error("O DMG não contém TsuroPDF.app.");
+  throw new Error("O DMG não contém TsuruPDF.app.");
 }
 
 async function installMac(dmg: string): Promise<void> {

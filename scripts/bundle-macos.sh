@@ -1,17 +1,17 @@
 #!/bin/bash
-# Empacota o visor nativo como TsuroPDF.app + DMG (assinatura ad-hoc).
+# Empacota o visor nativo como TsuruPDF.app + DMG (assinatura ad-hoc).
 # Uso: ./scripts/bundle-macos.sh
 # Saída:
-#   dist/TsuroPDF.app
-#   dist/TsuroPDF-{versão}-aarch64-apple-darwin.dmg
+#   dist/TsuruPDF.app
+#   dist/TsuruPDF-{versão}-aarch64-apple-darwin.dmg
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP="$ROOT/dist/TsuroPDF.app"
+APP="$ROOT/dist/TsuruPDF.app"
 PDFIUM_RELEASE="chromium/8044"
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/crates/tsuro/Cargo.toml" | head -1)"
 TRIPLE="aarch64-apple-darwin"
-DMG="$ROOT/dist/TsuroPDF-${VERSION}-${TRIPLE}.dmg"
+DMG="$ROOT/dist/TsuruPDF-${VERSION}-${TRIPLE}.dmg"
 
 # 1. Pdfium para dev (o engine procura Frameworks, ao lado do binário, ou sistema).
 if [ ! -f "$ROOT/libpdfium.dylib" ]; then
@@ -38,17 +38,19 @@ TARGET_DIR="$(cargo metadata --no-deps --format-version 1 --manifest-path "$ROOT
 
 # 3. Ícone a partir da marca (tsuru).
 rm -rf "$APP"
-# Nomes legados do rename (o build anterior gerava Tsuro.app): nunca reinstalar o app antigo.
-# `Tsuro-*.dmg` não casa `TsuroPDF-*.dmg` (após "Tsuro" vem "P", não "-").
+# Nomes legados do rename (Tsuro.app e, depois, TsuroPDF.app): nunca reinstalar
+# o app antigo nem deixar um DMG com o nome de antes ao lado do novo.
+# `Tsuro-*.dmg` não casa `TsuruPDF-*.dmg` (após "Tsuro" vem "P", não "-").
 # Guardado: sem legado em disco o glob não expande e o `set -e` abortaria o rm.
-for legacy in "$ROOT/dist/Tsuro.app" $ROOT/dist/Tsuro-*.dmg; do
+for legacy in "$ROOT/dist/Tsuro.app" $ROOT/dist/Tsuro-*.dmg \
+  "$ROOT/dist/TsuroPDF.app" $ROOT/dist/TsuroPDF-*.dmg; do
   [ -e "$legacy" ] || continue
   rm -rf "$legacy"
 done
 mkdir -p "$APP/Contents/Resources"
 ICON_MASTER="$ROOT/public/tsuru-app-icon-1024.png"
 if command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
-  ICONSET="$(mktemp -d)/TsuroPDF.iconset"
+  ICONSET="$(mktemp -d)/TsuruPDF.iconset"
   mkdir -p "$ICONSET"
   SIZES="16:icon_16x16 32:icon_16x16@2x 32:icon_32x32 64:icon_32x32@2x 128:icon_128x128 256:icon_128x128@2x 256:icon_256x256 512:icon_256x256@2x 512:icon_512x512 1024:icon_512x512@2x"
   for spec in $SIZES; do
@@ -56,10 +58,10 @@ if command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
     name="${spec##*:}"
     sips -z "$size" "$size" "$ICON_MASTER" --out "$ICONSET/$name.png" >/dev/null
   done
-  iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/TsuroPDF.icns"
+  iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/TsuruPDF.icns"
   rm -rf "$ICONSET"
 elif python3 -c "import PIL.Image" 2>/dev/null; then
-  python3 - "$ICON_MASTER" "$APP/Contents/Resources/TsuroPDF.icns" <<'PY_EOF'
+  python3 - "$ICON_MASTER" "$APP/Contents/Resources/TsuruPDF.icns" <<'PY_EOF'
 import sys
 from PIL import Image
 Image.open(sys.argv[1]).save(sys.argv[2])
@@ -70,7 +72,7 @@ fi
 
 # 4. Bundle.
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks"
-cp "$TARGET_DIR/release/TsuroPDF" "$APP/Contents/MacOS/TsuroPDF"
+cp "$TARGET_DIR/release/TsuruPDF" "$APP/Contents/MacOS/TsuruPDF"
 cp "$ROOT/libpdfium.dylib" "$APP/Contents/Frameworks/"
 cat >"$APP/Contents/Info.plist" <<PLIST_EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -78,15 +80,15 @@ cat >"$APP/Contents/Info.plist" <<PLIST_EOF
 <plist version="1.0">
 <dict>
   <key>CFBundleExecutable</key>
-  <string>TsuroPDF</string>
+  <string>TsuruPDF</string>
   <key>CFBundleIdentifier</key>
-  <string>dev.tsuro.reader</string>
+  <string>dev.tsuru.reader</string>
   <key>CFBundleName</key>
-  <string>TsuroPDF</string>
+  <string>TsuruPDF</string>
   <key>CFBundleDisplayName</key>
-  <string>TsuroPDF</string>
+  <string>TsuruPDF</string>
   <key>CFBundleIconFile</key>
-  <string>TsuroPDF</string>
+  <string>TsuruPDF</string>
   <key>CFBundleVersion</key>
   <string>${VERSION}</string>
   <key>CFBundleShortVersionString</key>
@@ -124,12 +126,12 @@ PLIST_EOF
 codesign -s - --force --deep --options runtime --entitlements "$ROOT/scripts/tsuro.entitlements" "$APP"
 
 # 5. DMG com atalho para /Applications (evita zip → App Translocation).
-STAGE="$(mktemp -d)/TsuroPDF"
+STAGE="$(mktemp -d)/TsuruPDF"
 mkdir -p "$STAGE"
-cp -R "$APP" "$STAGE/TsuroPDF.app"
+cp -R "$APP" "$STAGE/TsuruPDF.app"
 ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
-hdiutil create -volname "TsuroPDF" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+hdiutil create -volname "TsuruPDF" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
 rm -rf "$(dirname "$STAGE")"
 echo "Pronto: $APP"
 echo "Pronto: $DMG"

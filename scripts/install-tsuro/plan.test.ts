@@ -52,12 +52,12 @@ describe("release JSON → plano", () => {
     const result = planFromRelease(load("latest-macos.json"), mac);
     expect("plan" in result).toBe(true);
     if (!("plan" in result)) return;
-    expect(result.plan.assetName).toBe("TsuroPDF-0.2.0-aarch64-apple-darwin.dmg");
-    expect(result.plan.url).toContain("v0.2.0/TsuroPDF-0.2.0-aarch64-apple-darwin.dmg");
+    expect(result.plan.assetName).toBe("TsuruPDF-0.2.0-aarch64-apple-darwin.dmg");
+    expect(result.plan.url).toContain("v0.2.0/TsuruPDF-0.2.0-aarch64-apple-darwin.dmg");
     expect(result.plan.digest).toBe("a".repeat(64));
     expect(result.plan.steps).toEqual([
       "hdiutil attach -nobrowse -readonly <dmg>",
-      "ditto <TsuroPDF.app> /Applications/TsuroPDF.app",
+      "ditto <TsuruPDF.app> /Applications/TsuruPDF.app",
       "hdiutil detach <mount>",
     ]);
   });
@@ -66,7 +66,7 @@ describe("release JSON → plano", () => {
     const result = planFromRelease(load("latest-macos.json"), win);
     expect("plan" in result).toBe(true);
     if (!("plan" in result)) return;
-    expect(result.plan.assetName).toBe("TsuroPDF-0.2.0-x86_64-pc-windows-msvc-setup.exe");
+    expect(result.plan.assetName).toBe("TsuruPDF-0.2.0-x86_64-pc-windows-msvc-setup.exe");
     expect(result.plan.steps).toEqual(["<setup.exe> /S"]);
   });
 
@@ -111,7 +111,7 @@ describe("semver e checksum", () => {
 
   test("digest GitHub e ficheiro SHA256", () => {
     expect(parseDigest("sha256:" + "ab".repeat(32))).toBe("ab".repeat(32));
-    const name = "TsuroPDF-aarch64-apple-darwin.dmg";
+    const name = "TsuruPDF-aarch64-apple-darwin.dmg";
     expect(parseSha256File(`${"cd".repeat(32)}  ${name}\n`, name)).toBe("cd".repeat(32));
     expect(parseSha256File(`SHA256 (${name}) = ${"ef".repeat(32)}\n`, name)).toBe("ef".repeat(32));
   });
@@ -127,10 +127,10 @@ describe("semver e checksum", () => {
 describe("registro do Windows", () => {
   const regOut = [
     "",
-    String.raw`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuroPDF`,
-    "    DisplayName    REG_SZ    TsuroPDF",
+    String.raw`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuruPDF`,
+    "    DisplayName    REG_SZ    TsuruPDF",
     "    DisplayVersion    REG_SZ    0.6.0",
-    "    Publisher    REG_SZ    TsuroPDF",
+    "    Publisher    REG_SZ    TsuruPDF",
     "",
   ].join("\r\n");
 
@@ -139,7 +139,7 @@ describe("registro do Windows", () => {
   });
 
   test("aceita REG_EXPAND_SZ e não confunde DisplayName", () => {
-    expect(versionFromRegQuery("    DisplayName    REG_SZ    TsuroPDF\r\n")).toBeNull();
+    expect(versionFromRegQuery("    DisplayName    REG_SZ    TsuruPDF\r\n")).toBeNull();
     expect(versionFromRegQuery("    DisplayVersion    REG_EXPAND_SZ    1.2.3\r\n")).toBe("1.2.3");
   });
 
@@ -169,7 +169,7 @@ describe("Info.plist e translocação", () => {
   });
 
   test("recusa caminho translocado", () => {
-    expect(isTranslocated("/private/var/folders/xx/AppTranslocation/ABC/d/TsuroPDF.app")).toBe(true);
-    expect(isTranslocated("/Volumes/TsuroPDF/TsuroPDF.app")).toBe(false);
+    expect(isTranslocated("/private/var/folders/xx/AppTranslocation/ABC/d/TsuruPDF.app")).toBe(true);
+    expect(isTranslocated("/Volumes/TsuruPDF/TsuruPDF.app")).toBe(false);
   });
 });

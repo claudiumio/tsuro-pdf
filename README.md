@@ -62,12 +62,14 @@ The app also checks on launch (Settings → About shows the state) and can insta
 
 Or grab the file from the release page:
 
-- **Mac Apple Silicon** — `TsuroPDF-{version}-aarch64-apple-darwin.dmg`. Open the DMG and drag TsuroPDF to Applications.
-- **Windows x64** — `TsuroPDF-{version}-x86_64-pc-windows-msvc-setup.exe`. Installs to `%LOCALAPPDATA%\Programs\TsuroPDF`, no admin needed. `/S` is the silent install.
+- **Mac Apple Silicon** — `TsuruPDF-{version}-aarch64-apple-darwin.dmg`. Open the DMG and drag TsuruPDF to Applications.
+- **Windows x64** — `TsuruPDF-{version}-x86_64-pc-windows-msvc-setup.exe`. Installs to `%LOCALAPPDATA%\Programs\TsuruPDF`, no admin needed. `/S` is the silent install.
+
+**Coming from TsuroPDF.** The name changed to TsuruPDF, and the old updater cannot cross that release. Download once from the release page and replace the old app; theme, recents, bookmarks, and reading positions are carried over automatically.
 
 No builds for Intel Macs or Linux yet.
 
-**First launch on macOS.** Signing is ad-hoc (no Apple Developer Program). Gatekeeper will warn: right-click TsuroPDF → Open.
+**First launch on macOS.** Signing is ad-hoc (no Apple Developer Program). Gatekeeper will warn: right-click TsuruPDF → Open.
 
 **First launch on Windows.** If SmartScreen appears: More info → Run anyway.
 

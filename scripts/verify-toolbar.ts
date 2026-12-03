@@ -42,7 +42,7 @@ function usage(code: number): never {
     "  bun scripts/verify-toolbar.ts --diff <a.png> <b.png> [--tolerance N]",
     "  bun scripts/verify-toolbar.ts --probe x,y[,x,y...] [--from arquivo.png]",
     "",
-    "--shot       abre (ou reaproveita) o TsuroPDF com public/samples/guia-folio.pdf e recorta a área cliente",
+    "--shot       abre (ou reaproveita) o TsuruPDF com public/samples/guia-folio.pdf e recorta a área cliente",
     "--click      com --shot, clica o ponto da área cliente antes de recortar (abre menu, escolhe linha)",
     "--key        com --shot, manda uma tecla depois do clique: down, up, enter ou esc",
     "--diff       conta os pixels diferentes entre dois shots e desenha as caixas das diferenças",
@@ -108,7 +108,7 @@ function Fail($msg) { Write-Output "error $msg"; exit 1 }
 $proc = $null
 $reused = $false
 if (-not $Fresh) {
-  $running = @(Get-Process -Name TsuroPDF -ErrorAction SilentlyContinue)
+  $running = @(Get-Process -Name TsuruPDF -ErrorAction SilentlyContinue)
   if ($running.Count -gt 0) { $proc = $running[0]; $reused = $true }
 }
 if ($null -eq $proc) {
@@ -209,12 +209,12 @@ Write-Output "saved $Out"
 function findExe(): string {
   const target = process.env.CARGO_TARGET_DIR ?? join(ROOT, "target");
   const dirs = [join(target, "debug"), join(target, "release"), join(ROOT, "target", "debug"), join(ROOT, "target", "release")];
-  for (const d of dirs) for (const name of ["TsuroPDF.exe", "TsuroPDF"]) {
+  for (const d of dirs) for (const name of ["TsuruPDF.exe", "TsuruPDF"]) {
     const p = join(d, name);
     if (existsSync(p)) return p;
   }
   console.error(
-    `não achei o binário. Compile antes de medir:\n\n  cargo build -p tsuro\n\nele sai em target/debug/TsuroPDF.exe.`,
+    `não achei o binário. Compile antes de medir:\n\n  cargo build -p tsuro\n\nele sai em target/debug/TsuruPDF.exe.`,
   );
   process.exit(1);
 }

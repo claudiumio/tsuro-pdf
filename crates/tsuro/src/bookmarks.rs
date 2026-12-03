@@ -77,14 +77,14 @@ fn bookmarks_file() -> PathBuf {
     {
         if cfg!(target_os = "macos") {
             if let Some(home) = std::env::var_os("HOME") {
-                return PathBuf::from(home).join("Library/Application Support/Tsuro/bookmarks");
+                return PathBuf::from(home).join("Library/Application Support/Tsuru/bookmarks");
             }
         }
         if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
-            return PathBuf::from(xdg).join("tsuro/bookmarks");
+            return PathBuf::from(xdg).join("tsuru/bookmarks");
         }
         if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
-            return PathBuf::from(home).join(".local/share/tsuro/bookmarks");
+            return PathBuf::from(home).join(".local/share/tsuru/bookmarks");
         }
         std::env::temp_dir().join("tsuro-bookmarks")
     }
@@ -139,7 +139,9 @@ fn decode_entry(line: &str) -> Option<BookmarkEntry> {
 /// reescrever a lista a partir de algo que não conseguiu ler. Linha malformada
 /// é ignorada.
 pub fn read_bookmarks() -> std::io::Result<Vec<BookmarkEntry>> {
-    let raw = match std::fs::read_to_string(bookmarks_file()) {
+    let file = bookmarks_file();
+    crate::legacy::adopt_file(&file);
+    let raw = match std::fs::read_to_string(file) {
         Ok(raw) => raw,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(e),

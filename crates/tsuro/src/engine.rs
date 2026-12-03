@@ -1372,7 +1372,7 @@ mod tests {
 
     #[test]
     fn frameworks_path_points_at_bundle_lib() {
-        let exe = Path::new("/Applications/TsuroPDF.app/Contents/MacOS/TsuroPDF");
+        let exe = Path::new("/Applications/TsuruPDF.app/Contents/MacOS/TsuruPDF");
         let got = frameworks_lib_path(exe);
         assert_eq!(
             got.parent().and_then(|p| p.file_name()),

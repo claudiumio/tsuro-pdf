@@ -2,13 +2,13 @@
   "tag_name": "v0.1.0",
   "assets": [
     {
-      "name": "TsuroPDF-0.1.0-aarch64-apple-darwin.dmg",
-      "browser_download_url": "https://github.com/claudiumio/tsuro-pdf/releases/download/v0.1.0/TsuroPDF-0.1.0-aarch64-apple-darwin.dmg",
+      "name": "TsuruPDF-0.1.0-aarch64-apple-darwin.dmg",
+      "browser_download_url": "https://github.com/claudiumio/tsuro-pdf/releases/download/v0.1.0/TsuruPDF-0.1.0-aarch64-apple-darwin.dmg",
       "digest": null
     },
     {
-      "name": "TsuroPDF-0.1.0-aarch64-apple-darwin.dmg.sha256",
-      "browser_download_url": "https://github.com/claudiumio/tsuro-pdf/releases/download/v0.1.0/TsuroPDF-0.1.0-aarch64-apple-darwin.dmg.sha256"
+      "name": "TsuruPDF-0.1.0-aarch64-apple-darwin.dmg.sha256",
+      "browser_download_url": "https://github.com/claudiumio/tsuro-pdf/releases/download/v0.1.0/TsuruPDF-0.1.0-aarch64-apple-darwin.dmg.sha256"
     }
   ]
 }

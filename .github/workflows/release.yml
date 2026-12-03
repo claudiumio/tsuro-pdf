@@ -113,7 +113,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: macos-dmg
-          path: dist/TsuroPDF-*-aarch64-apple-darwin.dmg
+          path: dist/TsuruPDF-*-aarch64-apple-darwin.dmg
           if-no-files-found: error
 
   windows:
@@ -164,7 +164,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nsis-unsigned
-          path: dist/TsuroPDF-*-x86_64-pc-windows-msvc-setup.exe
+          path: dist/TsuruPDF-*-x86_64-pc-windows-msvc-setup.exe
           if-no-files-found: error
       - name: Assinar com SignPath Foundation
         id: sign
@@ -190,7 +190,7 @@ jobs:
           fi
           SIGNED="$(find dist/signed -name '*.exe' -type f | head -n 1)"
           test -n "$SIGNED"
-          OUT="$(ls dist/TsuroPDF-*-x86_64-pc-windows-msvc-setup.exe | head -n 1)"
+          OUT="$(ls dist/TsuruPDF-*-x86_64-pc-windows-msvc-setup.exe | head -n 1)"
           cp "$SIGNED" "$OUT"
           STATUS="$(powershell -NoProfile -Command "(Get-AuthenticodeSignature -FilePath '$OUT').Status")"
           echo "$OUT: $STATUS"
@@ -198,7 +198,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: windows-nsis
-          path: dist/TsuroPDF-*-x86_64-pc-windows-msvc-setup.exe
+          path: dist/TsuruPDF-*-x86_64-pc-windows-msvc-setup.exe
           if-no-files-found: error
 
   publish:
@@ -234,7 +234,7 @@ jobs:
             WIN_NOTE="Assinado com certificado da SignPath Foundation — o editor aparece identificado."
           fi
           cat >"$NOTES" <<EOF
-          TsuroPDF ${TAG} — Set Ori v2 completo, barra no stack Kiri e destaque que sobrevive à exportação
+          TsuruPDF ${TAG} — Set Ori v2 completo, barra no stack Kiri e destaque que sobrevive à exportação
 
           Novidades desde a v0.8.0:
 
@@ -267,12 +267,12 @@ jobs:
 
           Instalação:
 
-          - Mac Apple Silicon: \`TsuroPDF-*-aarch64-apple-darwin.dmg\` — arraste para Applications.
-            Na primeira abertura: clique com o botão direito em TsuroPDF → Abrir (assinatura ad-hoc, sem Apple Developer Program).
-          - Windows x64: \`TsuroPDF-*-x86_64-pc-windows-msvc-setup.exe\` — instala em %LOCALAPPDATA%\\Programs\\TsuroPDF, sem admin.
+          - Mac Apple Silicon: \`TsuruPDF-*-aarch64-apple-darwin.dmg\` — arraste para Applications.
+            Na primeira abertura: clique com o botão direito em TsuruPDF → Abrir (assinatura ad-hoc, sem Apple Developer Program).
+          - Windows x64: \`TsuruPDF-*-x86_64-pc-windows-msvc-setup.exe\` — instala em %LOCALAPPDATA%\\Programs\\TsuruPDF, sem admin.
             ${WIN_NOTE}
 
           SHA-256 em \`SHA256SUMS\`. Instalador terminal: \`bun run install:tsuro -- --install\`.
           Code signing policy: https://github.com/claudiumio/tsuro-pdf/blob/${TAG}/docs/code-signing.md
           EOF
-          gh release create "$TAG" --title "TsuroPDF ${TAG}" --notes-file "$NOTES" ./*
+          gh release create "$TAG" --title "TsuruPDF ${TAG}" --notes-file "$NOTES" ./*
