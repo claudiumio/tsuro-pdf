@@ -112,6 +112,10 @@ describe("publish da release", () => {
       expect(sums).toHaveLength(4);
       expect(sums.some((line) => line.includes(oldExe))).toBe(true);
       expect(readFileSync(f.ghLog, "utf8")).toContain("release create v0.9.0");
+      // Instalador não assinado: a nota não pode dizer que o editor aparece.
+      const notes = readFileSync(f.notesCopy, "utf8");
+      expect(notes).toContain("SmartScreen");
+      expect(notes).not.toContain("SignPath Foundation");
     } finally {
       rmSync(f.root, { recursive: true, force: true });
     }
@@ -133,7 +137,9 @@ describe("publish da release", () => {
     try {
       const run = publish(f);
       expect(run.exitCode).not.toBe(0);
-      expect(run.stderr.toString()).toContain("falta docs/releases/v0.9.0.md");
+      expect(run.stderr.toString()).toContain(
+        "::error::falta docs/releases/v0.9.0.md — a nota da release é escrita no repositório.",
+      );
       // Os assets já estão montados, mas `gh release create` não chegou a rodar.
       expect(readdirSync(f.out).sort()).toEqual(["SHA256SUMS", oldDmg, oldExe, dmg, exe]);
       expect(readFileSync(f.ghLog, "utf8")).not.toContain("release create");
