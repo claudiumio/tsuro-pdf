@@ -101,12 +101,19 @@ mod tests {
             ))
         );
         assert_eq!(
-            legacy_path(Path::new(r"C:\Users\x\AppData\Local\TsuruPDF\recovery")),
-            Some(PathBuf::from(r"C:\Users\x\AppData\Local\TsuroPDF\recovery"))
-        );
-        assert_eq!(
             legacy_path(Path::new("/home/x/.local/share/tsuru/recents")),
             Some(PathBuf::from("/home/x/.local/share/tsuro/recents"))
+        );
+    }
+
+    /// No Windows a barra invertida separa componentes; no Unix não, então
+    /// este caso só faz sentido lá.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn legacy_path_maps_the_windows_install_component() {
+        assert_eq!(
+            legacy_path(Path::new(r"C:\Users\x\AppData\Local\TsuruPDF\recovery")),
+            Some(PathBuf::from(r"C:\Users\x\AppData\Local\TsuroPDF\recovery"))
         );
     }
 
