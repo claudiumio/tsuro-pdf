@@ -140,7 +140,8 @@ echo "Pronto: $DMG"
 # procura `TsuroPDF.app` dentro do DMG (`mount.join(APP_NAME)` no update.rs
 # dele), então o DMG com o nome antigo carrega o bundle com o nome antigo —
 # mesmo conteúdo, só a pasta muda. O plist diz a versão nova, que é o que o
-# updater confere. O SHA256SUMS, com as duas linhas, é montado no publish.
+# updater confere. Cobre só o 0.8.x → 0.9.0 e pode sair em 0.9.1. O SHA256SUMS,
+# com as duas linhas, é montado no publish.
 LEGACY_STAGE="$(mktemp -d)/TsuroPDF"
 mkdir -p "$LEGACY_STAGE"
 cp -R "$APP" "$LEGACY_STAGE/TsuroPDF.app"

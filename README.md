@@ -65,7 +65,7 @@ Or grab the file from the release page:
 - **Mac Apple Silicon** — `TsuruPDF-{version}-aarch64-apple-darwin.dmg`. Open the DMG and drag TsuruPDF to Applications.
 - **Windows x64** — `TsuruPDF-{version}-x86_64-pc-windows-msvc-setup.exe`. Installs to `%LOCALAPPDATA%\Programs\TsuruPDF`, no admin needed. `/S` is the silent install.
 
-**Coming from TsuroPDF.** The name changed to TsuruPDF, and 0.9.0 crosses the rename on its own: the release publishes the installer under both names, and the old updater downloads, verifies the checksum and installs. On macOS the app keeps the old name (`TsuroPDF.app`) until you drag the new one from the DMG; on Windows it does not reopen on its own, so open it from the Start menu. After 0.9.0 the update is manual — download once from the release page. Theme, recents, bookmarks, and reading positions are carried over automatically.
+**Coming from TsuroPDF.** The name changed to TsuruPDF, and whoever comes from 0.8.x updates on their own in this release: the release ships both names, and the old updater downloads, verifies the checksum and installs. On macOS the app keeps the old folder (`TsuroPDF.app`) until you drag the new one from the DMG; on Windows it does not reopen on its own, so open it from the Start menu. Theme, recents, bookmarks, and reading positions are carried over automatically.
 
 No builds for Intel Macs or Linux yet.
 

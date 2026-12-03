@@ -99,6 +99,19 @@ describe("release JSON → plano", () => {
     expect(selectAsset(release, "aarch64-apple-darwin")?.name).toContain("aarch64-apple-darwin");
   });
 
+  test("instalador escolhe o nome novo mesmo com o antigo na frente", () => {
+    const release = load("tag-v0.9.0-rename-bridge.json")!;
+    // O upload segue a ordem do glob (`TsuroPDF-` antes de `TsuruPDF-`): o
+    // instalador é a versão nova e não pode pegar o DMG de nome antigo.
+    const oldFirst = { ...release, assets: [...release.assets].reverse() };
+    expect(selectAsset(oldFirst, "aarch64-apple-darwin")?.name).toBe(
+      "TsuruPDF-0.9.0-aarch64-apple-darwin.dmg",
+    );
+    expect(selectAsset(oldFirst, "x86_64-pc-windows-msvc")?.name).toBe(
+      "TsuruPDF-0.9.0-x86_64-pc-windows-msvc-setup.exe",
+    );
+  });
+
   test("instalação 0.8.x encontra o asset com o nome antigo na 0.9.0", () => {
     const release = load("tag-v0.9.0-rename-bridge.json")!;
     // O nome do asset é o que está compilado no updater de cada versão: o 0.8.x

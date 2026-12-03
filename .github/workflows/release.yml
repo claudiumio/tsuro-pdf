@@ -220,64 +220,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.gate.outputs.tag }}
-        run: |
-          # A tag nasce no commit que acabou de ser compilado e testado.
-          if ! gh api "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" >/dev/null 2>&1; then
-            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA"
-          fi
-          mkdir -p out
-          find artifacts -type f \( -name '*.dmg' -o -name '*.exe' \) -exec cp {} out/ \;
-          test "$(find out -type f | wc -l)" -ge 2
-          cd out
-          # Ponte do rename (uma release só): o updater de 0.8.x pede o asset
-          # com o nome compilado e acha o checksum por nome de arquivo, então a
-          # cópia com o nome antigo só atravessa o rename se as duas linhas
-          # existirem aqui. Roda depois da assinatura (o `.exe` sai assinado) e
-          # antes do `sha256sum *`. NÃO remover achando que é lixo: depois do
-          # 0.9.0 ninguém pede o nome antigo, e é por isso que a ponte morre
-          # sozinha. O par do macOS já vem do bundle (DMG com `TsuroPDF.app`).
-          bash "$GITHUB_WORKSPACE/scripts/bridge-rename-assets.sh" .
-          sha256sum * | tee SHA256SUMS
-          NOTES="$(mktemp)"
-          # A nota é escrita no repositório (docs/releases/$TAG.md): o corpo muda
-          # por versão e não dá para remendar num heredoc dentro do workflow.
-          NOTES_FILE="${GITHUB_WORKSPACE}/docs/releases/${TAG}.md"
-          if [ ! -f "$NOTES_FILE" ]; then
-            echo "::error::falta docs/releases/${TAG}.md — a nota da release é escrita no repositório."
-            exit 1
-          fi
-          cat "$NOTES_FILE" >"$NOTES"
-          # A nota do Windows segue o que o build fez: assinado muda o que o
-          # usuário vê no primeiro "Executar".
-          WIN_NOTE="Se o SmartScreen aparecer: Mais informações → Executar assim mesmo."
-          if [ "$SIGNED" = "true" ]; then
-            WIN_NOTE="Assinado com certificado da SignPath Foundation — o editor aparece identificado."
-          fi
-          # Roda-pé: PRs mergeadas com @autores, comparação com a release
-          # anterior e o bloco de instalação. Falhar aqui não bloqueia a release.
-          PREV="$(gh release list --json tagName --jq "[.[].tagName | select(. != env.TAG)] | .[0] // empty")"
-          {
-            echo ""
-            ARGS=(-f "tag_name=$TAG")
-            if [ -n "$PREV" ]; then ARGS+=(-f "previous_tag_name=$PREV"); fi
-            gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" "${ARGS[@]}" --jq .body \
-              | grep -v '^\*\*Full Changelog\*\*' \
-              || echo "_Lista de PRs indisponível._"
-            if [ -n "$PREV" ]; then
-              echo ""
-              echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/$PREV...$TAG"
-            fi
-          } >>"$NOTES"
-          cat >>"$NOTES" <<EOF
-
-          Instalação:
-
-          - Mac Apple Silicon: \`TsuruPDF-*-aarch64-apple-darwin.dmg\` — arraste para Applications.
-            Na primeira abertura: clique com o botão direito em TsuruPDF → Abrir (assinatura ad-hoc, sem Apple Developer Program).
-          - Windows x64: \`TsuruPDF-*-x86_64-pc-windows-msvc-setup.exe\` — instala em %LOCALAPPDATA%\\Programs\\TsuruPDF, sem admin.
-            ${WIN_NOTE}
-
-          SHA-256 em \`SHA256SUMS\`. Instalador terminal: \`bun run install:tsuro -- --install\`.
-          Code signing policy: https://github.com/${GITHUB_REPOSITORY}/blob/$TAG/docs/code-signing.md
-          EOF
-          gh release create "$TAG" --title "TsuruPDF ${TAG}" --notes-file "$NOTES" ./*
+        # O corpo está em scripts/publish-release.sh, que o teste do publish
+        # executa com `gh` stubado (scripts/install-tsuro/publish-release.test.ts).
+        run: bash scripts/publish-release.sh

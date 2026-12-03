@@ -160,9 +160,13 @@ export function isTranslocated(path: string): boolean {
 
 export function selectAsset(release: GhRelease, triple: Triple): GhAsset | undefined {
   const ext = triple === TRIPLE_MAC ? ".dmg" : ".exe";
-  return release.assets.find(
+  const matches = release.assets.filter(
     (asset) => asset.name.includes(triple) && asset.name.toLowerCase().endsWith(ext),
   );
+  // A ponte do rename publica o nome antigo (`TsuroPDF-…`) ao lado do novo, e o
+  // upload segue a ordem do glob: o antigo vem primeiro. Este instalador é a
+  // versão nova, então prefere o nome novo; só cai no antigo se não houver.
+  return matches.find((asset) => asset.name.startsWith("TsuruPDF-")) ?? matches[0];
 }
 
 export function checksumSidecar(release: GhRelease, assetName: string): GhAsset | undefined {
