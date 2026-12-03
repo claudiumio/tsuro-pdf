@@ -1,10 +1,10 @@
-# AGENTS.md — Tsuro PDF
+# AGENTS.md — TsuruPDF
 
 Source of truth for agent instructions in this repo. Do not duplicate in `CLAUDE.md` or Cursor rules — update this file instead.
 
 ## Mission gate
 
-Tsuro PDF é um leitor de PDF veloz, otimizado e leve: ler, anotar, marcar, imprimir. Nada além disso.
+TsuruPDF é um leitor de PDF veloz, otimizado e leve: ler, anotar, marcar, imprimir. Nada além disso.
 
 Antes de propor ou implementar uma mudança, pergunte: isso deixa ler, anotar, marcar ou imprimir mais rápido, mais leve ou mais claro? Recurso fora disso — suíte, nuvem, formulário, colaboração — recuse ou adie.
 
