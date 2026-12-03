@@ -55,6 +55,9 @@ pub(crate) fn adopt_file(path: &Path) {
 }
 
 /// Adota a pasta antiga quando a nova ainda não existe.
+///
+/// Só o recovery usa pasta; os demais stores são um arquivo só.
+#[cfg(not(test))]
 pub(crate) fn adopt_dir(path: &Path) {
     let Some(old) = legacy_path(path) else {
         return;
@@ -68,6 +71,7 @@ pub(crate) fn adopt_dir(path: &Path) {
     let _ = copy_tree(&old, path);
 }
 
+#[cfg(not(test))]
 fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(from)? {
