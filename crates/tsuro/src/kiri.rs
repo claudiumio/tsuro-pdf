@@ -1,4 +1,4 @@
-//! Kiri (きり) — design tokens do chrome Tsuro.
+//! Kiri (きり) — design tokens do chrome Tsuru.
 //!
 //! Dark mode é o padrão; light é opt-in via menu ⋯ → Aparência.
 //! Folha PDF é sempre branca (`Tokens::page`), independente do tema.
@@ -1421,7 +1421,7 @@ pub fn empty_badge_style(tokens: Tokens) -> impl Fn(&iced::Theme) -> container::
     }
 }
 
-/// Palco do lockup Tsuro: fundo escuro fixo, não segue o tema. O lockup
+/// Palco do lockup Tsuru: fundo escuro fixo, não segue o tema. O lockup
 /// foi desenhado para fundo escuro — sem o palco ele some no tema claro.
 pub fn logo_stage_style() -> impl Fn(&iced::Theme) -> container::Style {
     move |_| container::Style {

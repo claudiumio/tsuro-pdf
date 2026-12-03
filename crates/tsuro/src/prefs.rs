@@ -1,4 +1,4 @@
-//! Preferências do Tsuro (`theme=system|dark|light`, `lang=pt|en`).
+//! Preferências do Tsuru (`theme=system|dark|light`, `lang=pt|en`).
 //!
 //! Mesmo padrão de `recents_file()` em `browse.rs`: `TSURO_PREFS` vence,
 //! depois macOS `~/Library/Application Support/Tsuru/prefs`, `$XDG_DATA_HOME`,

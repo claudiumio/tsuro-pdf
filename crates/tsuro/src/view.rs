@@ -2359,7 +2359,7 @@ fn save_warning_layer(t: Tokens) -> Element<'static, Message> {
     stack![mouse_area(dim).on_press(Message::SaveCopyCancelled), card,].into()
 }
 
-/// Sobre (Ajuda → Sobre o Tsuro PDF): nome, versão e missão — mesmo padrão
+/// Sobre (Ajuda → Sobre o TsuruPDF): nome, versão e missão — mesmo padrão
 /// do aviso de assinado (fundo fecha, cartão engole o clique).
 fn about_layer(t: Tokens) -> Element<'static, Message> {
     let dim = container(Space::with_width(Length::Fill))
@@ -2379,7 +2379,7 @@ fn about_layer(t: Tokens) -> Element<'static, Message> {
 
 fn about_card(t: Tokens) -> Element<'static, Message> {
     let mut body = column![
-        text("Tsuro PDF").size(16).color(t.ink),
+        text("TsuruPDF").size(16).color(t.ink),
         text(format!(
             "{} {}",
             t.lang.pick("Versão", "Version"),

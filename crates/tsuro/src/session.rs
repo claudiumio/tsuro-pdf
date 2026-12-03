@@ -7562,7 +7562,7 @@ impl Ready {
         ));
         entries.push(cmd(
             "info",
-            lang.pick("Sobre o Tsuro PDF", "About Tsuro PDF"),
+            lang.pick("Sobre o TsuruPDF", "About TsuruPDF"),
             Message::ToggleAbout,
         ));
         entries
