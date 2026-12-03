@@ -2469,6 +2469,24 @@ impl Signatures {
     }
 }
 
+/// Marcadores baratos de assinatura no arquivo bruto. `/ByteRange` é o
+/// marcador que `Signatures::unreadable` já usa; `/AcroForm` e `/Sig`
+/// cobrem formulários e dicionários de assinatura. Falso positivo só
+/// custa o parse completo; falso negativo exigiria uma assinatura sem
+/// esses bytes em claro, que o verificador também não localizaria.
+fn may_have_signatures(bytes: &[u8]) -> bool {
+    const MARKERS: [&[u8]; 3] = [b"/ByteRange", b"/AcroForm", b"/Sig"];
+    let mut rest = bytes;
+    while let Some(slash) = rest.iter().position(|&byte| byte == b'/') {
+        rest = &rest[slash..];
+        if MARKERS.iter().any(|marker| rest.starts_with(marker)) {
+            return true;
+        }
+        rest = &rest[1..];
+    }
+    false
+}
+
 #[derive(Clone)]
 pub struct Ready {
     pub source: OpenSource,
@@ -9362,9 +9380,17 @@ impl Document {
         let engine =
             PdfiumEngine::open(bytes.clone()).map_err(|e| OpenError::Engine(e.to_string()))?;
         let pages = PageCatalog::extract_first(&engine)?;
-        let signatures = match analyze_pdf(bytes.as_ref()) {
-            Ok(analysis) => Signatures::Read(analysis),
-            Err(err) => Signatures::unreadable(err.to_string(), bytes.as_ref()),
+        let signatures = if may_have_signatures(bytes.as_ref()) {
+            match analyze_pdf(bytes.as_ref()) {
+                Ok(analysis) => Signatures::Read(analysis),
+                Err(err) => Signatures::unreadable(err.to_string(), bytes.as_ref()),
+            }
+        } else {
+            Signatures::Read(PdfAnalysis {
+                page_count_hint: Some(engine.page_count()),
+                has_acro_form: false,
+                signatures: Vec::new(),
+            })
         };
         let content = ContentId {
             hash: recovery::content_hash(&bytes),
@@ -9633,13 +9659,17 @@ mod tests {
 
     #[test]
     fn open_degrades_signatures_when_lopdf_refuses_the_xref() {
-        let Some(bytes) = broken_xref_bytes() else {
+        let Some(mut bytes) = broken_xref_bytes() else {
             return;
         };
         assert!(
             analyze_pdf(&bytes).is_err(),
             "o lopdf aceitou o xref quebrado; a fixture do teste não reproduz o defeito"
         );
+        // O gate só chama o lopdf quando há marcador em claro; sem ele o teste
+        // provaria o caminho barato, não a degradação.
+        bytes.extend_from_slice(b"\n% /ByteRange\n");
+        assert!(analyze_pdf(&bytes).is_err());
         let path =
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../public/samples/guia-folio.pdf");
         let ready = match Document::from_bytes(OpenSource::Path(path), Arc::<[u8]>::from(bytes)) {
@@ -9652,7 +9682,7 @@ mod tests {
         match &ready.signatures {
             Signatures::Unreadable {
                 reason,
-                maybe_signed: false,
+                maybe_signed: true,
             } => assert!(!reason.is_empty()),
             other => panic!("esperava assinaturas não lidas, veio {other:?}"),
         }
@@ -17417,6 +17447,43 @@ mod tests {
             "xref".into(),
             b"/Type /Sig /ByteRange [0 120 900 100]"
         )));
+    }
+
+    #[test]
+    fn signature_gate_ignores_pdf_without_markers() {
+        assert!(!may_have_signatures(b""));
+        assert!(!may_have_signatures(b"%PDF-1.7\n<< /Type /Catalog >>"));
+    }
+
+    #[test]
+    fn signature_gate_accepts_each_marker() {
+        assert!(may_have_signatures(b"%PDF-1.7 /ByteRange [0 120 900 100]"));
+        assert!(may_have_signatures(b"%PDF-1.7 /AcroForm << /Fields [] >>"));
+        assert!(may_have_signatures(b"%PDF-1.7 << /Type /Sig >>"));
+    }
+
+    #[test]
+    fn unsigned_pdf_without_markers_opens_with_empty_signatures() {
+        let path =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../public/samples/guia-folio.pdf");
+        let Ok(bytes) = std::fs::read(&path) else {
+            return;
+        };
+        assert!(!may_have_signatures(&bytes), "a fixture ganhou marcador");
+        let ready = match Document::from_bytes(OpenSource::Path(path), Arc::<[u8]>::from(bytes)) {
+            Ok(ready) => ready,
+            // Só o motor depende da libpdfium; sem ela o resto não roda.
+            Err(OpenError::Engine(err)) if err.contains("Pdfium") => return,
+            Err(err) => panic!("o documento não abriu: {}", err.message(Lang::Pt)),
+        };
+        match &ready.signatures {
+            Signatures::Read(analysis) => {
+                assert!(analysis.signatures.is_empty());
+                assert!(!analysis.has_acro_form);
+                assert_eq!(analysis.page_count_hint, Some(ready.page_count()));
+            }
+            other => panic!("esperava assinaturas lidas, veio {other:?}"),
+        }
     }
 
     #[test]
