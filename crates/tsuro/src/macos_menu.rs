@@ -305,10 +305,10 @@ fn build_bar(
 
     // Menu do app: Sobre, esconder e Sair. Esconder é do AppKit (`hide:` vai
     // pelo responder chain até o NSApp), então não passa pela sessão.
-    let app_menu = submenu(mtm, "Tsuru PDF");
+    let app_menu = submenu(mtm, "TsuruPDF");
     app_menu.addItem(&message_item(
         mtm,
-        pick(("Sobre o Tsuru PDF", "About Tsuru PDF"), lang),
+        pick(("Sobre o TsuruPDF", "About TsuruPDF"), lang),
         Message::ToggleAbout,
         sender,
         "",
@@ -316,7 +316,7 @@ fn build_bar(
     app_menu.addItem(&NSMenuItem::separatorItem(mtm));
     for (label, key, action) in [
         (
-            pick(("Esconder o Tsuru PDF", "Hide Tsuru PDF"), lang),
+            pick(("Esconder o TsuruPDF", "Hide TsuruPDF"), lang),
             "h",
             sel!(hide:),
         ),
@@ -346,12 +346,12 @@ fn build_bar(
     // passa por `request_quit` e pergunta antes de descartar marcação suja.
     app_menu.addItem(&message_item(
         mtm,
-        pick(("Sair do Tsuru PDF", "Quit Tsuru PDF"), lang),
+        pick(("Sair do TsuruPDF", "Quit TsuruPDF"), lang),
         Message::QuitApp,
         sender,
         "q",
     ));
-    let app_parent = submenu_item(mtm, "Tsuru PDF");
+    let app_parent = submenu_item(mtm, "TsuruPDF");
     app_parent.setSubmenu(Some(&app_menu));
     bar.addItem(&app_parent);
 
