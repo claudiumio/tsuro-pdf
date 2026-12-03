@@ -1073,13 +1073,24 @@ fn text_layer_from_page(page: &PdfPage<'_>, page_no: PageNo) -> Result<TextLayer
         }
     };
     let chars = text.chars();
-
-    let mut plain = String::new();
-    let mut glyphs = Vec::new();
+    let count = chars.len();
+    // Capacidade exata: página densa tem dezenas de milhares de glifos, e
+    // realocar `plain`/`glyphs` no meio do laço custa mais que a extração.
+    let mut plain = String::with_capacity(count);
+    let mut glyphs = Vec::with_capacity(count);
+    let mut buf = [0u8; 4];
     for ch in chars.iter() {
-        // NFC direto no `plain`: o glifo guarda só quantos bytes são dele.
+        // ASCII não tem o que normalizar; o não-ASCII mantém o NFC do
+        // comportamento antigo, mas sem alocar `String` por glifo.
         let start = plain.len();
-        plain.extend(ch.unicode_string().unwrap_or_default().nfc());
+        if let Some(c) = ch.unicode_char() {
+            let piece = c.encode_utf8(&mut buf);
+            if c.is_ascii() {
+                plain.push_str(piece);
+            } else {
+                plain.extend(piece.chars().nfc());
+            }
+        }
         let len = plain.len() - start;
         if len == 0 {
             continue;
