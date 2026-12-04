@@ -1,10 +1,10 @@
 <p align="right">🇧🇷 <a href="README.pt-BR.md">Português</a></p>
 
 <p align="center">
-  <img src="docs/hero.png" alt="TsuroPDF hero — origami crane over misty mountains" width="100%">
+  <img src="docs/hero.png" alt="TsuruPDF hero — origami crane over misty mountains" width="100%">
 </p>
 
-<h1 align="center">TsuroPDF</h1>
+<h1 align="center">TsuruPDF</h1>
 
 <p align="center">
   <a href="https://github.com/claudiumio/tsuro-pdf/releases"><img src="https://img.shields.io/github/v/release/claudiumio/tsuro-pdf?sort=semver&display_name=release" alt="Latest release"></a>
@@ -16,13 +16,13 @@
 
 <p align="center"><strong>A fast, lightweight, open-source desktop PDF reader. Read, mark, print. Nothing else.</strong></p>
 
-TsuroPDF is a native viewer written in Rust ([iced](https://iced.rs/) + [Pdfium](https://pdfium.googlesource.com/pdfium/)). It handles any PDF: large files, demanding typography, digitally signed documents. If a feature does not make reading, marking, or printing faster, lighter, or clearer, it does not belong here. No forms, no cloud, no collaboration, no suite.
+TsuruPDF is a native viewer written in Rust ([iced](https://iced.rs/) + [Pdfium](https://pdfium.googlesource.com/pdfium/)). It handles any PDF: large files, demanding typography, digitally signed documents. If a feature does not make reading, marking, or printing faster, lighter, or clearer, it does not belong here. No forms, no cloud, no collaboration, no suite.
 
 ## Why Tsuru
 
-Tsuro is named after the tsuru, the origami crane. One square of paper, folds and nothing else: no glue, no cuts, no second sheet. The crane only holds together when every fold earns its place, and the result is precise and light. That is the whole brief for this app. Read, mark, print. Nothing else.
+Tsuru is the origami crane. One square of paper, folds and nothing else: no glue, no cuts, no second sheet. The crane only holds together when every fold earns its place, and the result is precise and light. That is the whole brief for this app. Read, mark, print. Nothing else.
 
-Story and fact, kept apart: the crane, the folds, and what the bird stands for are a story the name tells. What the repository shows is the name Tsuro, an icon set called Ori (折, to fold) drawn as flat origami geometry in the same family as the crane in the logo (`docs/ui/kiri-spec.md`), and an app icon that is itself a folded crane (`public/tsuro-app-icon-1024.png`). The story sets the bar; the code has to clear it.
+Story and fact, kept apart: the crane, the folds, and what the bird stands for are a story the name tells. What the repository shows is the name Tsuru, an icon set called Ori (折, to fold) drawn as flat origami geometry in the same family as the crane in the logo (`docs/ui/kiri-spec.md`), and an app icon that is itself a folded crane (`public/tsuru-app-icon-1024.png`). The story sets the bar; the code has to clear it.
 
 ## Features
 
@@ -58,16 +58,18 @@ bun run install:tsuro -- --install
 
 It queries the latest [GitHub Release](https://github.com/claudiumio/tsuro-pdf/releases), downloads the artifact for your OS, and verifies the SHA-256. Without `--install` it only downloads. `--check` reports whether a newer version exists; `--version v0.6.0` pins a tag. If there is no release for your OS yet, the script prints the clone path and exits with code 1.
 
-The app also checks on launch (Settings → About shows the state) and can install from there: on macOS the bundle is swapped in place and reopened; on Windows the NSIS installer runs silently after the app closes.
+The app also checks on launch (Settings → About shows the state) and can install from there: on macOS the bundle is swapped in place and reopened; on Windows the NSIS installer runs silently after the app closes and reopens it.
 
 Or grab the file from the release page:
 
-- **Mac Apple Silicon** — `TsuroPDF-{version}-aarch64-apple-darwin.dmg`. Open the DMG and drag TsuroPDF to Applications.
-- **Windows x64** — `TsuroPDF-{version}-x86_64-pc-windows-msvc-setup.exe`. Installs to `%LOCALAPPDATA%\Programs\TsuroPDF`, no admin needed. `/S` is the silent install.
+- **Mac Apple Silicon** — `TsuruPDF-{version}-aarch64-apple-darwin.dmg`. Open the DMG and drag TsuruPDF to Applications.
+- **Windows x64** — `TsuruPDF-{version}-x86_64-pc-windows-msvc-setup.exe`. Installs to `%LOCALAPPDATA%\Programs\TsuruPDF`, no admin needed. `/S` is the silent install.
+
+**Coming from TsuroPDF.** The name changed to TsuruPDF, and whoever comes from 0.8.x updates on their own in this release: the release ships both names, and the old updater downloads, verifies the checksum and installs. On macOS the app keeps the old folder (`TsuroPDF.app`) until you drag the new one from the DMG; on Windows the installer removes the old install, fixes the shortcut and reopens TsuruPDF by itself. Theme, recents, bookmarks, and reading positions are carried over automatically.
 
 No builds for Intel Macs or Linux yet.
 
-**First launch on macOS.** Signing is ad-hoc (no Apple Developer Program). Gatekeeper will warn: right-click TsuroPDF → Open.
+**First launch on macOS.** Signing is ad-hoc (no Apple Developer Program). Gatekeeper will warn: right-click TsuruPDF → Open.
 
 **First launch on Windows.** If SmartScreen appears: More info → Run anyway.
 
@@ -139,7 +141,7 @@ Three PDFs in `public/samples/`:
 | `sumario-folio.pdf` | Bookmarks (outline) driving the Sumário tab |
 | `contrato-assinado.pdf` | `/Sig` field with a demo self-signed certificate |
 
-The contract certificate is **self-signed**. TsuroPDF treats it as cryptographically intact but with no public trust chain. The expected state is "intact (no public trust)".
+The contract certificate is **self-signed**. TsuruPDF treats it as cryptographically intact but with no public trust chain. The expected state is "intact (no public trust)".
 
 ## Digital signatures
 
@@ -159,12 +161,12 @@ crates/tsuro                   native viewer (iced + Pdfium) — the product
 crates/tsuro/assets/icons/ori  Ori icons (flat origami SVGs)
 crates/tsuro-sign              signature engine (PDF + CMS)
 public/samples                 sample PDFs
-public/tsuro-app-icon-1024.png folded-crane app icon
+public/tsuru-app-icon-1024.png folded-crane app icon
 docs/hero.png                  README hero
 src-tauri, src                 legacy viewer (Tauri + React + PDF.js)
 ```
 
-The legacy tree stays in the repository for reference. It is not what ships as TsuroPDF.
+The legacy tree stays in the repository for reference. It is not what ships as TsuruPDF.
 
 ```bash
 npm install
@@ -175,8 +177,8 @@ npm run tauri dev
 
 ## Contributing
 
-Read, verify, and packaging contributions are welcome. TsuroPDF intends to stay small: every proposal is judged against the mission gate (faster, lighter, or clearer reading, marking, or printing). Issues, PRs, and commits in English or PT-BR, PRs and issues with a bilingual body, PRs small and one-topic. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide and the order we want contributions in.
+Read, verify, and packaging contributions are welcome. TsuruPDF intends to stay small: every proposal is judged against the mission gate (faster, lighter, or clearer reading, marking, or printing). Issues, PRs, and commits in English or PT-BR, PRs and issues with a bilingual body, PRs small and one-topic. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide and the order we want contributions in.
 
 ## License
 
-[MIT](LICENSE). Copyright (c) 2026 Tsuro contributors.
+[MIT](LICENSE). Copyright (c) 2026 Tsuru contributors.

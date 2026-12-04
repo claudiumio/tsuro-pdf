@@ -68,11 +68,11 @@ jobs:
                   body: [
                     'This issue needs more detail before triage.',
                     '',
-                    'Include TsuroPDF version, OS, steps to reproduce, expected vs actual behavior, and a sample PDF. See CONTRIBUTING.md.',
+                    'Include TsuruPDF version, OS, steps to reproduce, expected vs actual behavior, and a sample PDF. See CONTRIBUTING.md.',
                     '',
                     'Esta issue precisa de mais detalhes antes da triagem.',
                     '',
-                    'Inclua a versão do TsuroPDF, o sistema, os passos para reproduzir, o comportamento esperado vs o obtido, e um PDF de exemplo. Veja CONTRIBUTING.pt-BR.md.',
+                    'Inclua a versão do TsuruPDF, o sistema, os passos para reproduzir, o comportamento esperado vs o obtido, e um PDF de exemplo. Veja CONTRIBUTING.pt-BR.md.',
                     '',
                     MARKER,
                   ].join('\n'),

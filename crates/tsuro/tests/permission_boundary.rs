@@ -28,7 +28,7 @@ fn denied_directory_has_actionable_error_and_recovers() {
         assert!(message.contains("Se o macOS"), "{message}");
         assert!(
             message.contains(
-                "Ajustes do Sistema › Privacidade e Segurança › Arquivos e Pastas › TsuroPDF"
+                "Ajustes do Sistema › Privacidade e Segurança › Arquivos e Pastas › TsuruPDF"
             ),
             "{message}"
         );

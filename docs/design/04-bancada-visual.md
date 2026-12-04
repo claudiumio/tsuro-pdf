@@ -10,7 +10,7 @@ Nenhum modelo desta crew lê imagem, então "olha o print" não é verificação
 |---|---|
 | Windows | o `--shot` captura via `user32` + `System.Drawing` em PowerShell. `--diff` e `--probe` são TypeScript puro: rodam em qualquer sistema, sobre PNG de 8 bits sem entrelaçamento, que é o que a captura produz. PNG de 16 bits ou entrelaçado é recusado com o motivo na mensagem, não lido pela metade |
 | Bun | os outros scripts de `scripts/` já rodam em Bun |
-| Binário de debug | `cargo build -p tsuro` (sai em `target/debug/TsuroPDF.exe`). Sem ele o script imprime exatamente esse comando em vez de falhar por dentro |
+| Binário de debug | `cargo build -p tsuro` (sai em `target/debug/TsuruPDF.exe`). Sem ele o script imprime exatamente esse comando em vez de falhar por dentro |
 | Pdfium no `PATH` | o app não abre a fixture sem a biblioteca; sem ela a janela abre num estado de erro |
 
 ## 2. Os três modos
@@ -45,7 +45,7 @@ Coordenadas são as da **área cliente**, com `0,0` no canto superior esquerdo d
 
 ## 3. Provar uma mudança de UI
 
-1. Feche a janela antiga. `--shot` reaproveita o `TsuroPDF` que já está aberto; medir depois de um build sem fechar a janela mede o binário velho. `--fresh` abre outra instância.
+1. Feche a janela antiga. `--shot` reaproveita o `TsuruPDF` que já está aberto; medir depois de um build sem fechar a janela mede o binário velho. `--fresh` abre outra instância.
 2. `bun scripts/verify-toolbar.ts --shot .verify/antes.png`
 3. Faça a mudança de código e `cargo build -p tsuro`.
 4. `bun scripts/verify-toolbar.ts --fresh --shot .verify/depois.png`

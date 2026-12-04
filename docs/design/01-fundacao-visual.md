@@ -1,4 +1,4 @@
-# Fundação visual do Tsuro: base macOS, paridade Windows e Linux
+# Fundação visual do Tsuru: base macOS, paridade Windows e Linux
 
 Estado: aprovada em 2026-11-01 — decisões D-1..D-6 ratificadas com os valores finais na seção 10. Fontes: Apple macOS 27 UI Kit (Sketch, 4.683 símbolos, 110 variáveis de cor, 67 estilos de texto) e Human Interface Guidelines. Valores marcados `[kit]` saíram do inspector do kit; `[HIG]` da documentação da Apple; `[INF]` são inferência nossa.
 
@@ -14,7 +14,7 @@ Estado: aprovada em 2026-11-01 — decisões D-1..D-6 ratificadas com os valores
 
 SF Pro não pode ser embarcada `[HIG]` e não pode ir para Windows/Linux (licença). Proposta: **Inter** (OFL 1.1), com as métricas da tabela abaixo. Em macOS, se quisermos o rosto do sistema, resolvemos em runtime e caímos para Inter quando não existir — decisão D-1.
 
-| Estilo | Tamanho / entrelinha | Peso | Uso no Tsuro |
+| Estilo | Tamanho / entrelinha | Peso | Uso no Tsuru |
 |---|---|---|---|
 | Title 2 | 17 / 22 | 400 (600 enfático) | Título de cartão grande, nome do PDF no Início |
 | Title 3 | 15 / 20 | 400 (600) | Cabeçalho de seção do Início |
