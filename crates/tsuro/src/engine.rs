@@ -1073,25 +1073,26 @@ fn text_layer_from_page(page: &PdfPage<'_>, page_no: PageNo) -> Result<TextLayer
         }
     };
     let chars = text.chars();
-    let count = chars.len();
-    // Capacidade exata: página densa tem dezenas de milhares de glifos, e
-    // realocar `plain`/`glyphs` no meio do laço custa mais que a extração.
-    let mut plain = String::with_capacity(count);
-    let mut glyphs = Vec::with_capacity(count);
+    // Uma passada decodifica cada caractere (a chamada FFI) e mede os bytes
+    // UTF-8 exatos: reservar pela contagem de caracteres realoca em toda
+    // página com acento, que é onde a página é densa.
+    let decoded: Vec<Option<char>> = chars.iter().map(|ch| ch.unicode_char()).collect();
+    let bytes: usize = decoded
+        .iter()
+        .flatten()
+        .flat_map(|c| std::iter::once(*c).nfc())
+        .map(char::len_utf8)
+        .sum();
+    let mut plain = String::with_capacity(bytes);
+    let mut glyphs = Vec::with_capacity(decoded.len());
     let mut buf = [0u8; 4];
-    for ch in chars.iter() {
+    for (ch, decoded) in chars.iter().zip(decoded) {
         // ASCII não tem o que normalizar; o não-ASCII mantém o NFC do
         // comportamento antigo, mas sem alocar `String` por glifo.
-        let start = plain.len();
-        if let Some(c) = ch.unicode_char() {
-            let piece = c.encode_utf8(&mut buf);
-            if c.is_ascii() {
-                plain.push_str(piece);
-            } else {
-                plain.extend(piece.chars().nfc());
-            }
-        }
-        let len = plain.len() - start;
+        let len = match decoded {
+            Some(c) => push_normalized(&mut plain, c, &mut buf),
+            None => 0,
+        };
         if len == 0 {
             continue;
         }
@@ -1107,6 +1108,19 @@ fn text_layer_from_page(page: &PdfPage<'_>, page_no: PageNo) -> Result<TextLayer
         plain,
         glyphs,
     })
+}
+
+/// Escreve `c` em `plain` em UTF-8, com NFC no não-ASCII como o
+/// `unicode_string().nfc()` antigo; devolve quantos bytes entraram.
+fn push_normalized(plain: &mut String, c: char, buf: &mut [u8; 4]) -> usize {
+    let start = plain.len();
+    let piece = c.encode_utf8(buf);
+    if c.is_ascii() {
+        plain.push_str(piece);
+    } else {
+        plain.extend(piece.chars().nfc());
+    }
+    plain.len() - start
 }
 
 fn quad_from_char(ch: &PdfPageTextChar<'_>) -> Quad {
@@ -1309,6 +1323,16 @@ mod tests {
                 "glifo corta um caractere"
             );
         }
+    }
+
+    #[test]
+    fn non_ascii_text_is_nfc_normalized() {
+        let mut plain = String::new();
+        let mut buf = [0u8; 4];
+        // U+212B (ÅNGSTRÖM SIGN) descompõe para U+00C5 e recompõe em NFC;
+        // sem o nfc() ficariam os 3 bytes do sinal original.
+        assert_eq!(push_normalized(&mut plain, '\u{212B}', &mut buf), 2);
+        assert_eq!(plain, "\u{00C5}");
     }
 
     #[test]
