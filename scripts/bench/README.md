@@ -35,7 +35,12 @@ powershell -File scripts/bench/windows-sandbox.ps1 -MemoryGB 8 -DisableVgpu
 
 # só gerar o .wsb, sem abrir
 powershell -File scripts/bench/windows-sandbox.ps1 -MemoryGB 4 -DryRun
+
+# outro binário (release baixado em dist/, por exemplo)
+powershell -File scripts/bench/windows-sandbox.ps1 -MemoryGB 4 -Exe .\dist\TsuruPDF.exe
 ```
+
+O `-Exe` precisa estar dentro do repo, porque o sandbox só mapeia o repo em `C:\tsuro`, e o `pdfium.dll` tem que estar ao lado do executável. Caminho fora do repo e dll ausente param o script antes de abrir o sandbox.
 
 O padrão do Windows Sandbox é 4 GB; algumas builds podem recusar 8 GB. Se recusar, use Hyper-V.
 
