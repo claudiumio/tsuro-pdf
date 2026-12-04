@@ -197,17 +197,20 @@ fn case_insensitive_byte_ranges(
         let lower = plain.to_ascii_lowercase();
         let needle_lower = needle_nfc.to_ascii_lowercase();
         if needle_lower.is_empty() {
-            return Vec::new();
+            return (Vec::new(), false);
         }
         let mut out = Vec::new();
         let mut from = 0usize;
         while let Some(rel) = lower[from..].find(&needle_lower) {
+            if out.len() == cap {
+                return (out, true);
+            }
             let start = from + rel;
             let end = start + needle_lower.len();
             out.push((start, end));
             from = start + 1;
         }
-        return out;
+        return (out, false);
     }
     let needle_chars: Vec<char> = needle_nfc
         .chars()
@@ -634,6 +637,20 @@ mod tests {
         let (none, more) = find_hits_capped("a", &layer, 0);
         assert!(none.is_empty());
         assert!(more, "teto zero ainda enxerga que há hit");
+
+        // O mesmo vale no caminho Unicode (plain com acento).
+        let plain = "ação ".repeat(100);
+        let accented = TextLayer {
+            page: PageNo::first(),
+            glyphs: vec![Glyph::new(&plain, Quad::from_rect(0.0, 0.0, 10.0, 10.0))],
+            plain,
+        };
+        let (hits, more) = find_hits_capped("ação", &accented, 10);
+        assert_eq!(hits.len(), 10);
+        assert!(more);
+        let (exact, more) = find_hits_capped("ação", &accented, 100);
+        assert_eq!(exact.len(), 100);
+        assert!(!more);
     }
 
     #[test]
