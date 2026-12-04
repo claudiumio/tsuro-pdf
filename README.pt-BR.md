@@ -58,14 +58,14 @@ bun run install:tsuro -- --install
 
 Consulta a última [GitHub Release](https://github.com/claudiumio/tsuro-pdf/releases), baixa o artefato do seu sistema e confere o SHA-256. Sem `--install` só baixa. `--check` diz se há versão nova; `--version v0.6.0` pina uma tag. Se ainda não houver release para o seu sistema, o script imprime o caminho de clone e sai com código 1.
 
-O app também verifica na abertura (o estado fica em Configurações → Sobre) e pode instalar a partir de lá: no macOS o bundle é trocado no lugar e reaberto; no Windows o instalador NSIS roda em silêncio depois que o app fecha.
+O app também verifica na abertura (o estado fica em Configurações → Sobre) e pode instalar a partir de lá: no macOS o bundle é trocado no lugar e reaberto; no Windows o instalador NSIS roda em silêncio depois que o app fecha e reabre o app.
 
 Ou baixe o arquivo da release:
 
 - **Mac Apple Silicon** — `TsuruPDF-{versão}-aarch64-apple-darwin.dmg`. Abra o DMG e arraste TsuruPDF para Applications.
 - **Windows x64** — `TsuruPDF-{versão}-x86_64-pc-windows-msvc-setup.exe`. Instala em `%LOCALAPPDATA%\Programs\TsuruPDF`, sem admin. `/S` é a instalação silenciosa.
 
-**Vindo do TsuroPDF.** O nome mudou para TsuruPDF e quem vem do 0.8.x atualiza sozinho nesta release: a release sai com os dois nomes, e o updater antigo baixa, confere a soma e instala. No Mac o app fica com a pasta de antes (`TsuroPDF.app`) até você arrastar o novo do DMG; no Windows ele não reabre sozinho, abra pelo menu Iniciar. Tema, recentes, favoritos e posições de leitura são migrados automaticamente.
+**Vindo do TsuroPDF.** O nome mudou para TsuruPDF e quem vem do 0.8.x atualiza sozinho nesta release: a release sai com os dois nomes, e o updater antigo baixa, confere a soma e instala. No Mac o app fica com a pasta de antes (`TsuroPDF.app`) até você arrastar o novo do DMG; no Windows o instalador remove a instalação antiga, corrige o atalho e reabre o TsuruPDF sozinho. Tema, recentes, favoritos e posições de leitura são migrados automaticamente.
 
 Ainda não há build para Mac Intel nem Linux.
 
