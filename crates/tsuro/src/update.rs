@@ -145,13 +145,6 @@ fn installed_exe(dir: &Path) -> PathBuf {
     dir.join("TsuroPDF.exe")
 }
 
-/// `.exe` da instalação por usuário (`%LOCALAPPDATA%\Programs\TsuroPDF`):
-/// o que o helper reabre depois de instalar.
-#[cfg(target_os = "windows")]
-pub(crate) fn installed_exe_path() -> Option<PathBuf> {
-    windows_path(&INSTALL_DIR).map(|dir| installed_exe(&dir))
-}
-
 /// Caminho do instalador já validado, onde o helper PowerShell o busca.
 #[cfg(target_os = "windows")]
 fn staged_installer(update_dir: &Path, asset_name: &str) -> PathBuf {
@@ -237,25 +230,18 @@ pub(crate) fn prune_staged_installers() {
     }
 }
 
-/// Espera este processo sair, roda o instalador em silêncio e reabre o app.
+/// Espera este processo sair e roda o instalador em silêncio. Quem reabre o
+/// app é o próprio NSIS (seção final): um segundo relançamento aqui abriria
+/// dois processos depois que o instalador já abriu o novo.
 /// PowerShell por ser o que já vem no Windows e conseguir esperar o PID.
 #[cfg(target_os = "windows")]
-fn powershell_script(pid: u32, installer: &Path, exe: &Path) -> String {
+fn powershell_script(pid: u32, installer: &Path) -> String {
     format!(
         "$ErrorActionPreference='Stop'; \
-         $ok=$false; \
-         try {{ \
-           Wait-Process -Id {pid} -ErrorAction SilentlyContinue; \
-           Start-Process -FilePath {installer} -ArgumentList '/S' -Wait; \
-           if (Test-Path -LiteralPath {exe}) {{ \
-             Start-Process -FilePath {exe}; \
-             $ok=$true \
-           }} \
-         }} catch {{}}; \
-         if (-not $ok) {{ exit 1 }}",
+         Wait-Process -Id {pid} -ErrorAction SilentlyContinue; \
+         Start-Process -FilePath {installer} -ArgumentList '/S' -Wait",
         pid = pid,
         installer = ps_quote(&installer.to_string_lossy()),
-        exe = ps_quote(&exe.to_string_lossy()),
     )
 }
 
@@ -300,8 +286,7 @@ pub(crate) fn install_release(tag: &str) -> Result<PathBuf, UpdateError> {
         }
         let exe = std::env::current_exe().map_err(|_| UpdateError::NotInstalled)?;
         let bundle = installed_bundle(&exe)?;
-        install_from(&source, tag, &bundle)?;
-        Ok(bundle)
+        install_from(&source, tag, &bundle)
     }
 }
 
@@ -390,7 +375,11 @@ fn run_capture(program: &str, args: &[&std::ffi::OsStr]) -> Result<String, Updat
 }
 
 #[cfg(target_os = "macos")]
-pub(crate) fn install_from(source: &Source, tag: &str, bundle: &Path) -> Result<(), UpdateError> {
+pub(crate) fn install_from(
+    source: &Source,
+    tag: &str,
+    bundle: &Path,
+) -> Result<PathBuf, UpdateError> {
     let parent = bundle.parent().ok_or(UpdateError::Install)?;
     let work = TempDir::new()?;
     let asset = work.path().join(&source.asset_name);
@@ -428,23 +417,34 @@ pub(crate) fn install_from(source: &Source, tag: &str, bundle: &Path) -> Result<
 }
 
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn install_from(_: &Source, _: &str, _: &Path) -> Result<(), UpdateError> {
+pub(crate) fn install_from(_: &Source, _: &str, _: &Path) -> Result<PathBuf, UpdateError> {
     Err(UpdateError::Unsupported)
 }
 
 /// Troca `bundle` por `staged` no mesmo volume; desfaz se o segundo passo falhar.
+///
+/// O bundle instalado pode ter um nome diferente de `APP_NAME` (uma
+/// instalação antiga, renomeada no meio do caminho): nesse caso o novo bundle
+/// assume o nome atual e o antigo é removido, sem deixar os dois lado a lado.
+/// Um bundle com o nome atual que já exista é mantido como está.
 #[cfg(target_os = "macos")]
-fn swap(bundle: &Path, staged: &Path) -> Result<(), UpdateError> {
+fn swap(bundle: &Path, staged: &Path) -> Result<PathBuf, UpdateError> {
+    let target = bundle.with_file_name(APP_NAME);
     let old = bundle.with_file_name(".TsuroPDF.app.old");
     let _ = std::fs::remove_dir_all(&old);
     std::fs::rename(bundle, &old).map_err(|_| UpdateError::Install)?;
-    if std::fs::rename(staged, bundle).is_err() {
+    if target != bundle && target.is_dir() {
+        let _ = std::fs::remove_dir_all(staged);
+        let _ = std::fs::remove_dir_all(&old);
+        return Ok(target);
+    }
+    if std::fs::rename(staged, &target).is_err() {
         let _ = std::fs::rename(&old, bundle);
         let _ = std::fs::remove_dir_all(staged);
         return Err(UpdateError::Install);
     }
     let _ = std::fs::remove_dir_all(&old);
-    Ok(())
+    Ok(target)
 }
 
 fn curl_text(url: &str) -> Result<String, UpdateError> {
@@ -560,12 +560,12 @@ impl Drop for TempDir {
 }
 
 /// O que rodar quando a janela fechar: no macOS o `.app` novo; no Windows o
-/// instalador validado e o `.exe` a reabrir depois.
+/// instalador validado (o NSIS reabre o app no fim).
 pub(crate) enum Pending {
     #[cfg(target_os = "macos")]
     Bundle(PathBuf),
     #[cfg(target_os = "windows")]
-    Installer { installer: PathBuf, exe: PathBuf },
+    Installer(PathBuf),
 }
 
 /// App instalado que reabre quando esta janela fechar (Reiniciar).
@@ -590,7 +590,7 @@ pub(crate) fn relaunch_if_armed() {
         #[cfg(target_os = "macos")]
         Pending::Bundle(bundle) => relaunch_bundle(&bundle),
         #[cfg(target_os = "windows")]
-        Pending::Installer { installer, exe } => spawn_install_helper(installer, exe),
+        Pending::Installer(installer) => spawn_install_helper(installer),
     }
 }
 
@@ -611,9 +611,9 @@ fn relaunch_bundle(bundle: &Path) {
 }
 
 /// Helper destacado e invisível (nenhuma piscada de console): espera o PID do
-/// app sair, instala em silêncio e reabre o `.exe` novo.
+/// app sair e instala em silêncio; o instalador reabre o app.
 #[cfg(target_os = "windows")]
-fn spawn_install_helper(installer: PathBuf, exe: PathBuf) {
+fn spawn_install_helper(installer: PathBuf) {
     use std::os::windows::process::CommandExt;
     if !installer
         .file_name()
@@ -622,7 +622,7 @@ fn spawn_install_helper(installer: PathBuf, exe: PathBuf) {
     {
         return; // nome inesperado na pasta de update: não roda
     }
-    let script = powershell_script(std::process::id(), &installer, &exe);
+    let script = powershell_script(std::process::id(), &installer);
     let _ = std::process::Command::new("powershell")
         .args(powershell_args(&script))
         .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
@@ -731,20 +731,6 @@ mod tests {
 
     #[cfg(target_os = "windows")]
     #[test]
-    fn installed_exe_path_is_the_nsis_per_user_exe() {
-        let local = std::env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA no Windows");
-        let expected = Path::new(&local).join(r"Programs\TsuroPDF\TsuroPDF.exe");
-        assert_eq!(installed_exe_path(), Some(expected.clone()));
-        let dir = windows_path(&INSTALL_DIR).unwrap();
-        assert!(is_installed_exe(&expected, &dir));
-        assert!(
-            is_installed_exe(Path::new(&expected.to_string_lossy().to_uppercase()), &dir),
-            "maiúsculas não importam no Windows"
-        );
-    }
-
-    #[cfg(target_os = "windows")]
-    #[test]
     fn staged_installer_lives_under_the_update_dir() {
         let update = Path::new(r"C:\Users\x\AppData\Local\TsuroPDF\update");
         assert_eq!(
@@ -823,13 +809,12 @@ mod tests {
 
     #[cfg(target_os = "windows")]
     #[test]
-    fn powershell_script_waits_installs_and_reopens() {
+    fn powershell_script_waits_and_installs_without_relaunching() {
         let script = powershell_script(
             4242,
             Path::new(
                 r"C:\Users\x\AppData\Local\TsuroPDF\update\TsuroPDF-9.9.9-x86_64-pc-windows-msvc-setup.exe",
             ),
-            Path::new(r"C:\Users\x\AppData\Local\Programs\TsuroPDF\TsuroPDF.exe"),
         );
         assert!(script.contains("Wait-Process -Id 4242"), "{script}");
         assert!(script.contains("-ArgumentList '/S'"), "{script}");
@@ -839,9 +824,10 @@ mod tests {
             ),
             "instalador entre aspas simples"
         );
-        assert!(
-            script.contains(r"-FilePath 'C:\Users\x\AppData\Local\Programs\TsuroPDF\TsuroPDF.exe'"),
-            "reabre o .exe instalado"
+        assert_eq!(
+            script.matches("Start-Process").count(),
+            1,
+            "quem reabre o app é o NSIS; um segundo Start-Process abriria dois: {script}"
         );
     }
 
@@ -958,8 +944,10 @@ mod tests {
         let bundle = release.root.join("Applications").join(APP_NAME);
         fake_app(&bundle, "0.5.0", "antiga");
 
-        install_from(&release.source, "v9.9.9", &bundle).expect("instala a release");
+        let installed =
+            install_from(&release.source, "v9.9.9", &bundle).expect("instala a release");
 
+        assert_eq!(installed, bundle);
         assert_eq!(installed_marker(&bundle), "nova");
         let plist = std::fs::read_to_string(bundle.join("Contents/Info.plist")).unwrap();
         assert_eq!(plist_version(&plist), Some("9.9.9"));
@@ -972,6 +960,56 @@ mod tests {
             vec![std::ffi::OsString::from(APP_NAME)],
             "sem .update/.old"
         );
+    }
+
+    /// Bundle com outro nome (instalação da era `Tsuro.app`, anterior ao
+    /// rename): o update instala com o nome atual e apaga o antigo, senão os
+    /// dois apps ficam lado a lado.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn install_from_renames_a_bundle_with_another_name() {
+        let release = FakeRelease::new("9.9.9", false);
+        let dir = release.root.join("Applications");
+        let old = dir.join("Tsuro.app");
+        fake_app(&old, "0.8.6", "antiga");
+
+        let installed = install_from(&release.source, "v9.9.9", &old).expect("instala a release");
+
+        let target = dir.join(APP_NAME);
+        assert_eq!(installed, target);
+        assert!(!old.exists(), "o bundle antigo não fica órfão");
+        assert_eq!(installed_marker(&target), "nova");
+        let plist = std::fs::read_to_string(target.join("Contents/Info.plist")).unwrap();
+        assert_eq!(plist_version(&plist), Some("9.9.9"));
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(leftovers, vec![std::ffi::OsString::from(APP_NAME)]);
+    }
+
+    /// Os dois apps já instalados (o DMG novo foi arrastado por cima): o
+    /// bundle com o nome atual fica, e o antigo sai.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn install_from_keeps_an_existing_bundle_with_the_current_name() {
+        let release = FakeRelease::new("9.9.9", false);
+        let dir = release.root.join("Applications");
+        let old = dir.join("Tsuro.app");
+        fake_app(&old, "0.8.6", "antiga");
+        let target = dir.join(APP_NAME);
+        fake_app(&target, "9.9.9", "já instalada");
+
+        let installed = install_from(&release.source, "v9.9.9", &old).expect("instala a release");
+
+        assert_eq!(installed, target);
+        assert!(!old.exists());
+        assert_eq!(installed_marker(&target), "já instalada");
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(leftovers, vec![std::ffi::OsString::from(APP_NAME)]);
     }
 
     #[cfg(target_os = "macos")]

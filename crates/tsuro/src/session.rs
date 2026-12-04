@@ -7190,19 +7190,11 @@ async fn install_update(tag: String) -> Result<PathBuf, UpdateError> {
 }
 
 /// O que fazer ao fechar a janela: no macOS abrir o `.app` novo; no Windows
-/// rodar o instalador validado e reabrir o `.exe` instalado depois.
+/// rodar o instalador validado (o NSIS reabre o app no fim).
 fn pending_update(ready: PathBuf) -> update::Pending {
     #[cfg(target_os = "windows")]
     {
-        // `install_release` já exigiu que o app rodando seja a instalação
-        // por usuário, então `current_exe` é o mesmo `.exe` a reabrir.
-        let exe = update::installed_exe_path()
-            .or_else(|| std::env::current_exe().ok())
-            .unwrap_or_default();
-        update::Pending::Installer {
-            installer: ready,
-            exe,
-        }
+        update::Pending::Installer(ready)
     }
     #[cfg(not(target_os = "windows"))]
     {

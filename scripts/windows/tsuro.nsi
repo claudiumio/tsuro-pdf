@@ -66,6 +66,15 @@ Section "TsuroPDF" SecApp
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 
+; Reabre o app no fim, inclusive em /S (é assim que o updater roda).
+; O helper do updater 0.8.6, que ainda executa esta atualização, relança
+; este mesmo .exe depois que o instalador sai; abrir aqui na hora daria
+; dois processos. Por isso a abertura é adiada e só acontece se ninguém
+; abriu primeiro (o helper, numa atualização 0.8.7+, não abre mais nada).
+Section "Abrir o TsuroPDF" SecOpen
+  Exec 'powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 5; if (-not (Get-Process TsuroPDF -ErrorAction SilentlyContinue)) { Start-Process -FilePath $\"$INSTDIR\TsuroPDF.exe$\" }"'
+SectionEnd
+
 Section "Uninstall"
   DeleteRegKey HKCU "Software\Classes\TsuroPDF.pdf"
   DeleteRegValue HKCU "Software\Classes\.pdf\OpenWithProgids" "TsuroPDF.pdf"
