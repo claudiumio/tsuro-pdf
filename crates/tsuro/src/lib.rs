@@ -13,6 +13,7 @@ pub mod view;
 
 pub(crate) mod engine;
 pub(crate) mod io_atomic;
+pub(crate) mod legacy;
 pub(crate) mod print;
 pub(crate) mod recovery;
 pub(crate) mod spool;

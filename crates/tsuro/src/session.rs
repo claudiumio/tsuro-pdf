@@ -7190,19 +7190,11 @@ async fn install_update(tag: String) -> Result<PathBuf, UpdateError> {
 }
 
 /// O que fazer ao fechar a janela: no macOS abrir o `.app` novo; no Windows
-/// rodar o instalador validado e reabrir o `.exe` instalado depois.
+/// rodar o instalador validado (o NSIS reabre o app no fim).
 fn pending_update(ready: PathBuf) -> update::Pending {
     #[cfg(target_os = "windows")]
     {
-        // `install_release` já exigiu que o app rodando seja a instalação
-        // por usuário, então `current_exe` é o mesmo `.exe` a reabrir.
-        let exe = update::installed_exe_path()
-            .or_else(|| std::env::current_exe().ok())
-            .unwrap_or_default();
-        update::Pending::Installer {
-            installer: ready,
-            exe,
-        }
+        update::Pending::Installer(ready)
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -7562,7 +7554,7 @@ impl Ready {
         ));
         entries.push(cmd(
             "info",
-            lang.pick("Sobre o Tsuro PDF", "About Tsuro PDF"),
+            lang.pick("Sobre o TsuruPDF", "About TsuruPDF"),
             Message::ToggleAbout,
         ));
         entries
@@ -11897,7 +11889,7 @@ mod tests {
             &mut session,
             Message::UpdateInstalled(
                 "v99.0.0".into(),
-                Ok(PathBuf::from("/nonexistent/TsuroPDF.app")),
+                Ok(PathBuf::from("/nonexistent/TsuruPDF.app")),
             ),
         );
         assert_eq!(
@@ -12078,7 +12070,7 @@ mod tests {
 
     #[test]
     fn parse_latest_tag_reads_github_release() {
-        let body = r#"{"url":"x","tag_name":"v0.4.0","name":"TsuroPDF v0.4.0"}"#;
+        let body = r#"{"url":"x","tag_name":"v0.4.0","name":"TsuruPDF v0.4.0"}"#;
         assert_eq!(parse_latest_tag(body).as_deref(), Some("v0.4.0"));
         assert_eq!(parse_latest_tag("{}"), None);
         assert!(!update_available("0.4.0", "v0.4.0"));

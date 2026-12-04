@@ -2,7 +2,8 @@
 //!
 //! Mesmo padrão de `recents_file()` em `browse.rs` e `prefs_file()` em
 //! `prefs.rs`: `TSURO_POSITIONS` vence, depois macOS
-//! `~/Library/Application Support/Tsuro/positions`, `$XDG_DATA_HOME`,
+//! `~/Library/Application Support/Tsuru/positions`, `$XDG_DATA_HOME`,
+//! e os caminhos antigos são adotados uma vez por `crate::legacy`.
 //! `~/.local/share`, por fim o temp dir. Leitura cega: qualquer erro → vazio.
 //!
 //! Formato (uma entrada por linha, mais recente primeiro, máx 50):
@@ -73,14 +74,14 @@ pub fn positions_file() -> PathBuf {
     {
         if cfg!(target_os = "macos") {
             if let Some(home) = std::env::var_os("HOME") {
-                return PathBuf::from(home).join("Library/Application Support/Tsuro/positions");
+                return PathBuf::from(home).join("Library/Application Support/Tsuru/positions");
             }
         }
         if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
-            return PathBuf::from(xdg).join("tsuro/positions");
+            return PathBuf::from(xdg).join("tsuru/positions");
         }
         if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
-            return PathBuf::from(home).join(".local/share/tsuro/positions");
+            return PathBuf::from(home).join(".local/share/tsuru/positions");
         }
         std::env::temp_dir().join("tsuro-positions")
     }
@@ -229,7 +230,9 @@ fn decode_entry(line: &str) -> Option<(PathBuf, DocPosition)> {
 
 /// Lê todas as entradas (mais recente primeiro); erro ou lixo → ignora.
 pub fn read_positions() -> Vec<(PathBuf, DocPosition)> {
-    let Ok(raw) = std::fs::read_to_string(positions_file()) else {
+    let file = positions_file();
+    crate::legacy::adopt_file(&file);
+    let Ok(raw) = std::fs::read_to_string(file) else {
         return Vec::new();
     };
     raw.lines().filter_map(decode_entry).collect()

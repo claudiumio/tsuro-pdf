@@ -101,21 +101,23 @@ pub fn recents_file() -> PathBuf {
     {
         if cfg!(target_os = "macos") {
             if let Some(home) = std::env::var_os("HOME") {
-                return PathBuf::from(home).join("Library/Application Support/Tsuro/recents");
+                return PathBuf::from(home).join("Library/Application Support/Tsuru/recents");
             }
         }
         if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
-            return PathBuf::from(xdg).join("tsuro/recents");
+            return PathBuf::from(xdg).join("tsuru/recents");
         }
         if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
-            return PathBuf::from(home).join(".local/share/tsuro/recents");
+            return PathBuf::from(home).join(".local/share/tsuru/recents");
         }
         std::env::temp_dir().join("tsuro-recents")
     }
 }
 
 pub fn read_recents() -> Vec<PathBuf> {
-    read_recents_from(&recents_file())
+    let file = recents_file();
+    crate::legacy::adopt_file(&file);
+    read_recents_from(&file)
 }
 
 fn read_recents_from(file: &Path) -> Vec<PathBuf> {
@@ -290,7 +292,7 @@ fn friendly_list_error(e: std::io::Error, lang: Lang) -> String {
         return e.to_string();
     }
     if cfg!(target_os = "macos") {
-        lang.pick("Sem acesso a esta pasta. Confira as permissões da pasta. Se o macOS bloqueou o acesso, confira Ajustes do Sistema › Privacidade e Segurança › Arquivos e Pastas › TsuroPDF.", "No access to this folder. Check the folder permissions. If macOS blocked access, check System Settings › Privacy & Security › Files & Folders › TsuroPDF.").to_string()
+        lang.pick("Sem acesso a esta pasta. Confira as permissões da pasta. Se o macOS bloqueou o acesso, confira Ajustes do Sistema › Privacidade e Segurança › Arquivos e Pastas › TsuruPDF.", "No access to this folder. Check the folder permissions. If macOS blocked access, check System Settings › Privacy & Security › Files & Folders › TsuruPDF.").to_string()
     } else if cfg!(target_os = "windows") {
         lang.pick(
             "Sem acesso a esta pasta. Confira as permissões da pasta no Windows.",

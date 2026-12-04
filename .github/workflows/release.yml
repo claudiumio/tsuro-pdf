@@ -113,7 +113,11 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: macos-dmg
-          path: dist/TsuroPDF-*-aarch64-apple-darwin.dmg
+          # O `TsuroPDF-*` é a ponte do rename: o updater de 0.8.x baixa esse
+          # nome e procura `TsuroPDF.app` dentro do DMG.
+          path: |
+            dist/TsuruPDF-*-aarch64-apple-darwin.dmg
+            dist/TsuroPDF-*-aarch64-apple-darwin.dmg
           if-no-files-found: error
 
   windows:
@@ -164,7 +168,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nsis-unsigned
-          path: dist/TsuroPDF-*-x86_64-pc-windows-msvc-setup.exe
+          path: dist/TsuruPDF-*-x86_64-pc-windows-msvc-setup.exe
           if-no-files-found: error
       - name: Assinar com SignPath Foundation
         id: sign
@@ -190,7 +194,7 @@ jobs:
           fi
           SIGNED="$(find dist/signed -name '*.exe' -type f | head -n 1)"
           test -n "$SIGNED"
-          OUT="$(ls dist/TsuroPDF-*-x86_64-pc-windows-msvc-setup.exe | head -n 1)"
+          OUT="$(ls dist/TsuruPDF-*-x86_64-pc-windows-msvc-setup.exe | head -n 1)"
           cp "$SIGNED" "$OUT"
           STATUS="$(powershell -NoProfile -Command "(Get-AuthenticodeSignature -FilePath '$OUT').Status")"
           echo "$OUT: $STATUS"
@@ -198,7 +202,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: windows-nsis
-          path: dist/TsuroPDF-*-x86_64-pc-windows-msvc-setup.exe
+          path: dist/TsuruPDF-*-x86_64-pc-windows-msvc-setup.exe
           if-no-files-found: error
 
   publish:
@@ -216,63 +220,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.gate.outputs.tag }}
-        run: |
-          # A tag nasce no commit que acabou de ser compilado e testado.
-          if ! gh api "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" >/dev/null 2>&1; then
-            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA"
-          fi
-          mkdir -p out
-          find artifacts -type f \( -name '*.dmg' -o -name '*.exe' \) -exec cp {} out/ \;
-          test "$(find out -type f | wc -l)" -ge 2
-          cd out
-          sha256sum * | tee SHA256SUMS
-          NOTES="$(mktemp)"
-          # A nota do Windows segue o que o build fez: assinado muda o que o
-          # usuário vê no primeiro "Executar".
-          WIN_NOTE="Se o SmartScreen aparecer: Mais informações → Executar assim mesmo."
-          if [ "$SIGNED" = "true" ]; then
-            WIN_NOTE="Assinado com certificado da SignPath Foundation — o editor aparece identificado."
-          fi
-          cat >"$NOTES" <<EOF
-          TsuroPDF ${TAG} — Set Ori v2 completo, barra no stack Kiri e destaque que sobrevive à exportação
-
-          Novidades desde a v0.8.0:
-
-          - **Set Ori v2 completo** (#231, #232, #233, #237, #243, #245, #247, #249, #250, #251, #252): os ícones do app foram redesenhados do zero na gramática origami, 125 desenhos em três planos tonais sobre grade de 16. Navegação, páginas, arquivo, anotação, assinatura, edição, impressão, visualização e estado entraram na mesma régua, e o conjunto fecha com zero dívida de tinta e zero de vão.
-          - **A régua de ícones virou teste** (#234, #236, #240, #253, #254): a tinta de cada desenho é medida no raster real de 16 px dentro do \`gen.ts\`, com faixa por categoria, portão global e piso de vão; a gramática roda no CI; e a folha de contato passou a mostrar o raster de 16 ampliado 8×, que é o tamanho em que o ícone é julgado.
-          - **Barra e anotação no stack Kiri** (#230, #235, #241, #242): os componentes passaram a ser donos da geometria, dos estados e da cor — botão, segmentado, tooltip e trilho — e a barra de anotar deixou de montar o próprio trilho.
-          - **Paleta pastel do marcador** (#229): cinco cores com preenchimento claro e tinta média do mesmo matiz, e a marcação multiplicada na página (\`/BM /Multiply\`) para o texto continuar preto.
-          - **Destaque exportado com Multiply** (#238): a cópia salva do PDF passou a levar o \`/ExtGState\` do destaque, então o realce não desaparece mais no arquivo exportado.
-          - **Marcações na paleta e na barra de progresso** (#227, #228): busca de marcações por página e por abas no cmd+K, e tinta de anotação na barra de progresso em 160 baldes, com contraste WCAG sobre o preenchimento.
-          - **Bancada visual** (#239): uma ferramenta única mede a UI por número — geometria, contraste e estados — em vez de scripts soltos.
-          - **Release, instalação e documentação** (#225, #226, #224): leitura do \`DisplayVersion\` no Windows, poda de favoritos mortos e imagens da release, e README reescrito em torno da história do Tsuru.
-
-          ![Ori v2 — o conjunto a 16 px, antes e depois](https://raw.githubusercontent.com/claudiumio/tsuro-pdf/${TAG}/docs/release-v0.8.5/sd55-comp.png)
-          EOF
-          # PRs mergeadas com @autores (visibilidade open-source; rodapé Full
-          # Changelog próprio do template, então filtra o gerado). Falha aqui
-          # não bloqueia a release: registra o aviso nas notas.
-          {
-            PREV="$(gh release list --json tagName --jq "[.[].tagName | select(. != env.TAG)] | .[0] // empty")"
-            ARGS=(-f "tag_name=$TAG")
-            [ -n "$PREV" ] && ARGS+=(-f "previous_tag_name=$PREV")
-            echo ""
-            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${ARGS[@]}" --jq .body \
-              | grep -v '^\*\*Full Changelog\*\*' \
-              || echo "_Lista de PRs indisponível._"
-          } >>"$NOTES"
-          cat >>"$NOTES" <<EOF
-
-          **Full Changelog**: https://github.com/claudiumio/tsuro-pdf/compare/v0.8.0...${TAG}
-
-          Instalação:
-
-          - Mac Apple Silicon: \`TsuroPDF-*-aarch64-apple-darwin.dmg\` — arraste para Applications.
-            Na primeira abertura: clique com o botão direito em TsuroPDF → Abrir (assinatura ad-hoc, sem Apple Developer Program).
-          - Windows x64: \`TsuroPDF-*-x86_64-pc-windows-msvc-setup.exe\` — instala em %LOCALAPPDATA%\\Programs\\TsuroPDF, sem admin.
-            ${WIN_NOTE}
-
-          SHA-256 em \`SHA256SUMS\`. Instalador terminal: \`bun run install:tsuro -- --install\`.
-          Code signing policy: https://github.com/claudiumio/tsuro-pdf/blob/${TAG}/docs/code-signing.md
-          EOF
-          gh release create "$TAG" --title "TsuroPDF ${TAG}" --notes-file "$NOTES" ./*
+        # O corpo está em scripts/publish-release.sh, que o teste do publish
+        # executa com `gh` stubado (scripts/install-tsuro/publish-release.test.ts).
+        run: bash scripts/publish-release.sh

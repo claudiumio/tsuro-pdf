@@ -8,7 +8,7 @@
 //! `rename` no mesmo volume; o processo em execução segue com o binário
 //! antigo mapeado até reiniciar. No Windows o instalador NSIS (`setup.exe`)
 //! só corre depois que o app fecha — o `.exe` em execução fica travado —
-//! então ele é baixado e validado para `%LOCALAPPDATA%\TsuroPDF\update\` e
+//! então ele é baixado e validado para `%LOCALAPPDATA%\TsuruPDF\update\` e
 //! um helper PowerShell o instala em silêncio ao sair.
 
 use std::path::{Path, PathBuf};
@@ -18,13 +18,13 @@ use crate::i18n::Lang;
 
 const REPO: &str = "claudiumio/tsuro-pdf";
 #[cfg(target_os = "macos")]
-const APP_NAME: &str = "TsuroPDF.app";
+const APP_NAME: &str = "TsuruPDF.app";
 #[cfg(target_os = "windows")]
 /// Pasta da instalação por usuário, onde o NSIS põe o `.exe`.
-const INSTALL_DIR: [&str; 3] = ["LOCALAPPDATA", "Programs", "TsuroPDF"];
+const INSTALL_DIR: [&str; 3] = ["LOCALAPPDATA", "Programs", "TsuruPDF"];
 #[cfg(target_os = "windows")]
-/// `%LOCALAPPDATA%\TsuroPDF\update\`: onde o instalador validado aguarda o app fechar.
-const UPDATE_DIR: [&str; 3] = ["LOCALAPPDATA", "TsuroPDF", "update"];
+/// `%LOCALAPPDATA%\TsuruPDF\update\`: onde o instalador validado aguarda o app fechar.
+const UPDATE_DIR: [&str; 3] = ["LOCALAPPDATA", "TsuruPDF", "update"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UpdateError {
@@ -50,12 +50,12 @@ impl UpdateError {
                 "Automatic update is not available on this system yet.",
             ),
             UpdateError::NotInstalled => lang.pick(
-                "Este TsuroPDF não está instalado como app.",
-                "This TsuroPDF is not installed as an app.",
+                "Este TsuruPDF não está instalado como app.",
+                "This TsuruPDF is not installed as an app.",
             ),
             UpdateError::Translocated => lang.pick(
-                "Mova o TsuroPDF para Aplicativos e abra de lá para atualizar.",
-                "Move TsuroPDF to Applications and open it from there to update.",
+                "Mova o TsuruPDF para Aplicativos e abra de lá para atualizar.",
+                "Move TsuruPDF to Applications and open it from there to update.",
             ),
             UpdateError::Download => lang.pick(
                 "Não foi possível baixar a atualização.",
@@ -89,10 +89,10 @@ pub(crate) struct Source {
 pub(crate) fn asset_name(version: &str) -> Option<String> {
     let version = version.strip_prefix('v').unwrap_or(version);
     if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        Some(format!("TsuroPDF-{version}-aarch64-apple-darwin.dmg"))
+        Some(format!("TsuruPDF-{version}-aarch64-apple-darwin.dmg"))
     } else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
         Some(format!(
-            "TsuroPDF-{version}-x86_64-pc-windows-msvc-setup.exe"
+            "TsuruPDF-{version}-x86_64-pc-windows-msvc-setup.exe"
         ))
     } else {
         None
@@ -142,14 +142,7 @@ pub(crate) fn installed_bundle(exe: &Path) -> Result<PathBuf, UpdateError> {
 /// Caminho do `.exe` dentro de uma pasta de instalação por usuário.
 #[cfg(target_os = "windows")]
 fn installed_exe(dir: &Path) -> PathBuf {
-    dir.join("TsuroPDF.exe")
-}
-
-/// `.exe` da instalação por usuário (`%LOCALAPPDATA%\Programs\TsuroPDF`):
-/// o que o helper reabre depois de instalar.
-#[cfg(target_os = "windows")]
-pub(crate) fn installed_exe_path() -> Option<PathBuf> {
-    windows_path(&INSTALL_DIR).map(|dir| installed_exe(&dir))
+    dir.join("TsuruPDF.exe")
 }
 
 /// Caminho do instalador já validado, onde o helper PowerShell o busca.
@@ -167,13 +160,13 @@ fn is_installed_exe(exe: &Path, install_dir: &Path) -> bool {
         .eq_ignore_ascii_case(&installed_exe(install_dir).to_string_lossy())
 }
 
-/// Versão de um nome de asset exato do instalador do TsuroPDF, ou `None`.
+/// Versão de um nome de asset exato do instalador do TsuruPDF, ou `None`.
 /// (Impede o helper rodar, ou a limpeza apagar, um `.exe` qualquer plantado
 /// na pasta de update.)
 #[cfg(any(target_os = "windows", test))]
 fn installer_version(name: &str) -> Option<&str> {
     let version = name
-        .strip_prefix("TsuroPDF-")?
+        .strip_prefix("TsuruPDF-")?
         .strip_suffix("-x86_64-pc-windows-msvc-setup.exe")?;
     (!version.is_empty()
         && version
@@ -228,34 +221,35 @@ fn prune_installers(update_dir: &Path, current: &str) {
     }
 }
 
-/// Ao abrir: limpa `%LOCALAPPDATA%\TsuroPDF\update\` dos instaladores que
+/// Ao abrir: limpa `%LOCALAPPDATA%\TsuruPDF\update\` dos instaladores que
 /// esta versão já tornou desnecessários (#127).
 #[cfg(target_os = "windows")]
 pub(crate) fn prune_staged_installers() {
     if let Some(dir) = windows_path(&UPDATE_DIR) {
         prune_installers(&dir, env!("CARGO_PKG_VERSION"));
     }
+    // Pasta do nome antigo: só guarda instalador baixado pela versão anterior
+    // do app, que esta build nunca executa.
+    if let Some(old) = windows_path(&UPDATE_DIR)
+        .as_deref()
+        .and_then(crate::legacy::legacy_path)
+    {
+        let _ = std::fs::remove_dir_all(old);
+    }
 }
 
-/// Espera este processo sair, roda o instalador em silêncio e reabre o app.
+/// Espera este processo sair e roda o instalador em silêncio. Quem reabre o
+/// app é o próprio NSIS (seção final): um segundo relançamento aqui abriria
+/// dois processos depois que o instalador já abriu o novo.
 /// PowerShell por ser o que já vem no Windows e conseguir esperar o PID.
 #[cfg(target_os = "windows")]
-fn powershell_script(pid: u32, installer: &Path, exe: &Path) -> String {
+fn powershell_script(pid: u32, installer: &Path) -> String {
     format!(
         "$ErrorActionPreference='Stop'; \
-         $ok=$false; \
-         try {{ \
-           Wait-Process -Id {pid} -ErrorAction SilentlyContinue; \
-           Start-Process -FilePath {installer} -ArgumentList '/S' -Wait; \
-           if (Test-Path -LiteralPath {exe}) {{ \
-             Start-Process -FilePath {exe}; \
-             $ok=$true \
-           }} \
-         }} catch {{}}; \
-         if (-not $ok) {{ exit 1 }}",
+         Wait-Process -Id {pid} -ErrorAction SilentlyContinue; \
+         Start-Process -FilePath {installer} -ArgumentList '/S' -Wait",
         pid = pid,
         installer = ps_quote(&installer.to_string_lossy()),
-        exe = ps_quote(&exe.to_string_lossy()),
     )
 }
 
@@ -286,7 +280,8 @@ pub(crate) fn plist_version(xml: &str) -> Option<&str> {
 
 /// Baixa, valida e instala a release `tag` no lugar do app em execução.
 /// Bloqueante: o chamador roda em `spawn_blocking`. No macOS devolve o `.app`
-/// novo; no Windows devolve o instalador validado, que só roda ao sair.
+/// novo (já com o nome atual); no Windows devolve o instalador validado, que
+/// só roda ao sair.
 pub(crate) fn install_release(tag: &str) -> Result<PathBuf, UpdateError> {
     #[cfg(target_os = "windows")]
     {
@@ -300,12 +295,11 @@ pub(crate) fn install_release(tag: &str) -> Result<PathBuf, UpdateError> {
         }
         let exe = std::env::current_exe().map_err(|_| UpdateError::NotInstalled)?;
         let bundle = installed_bundle(&exe)?;
-        install_from(&source, tag, &bundle)?;
-        Ok(bundle)
+        install_from(&source, tag, &bundle)
     }
 }
 
-/// Windows: baixa `SHA256SUMS` + `setup.exe` para `%LOCALAPPDATA%\TsuroPDF\update\`,
+/// Windows: baixa `SHA256SUMS` + `setup.exe` para `%LOCALAPPDATA%\TsuruPDF\update\`,
 /// confere a soma e devolve o instalador. O `.exe` em execução fica travado,
 /// então a instalação em si fica para `relaunch_if_armed`.
 #[cfg(target_os = "windows")]
@@ -390,7 +384,11 @@ fn run_capture(program: &str, args: &[&std::ffi::OsStr]) -> Result<String, Updat
 }
 
 #[cfg(target_os = "macos")]
-pub(crate) fn install_from(source: &Source, tag: &str, bundle: &Path) -> Result<(), UpdateError> {
+pub(crate) fn install_from(
+    source: &Source,
+    tag: &str,
+    bundle: &Path,
+) -> Result<PathBuf, UpdateError> {
     let parent = bundle.parent().ok_or(UpdateError::Install)?;
     let work = TempDir::new()?;
     let asset = work.path().join(&source.asset_name);
@@ -402,7 +400,7 @@ pub(crate) fn install_from(source: &Source, tag: &str, bundle: &Path) -> Result<
         return Err(UpdateError::Checksum);
     }
 
-    let staged = parent.join(".TsuroPDF.app.update");
+    let staged = parent.join(".TsuruPDF.app.update");
     let _ = std::fs::remove_dir_all(&staged);
     {
         let mount = work.path().join("mnt");
@@ -428,23 +426,35 @@ pub(crate) fn install_from(source: &Source, tag: &str, bundle: &Path) -> Result<
 }
 
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn install_from(_: &Source, _: &str, _: &Path) -> Result<(), UpdateError> {
+pub(crate) fn install_from(_: &Source, _: &str, _: &Path) -> Result<PathBuf, UpdateError> {
     Err(UpdateError::Unsupported)
 }
 
 /// Troca `bundle` por `staged` no mesmo volume; desfaz se o segundo passo falhar.
+///
+/// Se o app instalado ainda tem o nome antigo (`TsuroPDF.app`, atualizado
+/// pelo updater do 0.8.x), o novo bundle assume `TsuruPDF.app`: sem isso o
+/// update deixaria o nome velho para sempre (e um app órfão ao lado do novo
+/// quando o DMG também fosse instalado). Um `TsuruPDF.app` que já exista é
+/// mantido como está.
 #[cfg(target_os = "macos")]
-fn swap(bundle: &Path, staged: &Path) -> Result<(), UpdateError> {
-    let old = bundle.with_file_name(".TsuroPDF.app.old");
+fn swap(bundle: &Path, staged: &Path) -> Result<PathBuf, UpdateError> {
+    let target = bundle.with_file_name(APP_NAME);
+    let old = bundle.with_file_name(".TsuruPDF.app.old");
     let _ = std::fs::remove_dir_all(&old);
     std::fs::rename(bundle, &old).map_err(|_| UpdateError::Install)?;
-    if std::fs::rename(staged, bundle).is_err() {
+    if target != bundle && target.is_dir() {
+        let _ = std::fs::remove_dir_all(staged);
+        let _ = std::fs::remove_dir_all(&old);
+        return Ok(target);
+    }
+    if std::fs::rename(staged, &target).is_err() {
         let _ = std::fs::rename(&old, bundle);
         let _ = std::fs::remove_dir_all(staged);
         return Err(UpdateError::Install);
     }
     let _ = std::fs::remove_dir_all(&old);
-    Ok(())
+    Ok(target)
 }
 
 fn curl_text(url: &str) -> Result<String, UpdateError> {
@@ -560,12 +570,12 @@ impl Drop for TempDir {
 }
 
 /// O que rodar quando a janela fechar: no macOS o `.app` novo; no Windows o
-/// instalador validado e o `.exe` a reabrir depois.
+/// instalador validado (o NSIS reabre o app no fim).
 pub(crate) enum Pending {
     #[cfg(target_os = "macos")]
     Bundle(PathBuf),
     #[cfg(target_os = "windows")]
-    Installer { installer: PathBuf, exe: PathBuf },
+    Installer(PathBuf),
 }
 
 /// App instalado que reabre quando esta janela fechar (Reiniciar).
@@ -590,7 +600,7 @@ pub(crate) fn relaunch_if_armed() {
         #[cfg(target_os = "macos")]
         Pending::Bundle(bundle) => relaunch_bundle(&bundle),
         #[cfg(target_os = "windows")]
-        Pending::Installer { installer, exe } => spawn_install_helper(installer, exe),
+        Pending::Installer(installer) => spawn_install_helper(installer),
     }
 }
 
@@ -611,9 +621,9 @@ fn relaunch_bundle(bundle: &Path) {
 }
 
 /// Helper destacado e invisível (nenhuma piscada de console): espera o PID do
-/// app sair, instala em silêncio e reabre o `.exe` novo.
+/// app sair e instala em silêncio; o instalador reabre o app.
 #[cfg(target_os = "windows")]
-fn spawn_install_helper(installer: PathBuf, exe: PathBuf) {
+fn spawn_install_helper(installer: PathBuf) {
     use std::os::windows::process::CommandExt;
     if !installer
         .file_name()
@@ -622,7 +632,7 @@ fn spawn_install_helper(installer: PathBuf, exe: PathBuf) {
     {
         return; // nome inesperado na pasta de update: não roda
     }
-    let script = powershell_script(std::process::id(), &installer, &exe);
+    let script = powershell_script(std::process::id(), &installer);
     let _ = std::process::Command::new("powershell")
         .args(powershell_args(&script))
         .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
@@ -641,10 +651,10 @@ mod tests {
         let hex = "a".repeat(64);
         let other = "b".repeat(64);
         let sums = format!(
-            "{other}  TsuroPDF-0.5.5-x86_64-pc-windows-msvc-setup.exe\n{hex}  TsuroPDF-0.5.5-aarch64-apple-darwin.dmg\n"
+            "{other}  TsuruPDF-0.5.5-x86_64-pc-windows-msvc-setup.exe\n{hex}  TsuruPDF-0.5.5-aarch64-apple-darwin.dmg\n"
         );
         assert_eq!(
-            expected_sha256(&sums, "TsuroPDF-0.5.5-aarch64-apple-darwin.dmg"),
+            expected_sha256(&sums, "TsuruPDF-0.5.5-aarch64-apple-darwin.dmg"),
             Some(hex.clone())
         );
         assert_eq!(
@@ -666,7 +676,7 @@ mod tests {
             return;
         };
         if cfg!(target_os = "macos") {
-            assert_eq!(source.asset_name, "TsuroPDF-0.5.5-aarch64-apple-darwin.dmg");
+            assert_eq!(source.asset_name, "TsuruPDF-0.5.5-aarch64-apple-darwin.dmg");
         }
         assert_eq!(
             source.asset_url,
@@ -685,17 +695,17 @@ mod tests {
     fn installed_bundle_finds_app_and_refuses_translocation() {
         assert_eq!(
             installed_bundle(Path::new(
-                "/Applications/TsuroPDF.app/Contents/MacOS/TsuroPDF"
+                "/Applications/TsuruPDF.app/Contents/MacOS/TsuruPDF"
             )),
-            Ok(PathBuf::from("/Applications/TsuroPDF.app"))
+            Ok(PathBuf::from("/Applications/TsuruPDF.app"))
         );
         assert_eq!(
-            installed_bundle(Path::new("/Users/x/repo/target/release/TsuroPDF")),
+            installed_bundle(Path::new("/Users/x/repo/target/release/TsuruPDF")),
             Err(UpdateError::NotInstalled)
         );
         assert_eq!(
             installed_bundle(Path::new(
-                "/private/var/folders/ab/AppTranslocation/1234/d/TsuroPDF.app/Contents/MacOS/TsuroPDF"
+                "/private/var/folders/ab/AppTranslocation/1234/d/TsuruPDF.app/Contents/MacOS/TsuruPDF"
             )),
             Err(UpdateError::Translocated)
         );
@@ -712,10 +722,10 @@ mod tests {
     #[cfg(target_os = "windows")]
     #[test]
     fn is_installed_exe_accepts_only_the_per_user_install() {
-        let dir = Path::new(r"C:\Users\x\AppData\Local\Programs\TsuroPDF");
-        assert!(is_installed_exe(&dir.join("TsuroPDF.exe"), dir,));
+        let dir = Path::new(r"C:\Users\x\AppData\Local\Programs\TsuruPDF");
+        assert!(is_installed_exe(&dir.join("TsuruPDF.exe"), dir,));
         assert!(
-            !is_installed_exe(Path::new(r"C:\Users\x\repo\target\debug\TsuroPDF.exe"), dir,),
+            !is_installed_exe(Path::new(r"C:\Users\x\repo\target\debug\TsuruPDF.exe"), dir,),
             "cargo run não conta como instalado"
         );
         assert!(
@@ -724,32 +734,18 @@ mod tests {
         );
         // Mesmo nome em outra pasta: instalador por usuário de outro local.
         assert!(
-            !is_installed_exe(Path::new(r"C:\Program Files\TsuroPDF\TsuroPDF.exe"), dir,),
+            !is_installed_exe(Path::new(r"C:\Program Files\TsuruPDF\TsuruPDF.exe"), dir,),
             "só a pasta por usuário do NSIS vale"
         );
     }
 
     #[cfg(target_os = "windows")]
     #[test]
-    fn installed_exe_path_is_the_nsis_per_user_exe() {
-        let local = std::env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA no Windows");
-        let expected = Path::new(&local).join(r"Programs\TsuroPDF\TsuroPDF.exe");
-        assert_eq!(installed_exe_path(), Some(expected.clone()));
-        let dir = windows_path(&INSTALL_DIR).unwrap();
-        assert!(is_installed_exe(&expected, &dir));
-        assert!(
-            is_installed_exe(Path::new(&expected.to_string_lossy().to_uppercase()), &dir),
-            "maiúsculas não importam no Windows"
-        );
-    }
-
-    #[cfg(target_os = "windows")]
-    #[test]
     fn staged_installer_lives_under_the_update_dir() {
-        let update = Path::new(r"C:\Users\x\AppData\Local\TsuroPDF\update");
+        let update = Path::new(r"C:\Users\x\AppData\Local\TsuruPDF\update");
         assert_eq!(
-            staged_installer(update, "TsuroPDF-9.9.9-x86_64-pc-windows-msvc-setup.exe"),
-            update.join("TsuroPDF-9.9.9-x86_64-pc-windows-msvc-setup.exe")
+            staged_installer(update, "TsuruPDF-9.9.9-x86_64-pc-windows-msvc-setup.exe"),
+            update.join("TsuruPDF-9.9.9-x86_64-pc-windows-msvc-setup.exe")
         );
     }
 
@@ -757,18 +753,18 @@ mod tests {
     #[test]
     fn is_safe_asset_name_refuses_anything_else() {
         assert!(is_safe_asset_name(
-            "TsuroPDF-9.9.9-x86_64-pc-windows-msvc-setup.exe"
+            "TsuruPDF-9.9.9-x86_64-pc-windows-msvc-setup.exe"
         ));
         assert!(
             !is_safe_asset_name("malware.exe"),
             "o helper não roda .exe plantado"
         );
         assert!(
-            !is_safe_asset_name("TsuroPDF-x86_64-pc-windows-msvc-setup.exe"),
+            !is_safe_asset_name("TsuruPDF-x86_64-pc-windows-msvc-setup.exe"),
             "sem versão, não"
         );
         assert!(
-            !is_safe_asset_name("TsuroPDF-9.9.9;calc-x86_64-pc-windows-msvc-setup.exe"),
+            !is_safe_asset_name("TsuruPDF-9.9.9;calc-x86_64-pc-windows-msvc-setup.exe"),
             "caractere estranho no nome"
         );
     }
@@ -777,16 +773,16 @@ mod tests {
     fn prune_installers_drops_applied_and_older_keeps_newer_and_foreign() {
         let dir = std::env::temp_dir().join(format!("tsuro-prune-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("TsuroPDF-0.1.0-x86_64-pc-windows-msvc-setup.exe"))
+        std::fs::create_dir_all(dir.join("TsuruPDF-0.1.0-x86_64-pc-windows-msvc-setup.exe"))
             .unwrap();
-        let installer = |v: &str| format!("TsuroPDF-{v}-x86_64-pc-windows-msvc-setup.exe");
+        let installer = |v: &str| format!("TsuruPDF-{v}-x86_64-pc-windows-msvc-setup.exe");
         let files = [
             installer("0.5.5"),
             installer("0.4.0"),
             installer("0.10.0"),
             installer("0.5.5-rc1"),
             "malware.exe".to_string(),
-            "TsuroPDF-0.4.0-x86_64-pc-windows-msvc-setup.exe.part".to_string(),
+            "TsuruPDF-0.4.0-x86_64-pc-windows-msvc-setup.exe.part".to_string(),
         ];
         for name in &files {
             std::fs::write(dir.join(name), b"x").unwrap();
@@ -805,7 +801,7 @@ mod tests {
             [
                 installer("0.1.0"),
                 installer("0.10.0"),
-                "TsuroPDF-0.4.0-x86_64-pc-windows-msvc-setup.exe.part".to_string(),
+                "TsuruPDF-0.4.0-x86_64-pc-windows-msvc-setup.exe.part".to_string(),
                 installer("0.5.5-rc1"),
                 "malware.exe".to_string(),
             ],
@@ -823,25 +819,25 @@ mod tests {
 
     #[cfg(target_os = "windows")]
     #[test]
-    fn powershell_script_waits_installs_and_reopens() {
+    fn powershell_script_waits_and_installs_without_relaunching() {
         let script = powershell_script(
             4242,
             Path::new(
-                r"C:\Users\x\AppData\Local\TsuroPDF\update\TsuroPDF-9.9.9-x86_64-pc-windows-msvc-setup.exe",
+                r"C:\Users\x\AppData\Local\TsuruPDF\update\TsuruPDF-9.9.9-x86_64-pc-windows-msvc-setup.exe",
             ),
-            Path::new(r"C:\Users\x\AppData\Local\Programs\TsuroPDF\TsuroPDF.exe"),
         );
         assert!(script.contains("Wait-Process -Id 4242"), "{script}");
         assert!(script.contains("-ArgumentList '/S'"), "{script}");
         assert!(
             script.contains(
-                r"-FilePath 'C:\Users\x\AppData\Local\TsuroPDF\update\TsuroPDF-9.9.9-x86_64-pc-windows-msvc-setup.exe'"
+                r"-FilePath 'C:\Users\x\AppData\Local\TsuruPDF\update\TsuruPDF-9.9.9-x86_64-pc-windows-msvc-setup.exe'"
             ),
             "instalador entre aspas simples"
         );
-        assert!(
-            script.contains(r"-FilePath 'C:\Users\x\AppData\Local\Programs\TsuroPDF\TsuroPDF.exe'"),
-            "reabre o .exe instalado"
+        assert_eq!(
+            script.matches("Start-Process").count(),
+            1,
+            "quem reabre o app é o NSIS; um segundo Start-Process abriria dois: {script}"
         );
     }
 
@@ -869,7 +865,7 @@ mod tests {
             // detach leftovers under /Volumes before creating the fixture.
             if let Ok(entries) = std::fs::read_dir("/Volumes") {
                 for entry in entries.flatten() {
-                    if entry.file_name().to_string_lossy().starts_with("TsuroPDF") {
+                    if entry.file_name().to_string_lossy().starts_with("TsuruPDF") {
                         let _ = std::process::Command::new("hdiutil")
                             .args(["detach", "-force"])
                             .arg(entry.path())
@@ -884,7 +880,7 @@ mod tests {
             let _ = std::fs::remove_dir_all(&root);
             let stage = root.join("stage");
             fake_app(&stage.join(APP_NAME), version, "nova");
-            let name = format!("TsuroPDF-{version}-aarch64-apple-darwin.dmg");
+            let name = format!("TsuruPDF-{version}-aarch64-apple-darwin.dmg");
             let dmg = root.join(&name);
             // hdiutil can transiently fail while other images attach/detach;
             // retry before giving up so the suite does not go red for free.
@@ -894,7 +890,7 @@ mod tests {
                     .args([
                         "create",
                         "-volname",
-                        "TsuroPDF",
+                        "TsuruPDF",
                         "-format",
                         "UDZO",
                         "-srcfolder",
@@ -943,12 +939,12 @@ mod tests {
             ),
         )
         .unwrap();
-        std::fs::write(app.join("Contents/MacOS/TsuroPDF"), marker).unwrap();
+        std::fs::write(app.join("Contents/MacOS/TsuruPDF"), marker).unwrap();
     }
 
     #[cfg(target_os = "macos")]
     fn installed_marker(bundle: &Path) -> String {
-        std::fs::read_to_string(bundle.join("Contents/MacOS/TsuroPDF")).unwrap()
+        std::fs::read_to_string(bundle.join("Contents/MacOS/TsuruPDF")).unwrap()
     }
 
     #[cfg(target_os = "macos")]
@@ -958,8 +954,10 @@ mod tests {
         let bundle = release.root.join("Applications").join(APP_NAME);
         fake_app(&bundle, "0.5.0", "antiga");
 
-        install_from(&release.source, "v9.9.9", &bundle).expect("instala a release");
+        let installed =
+            install_from(&release.source, "v9.9.9", &bundle).expect("instala a release");
 
+        assert_eq!(installed, bundle);
         assert_eq!(installed_marker(&bundle), "nova");
         let plist = std::fs::read_to_string(bundle.join("Contents/Info.plist")).unwrap();
         assert_eq!(plist_version(&plist), Some("9.9.9"));
@@ -972,6 +970,56 @@ mod tests {
             vec![std::ffi::OsString::from(APP_NAME)],
             "sem .update/.old"
         );
+    }
+
+    /// Instalação atualizada pelo updater do 0.8.x: o bundle em execução ainda
+    /// se chama `TsuroPDF.app`. O update instala `TsuruPDF.app` e apaga o
+    /// antigo, senão os dois apps ficam lado a lado.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn install_from_renames_an_old_named_bundle() {
+        let release = FakeRelease::new("9.9.9", false);
+        let dir = release.root.join("Applications");
+        let old = dir.join("TsuroPDF.app");
+        fake_app(&old, "0.8.6", "antiga");
+
+        let installed = install_from(&release.source, "v9.9.9", &old).expect("instala a release");
+
+        let target = dir.join(APP_NAME);
+        assert_eq!(installed, target);
+        assert!(!old.exists(), "o TsuroPDF.app antigo não fica órfão");
+        assert_eq!(installed_marker(&target), "nova");
+        let plist = std::fs::read_to_string(target.join("Contents/Info.plist")).unwrap();
+        assert_eq!(plist_version(&plist), Some("9.9.9"));
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(leftovers, vec![std::ffi::OsString::from(APP_NAME)]);
+    }
+
+    /// Os dois apps já instalados (o DMG novo foi arrastado por cima): o
+    /// `TsuruPDF.app` existente fica, e o antigo sai.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn install_from_keeps_an_existing_new_named_bundle() {
+        let release = FakeRelease::new("9.9.9", false);
+        let dir = release.root.join("Applications");
+        let old = dir.join("TsuroPDF.app");
+        fake_app(&old, "0.8.6", "antiga");
+        let target = dir.join(APP_NAME);
+        fake_app(&target, "9.9.9", "já instalada");
+
+        let installed = install_from(&release.source, "v9.9.9", &old).expect("instala a release");
+
+        assert_eq!(installed, target);
+        assert!(!old.exists());
+        assert_eq!(installed_marker(&target), "já instalada");
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(leftovers, vec![std::ffi::OsString::from(APP_NAME)]);
     }
 
     #[cfg(target_os = "macos")]

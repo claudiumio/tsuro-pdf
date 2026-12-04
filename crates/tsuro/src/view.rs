@@ -2366,7 +2366,7 @@ fn save_warning_layer(t: Tokens) -> Element<'static, Message> {
     stack![mouse_area(dim).on_press(Message::SaveCopyCancelled), card,].into()
 }
 
-/// Sobre (Ajuda → Sobre o Tsuro PDF): nome, versão e missão — mesmo padrão
+/// Sobre (Ajuda → Sobre o TsuruPDF): nome, versão e missão — mesmo padrão
 /// do aviso de assinado (fundo fecha, cartão engole o clique).
 fn about_layer(t: Tokens) -> Element<'static, Message> {
     let dim = container(Space::with_width(Length::Fill))
@@ -2386,7 +2386,7 @@ fn about_layer(t: Tokens) -> Element<'static, Message> {
 
 fn about_card(t: Tokens) -> Element<'static, Message> {
     let mut body = column![
-        text("Tsuro PDF").size(16).color(t.ink),
+        text("TsuruPDF").size(16).color(t.ink),
         text(format!(
             "{} {}",
             t.lang.pick("Versão", "Version"),
@@ -2409,8 +2409,8 @@ fn about_card(t: Tokens) -> Element<'static, Message> {
     if cfg!(target_os = "macos") {
         body = body.push(
             text(t.lang.pick(
-                "Leitor padrão: Finder › Obter Informações › Abrir com › TsuroPDF › Alterar tudo.",
-                "Default reader: Finder › Get Info › Open With › TsuroPDF › Change All.",
+                "Leitor padrão: Finder › Obter Informações › Abrir com › TsuruPDF › Alterar tudo.",
+                "Default reader: Finder › Get Info › Open With › TsuruPDF › Change All.",
             ))
             .size(12)
             .color(t.muted),
@@ -3949,7 +3949,7 @@ fn open_bar(tabs_open: bool, t: Tokens) -> Element<'static, Message> {
             row![
                 container(
                     image(image::Handle::from_bytes(
-                        &include_bytes!("../../../public/tsuro-horizontal-pdf.png")[..],
+                        &include_bytes!("../../../public/tsuru-horizontal-pdf.png")[..],
                     ))
                     .width(Length::Fixed(120.0)),
                 )

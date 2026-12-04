@@ -4,13 +4,13 @@ export const REPO = "claudiumio/tsuro-pdf";
 export const CLONE_URL = "https://github.com/claudiumio/tsuro-pdf.git";
 export const TRACKING_ISSUE = "https://github.com/claudiumio/tsuro-pdf/issues/5";
 export const API_BASE = `https://api.github.com/repos/${REPO}`;
-export const MAC_APP_DEST = "/Applications/TsuroPDF.app";
+export const MAC_APP_DEST = "/Applications/TsuruPDF.app";
 
 /** Chave do NSIS CurrentUser: `scripts/windows/tsuro.nsi` grava `DisplayVersion` aqui. */
 export const WIN_UNINSTALL_ROOT = String.raw`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall`;
-export const WIN_UNINSTALL_KEY = `${WIN_UNINSTALL_ROOT}\\TsuroPDF`;
+export const WIN_UNINSTALL_KEY = `${WIN_UNINSTALL_ROOT}\\TsuruPDF`;
 
-/** Nomes: `TsuroPDF-{versão}-aarch64-apple-darwin.dmg` / `TsuroPDF-{versão}-x86_64-pc-windows-msvc-setup.exe`. */
+/** Nomes: `TsuruPDF-{versão}-aarch64-apple-darwin.dmg` / `TsuruPDF-{versão}-x86_64-pc-windows-msvc-setup.exe`. */
 export const TRIPLE_MAC = "aarch64-apple-darwin";
 export const TRIPLE_WIN = "x86_64-pc-windows-msvc";
 
@@ -160,9 +160,13 @@ export function isTranslocated(path: string): boolean {
 
 export function selectAsset(release: GhRelease, triple: Triple): GhAsset | undefined {
   const ext = triple === TRIPLE_MAC ? ".dmg" : ".exe";
-  return release.assets.find(
+  const matches = release.assets.filter(
     (asset) => asset.name.includes(triple) && asset.name.toLowerCase().endsWith(ext),
   );
+  // A ponte do rename publica o nome antigo (`TsuroPDF-…`) ao lado do novo, e o
+  // upload segue a ordem do glob: o antigo vem primeiro. Este instalador é a
+  // versão nova, então prefere o nome novo; só cai no antigo se não houver.
+  return matches.find((asset) => asset.name.startsWith("TsuruPDF-")) ?? matches[0];
 }
 
 export function checksumSidecar(release: GhRelease, assetName: string): GhAsset | undefined {
@@ -220,7 +224,7 @@ export function planFromRelease(
     host.os === "macos"
       ? [
           "hdiutil attach -nobrowse -readonly <dmg>",
-          `ditto <TsuroPDF.app> ${MAC_APP_DEST}`,
+          `ditto <TsuruPDF.app> ${MAC_APP_DEST}`,
           "hdiutil detach <mount>",
         ]
       : [

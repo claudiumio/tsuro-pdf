@@ -52,12 +52,12 @@ describe("release JSON → plano", () => {
     const result = planFromRelease(load("latest-macos.json"), mac);
     expect("plan" in result).toBe(true);
     if (!("plan" in result)) return;
-    expect(result.plan.assetName).toBe("TsuroPDF-0.2.0-aarch64-apple-darwin.dmg");
-    expect(result.plan.url).toContain("v0.2.0/TsuroPDF-0.2.0-aarch64-apple-darwin.dmg");
+    expect(result.plan.assetName).toBe("TsuruPDF-0.2.0-aarch64-apple-darwin.dmg");
+    expect(result.plan.url).toContain("v0.2.0/TsuruPDF-0.2.0-aarch64-apple-darwin.dmg");
     expect(result.plan.digest).toBe("a".repeat(64));
     expect(result.plan.steps).toEqual([
       "hdiutil attach -nobrowse -readonly <dmg>",
-      "ditto <TsuroPDF.app> /Applications/TsuroPDF.app",
+      "ditto <TsuruPDF.app> /Applications/TsuruPDF.app",
       "hdiutil detach <mount>",
     ]);
   });
@@ -66,7 +66,7 @@ describe("release JSON → plano", () => {
     const result = planFromRelease(load("latest-macos.json"), win);
     expect("plan" in result).toBe(true);
     if (!("plan" in result)) return;
-    expect(result.plan.assetName).toBe("TsuroPDF-0.2.0-x86_64-pc-windows-msvc-setup.exe");
+    expect(result.plan.assetName).toBe("TsuruPDF-0.2.0-x86_64-pc-windows-msvc-setup.exe");
     expect(result.plan.steps).toEqual(["<setup.exe> /S"]);
   });
 
@@ -98,6 +98,54 @@ describe("release JSON → plano", () => {
     const release = load("latest-macos.json")!;
     expect(selectAsset(release, "aarch64-apple-darwin")?.name).toContain("aarch64-apple-darwin");
   });
+
+  test("instalador escolhe o nome novo mesmo com o antigo na frente", () => {
+    const release = load("tag-v0.9.0-rename-bridge.json")!;
+    // O upload segue a ordem do glob (`TsuroPDF-` antes de `TsuruPDF-`): o
+    // instalador é a versão nova e não pode pegar o DMG de nome antigo.
+    const oldFirst = { ...release, assets: [...release.assets].reverse() };
+    expect(selectAsset(oldFirst, "aarch64-apple-darwin")?.name).toBe(
+      "TsuruPDF-0.9.0-aarch64-apple-darwin.dmg",
+    );
+    expect(selectAsset(oldFirst, "x86_64-pc-windows-msvc")?.name).toBe(
+      "TsuruPDF-0.9.0-x86_64-pc-windows-msvc-setup.exe",
+    );
+  });
+
+  test("instalação 0.8.x encontra o asset com o nome antigo na 0.9.0", () => {
+    const release = load("tag-v0.9.0-rename-bridge.json")!;
+    // O nome do asset é o que está compilado no updater de cada versão: o 0.8.x
+    // pede o nome antigo, e o SHA256SUMS (aqui, o `digest` de cada asset) tem de
+    // trazer a linha com esse nome, senão a ponte morre no checksum.
+    for (const [triple, old, sum] of [
+      ["aarch64-apple-darwin", "TsuroPDF-0.9.0-aarch64-apple-darwin.dmg", "a".repeat(64)],
+      [
+        "x86_64-pc-windows-msvc",
+        "TsuroPDF-0.9.0-x86_64-pc-windows-msvc-setup.exe",
+        "b".repeat(64),
+      ],
+    ] as const) {
+      const asset = release.assets.find((candidate) => candidate.name === old);
+      expect(asset?.browser_download_url).toBe(
+        `https://github.com/claudiumio/tsuro-pdf/releases/download/v0.9.0/${old}`,
+      );
+      expect(parseSha256File(`${sum}  ${old}\n`, old)).toBe(sum);
+      expect(new URL(asset!.browser_download_url).pathname.split("/").pop()).toBe(old);
+      // O triple continua no nome: é assim que o updater escolhe o asset.
+      expect(old).toContain(triple);
+    }
+
+    // O instalador provisório é a versão nova: segue baixando o nome novo.
+    for (const host of [mac, win]) {
+      const result = planFromRelease(release, host);
+      if (!("plan" in result)) throw new Error("a 0.9.0 ficou sem plano de instalação");
+      expect(result.plan.assetName).toBe(
+        host.os === "macos"
+          ? "TsuruPDF-0.9.0-aarch64-apple-darwin.dmg"
+          : "TsuruPDF-0.9.0-x86_64-pc-windows-msvc-setup.exe",
+      );
+    }
+  });
 });
 
 describe("semver e checksum", () => {
@@ -111,7 +159,7 @@ describe("semver e checksum", () => {
 
   test("digest GitHub e ficheiro SHA256", () => {
     expect(parseDigest("sha256:" + "ab".repeat(32))).toBe("ab".repeat(32));
-    const name = "TsuroPDF-aarch64-apple-darwin.dmg";
+    const name = "TsuruPDF-aarch64-apple-darwin.dmg";
     expect(parseSha256File(`${"cd".repeat(32)}  ${name}\n`, name)).toBe("cd".repeat(32));
     expect(parseSha256File(`SHA256 (${name}) = ${"ef".repeat(32)}\n`, name)).toBe("ef".repeat(32));
   });
@@ -127,10 +175,10 @@ describe("semver e checksum", () => {
 describe("registro do Windows", () => {
   const regOut = [
     "",
-    String.raw`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuroPDF`,
-    "    DisplayName    REG_SZ    TsuroPDF",
+    String.raw`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuruPDF`,
+    "    DisplayName    REG_SZ    TsuruPDF",
     "    DisplayVersion    REG_SZ    0.6.0",
-    "    Publisher    REG_SZ    TsuroPDF",
+    "    Publisher    REG_SZ    TsuruPDF",
     "",
   ].join("\r\n");
 
@@ -139,7 +187,7 @@ describe("registro do Windows", () => {
   });
 
   test("aceita REG_EXPAND_SZ e não confunde DisplayName", () => {
-    expect(versionFromRegQuery("    DisplayName    REG_SZ    TsuroPDF\r\n")).toBeNull();
+    expect(versionFromRegQuery("    DisplayName    REG_SZ    TsuruPDF\r\n")).toBeNull();
     expect(versionFromRegQuery("    DisplayVersion    REG_EXPAND_SZ    1.2.3\r\n")).toBe("1.2.3");
   });
 
@@ -169,7 +217,7 @@ describe("Info.plist e translocação", () => {
   });
 
   test("recusa caminho translocado", () => {
-    expect(isTranslocated("/private/var/folders/xx/AppTranslocation/ABC/d/TsuroPDF.app")).toBe(true);
-    expect(isTranslocated("/Volumes/TsuroPDF/TsuroPDF.app")).toBe(false);
+    expect(isTranslocated("/private/var/folders/xx/AppTranslocation/ABC/d/TsuruPDF.app")).toBe(true);
+    expect(isTranslocated("/Volumes/TsuruPDF/TsuruPDF.app")).toBe(false);
   });
 });
