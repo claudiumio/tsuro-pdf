@@ -77,9 +77,12 @@ impl Search {
         let mut hits = Vec::new();
         let mut stopped = false;
         for layer in pages.iter().flatten() {
-            hits.extend(find_hits(query, layer));
-            if hits.len() > cap {
-                hits.truncate(cap);
+            // Teto restante desde a varredura: a página para de produzir no
+            // limite em vez de materializar todos os hits para o truncate.
+            let remaining = cap.saturating_sub(hits.len());
+            let (page_hits, more) = find_hits_capped(query, layer, remaining);
+            hits.extend(page_hits);
+            if more {
                 stopped = true;
                 break;
             }
@@ -89,8 +92,7 @@ impl Search {
             query: query.to_string(),
             hits,
             current: None,
-            // `usize::MAX` nunca corta; o laço só para nele com hits infinitos.
-            truncated: stopped && cap != usize::MAX,
+            truncated: stopped,
         }
     }
 
@@ -166,18 +168,22 @@ fn lower_plain_map(plain: &str) -> Vec<LowerChar> {
     mapped
 }
 
-fn case_insensitive_byte_ranges(plain: &str, needle: &str) -> Vec<(usize, usize)> {
+fn case_insensitive_byte_ranges(
+    plain: &str,
+    needle: &str,
+    cap: usize,
+) -> (Vec<(usize, usize)>, bool) {
     let needle_nfc: String = needle.chars().nfc().collect();
     let needle_chars: Vec<char> = needle_nfc
         .chars()
         .flat_map(|ch| ch.to_lowercase())
         .collect();
     if needle_chars.is_empty() {
-        return Vec::new();
+        return (Vec::new(), false);
     }
     let mapped = lower_plain_map(plain);
     if mapped.len() < needle_chars.len() {
-        return Vec::new();
+        return (Vec::new(), false);
     }
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -187,6 +193,9 @@ fn case_insensitive_byte_ranges(plain: &str, needle: &str) -> Vec<(usize, usize)
             .zip(&needle_chars)
             .all(|(entry, &nc)| entry.lower == nc)
         {
+            if out.len() == cap {
+                return (out, true);
+            }
             let start = mapped[i].byte_start;
             let end = mapped[i + needle_chars.len() - 1].byte_end;
             out.push((start, end));
@@ -195,11 +204,17 @@ fn case_insensitive_byte_ranges(plain: &str, needle: &str) -> Vec<(usize, usize)
             i += 1;
         }
     }
-    out
+    (out, false)
 }
 
 fn find_hits(query: &str, layer: &TextLayer) -> Vec<Hit> {
-    let ranges = case_insensitive_byte_ranges(&layer.plain, query);
+    find_hits_capped(query, layer, usize::MAX).0
+}
+
+/// Como `find_hits`, mas para em `cap` hits; o `bool` diz se a página tinha
+/// mais. O teto vale desde a varredura: nenhum range além dele é materializado.
+fn find_hits_capped(query: &str, layer: &TextLayer, cap: usize) -> (Vec<Hit>, bool) {
+    let (ranges, more) = case_insensitive_byte_ranges(&layer.plain, query, cap);
     let mut hits = Vec::with_capacity(ranges.len());
     let mut glyph_idx = 0usize;
     let mut byte_cursor = 0usize;
@@ -212,7 +227,7 @@ fn find_hits(query: &str, layer: &TextLayer) -> Vec<Hit> {
             quad,
         });
     }
-    hits
+    (hits, more)
 }
 
 pub(crate) fn quads_for_range_monotonic(
@@ -515,6 +530,22 @@ mod tests {
         let single = Search::derive("a", &[Some(hits_layer(0, MAX_SEARCH_HITS))]);
         assert_eq!(single.hits().len(), MAX_SEARCH_HITS);
         assert!(!single.truncated());
+    }
+
+    #[test]
+    fn find_hits_stops_collecting_at_the_cap() {
+        let layer = hits_layer(0, 100);
+        // A prova é o tamanho do que voltou: os ranges são extraídos um a um
+        // e a varredura para no teto, sem materializar o resto da página.
+        let (hits, more) = find_hits_capped("a", &layer, 10);
+        assert_eq!(hits.len(), 10);
+        assert!(more, "há hit além do teto");
+        let (exact, more) = find_hits_capped("a", &layer, 100);
+        assert_eq!(exact.len(), 100);
+        assert!(!more, "teto exato não é truncamento");
+        let (none, more) = find_hits_capped("a", &layer, 0);
+        assert!(none.is_empty());
+        assert!(more, "teto zero ainda enxerga que há hit");
     }
 
     #[test]
