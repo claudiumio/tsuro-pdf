@@ -165,6 +165,20 @@ fn bench_search(name: &str, layers: &[crate::page::TextLayer]) {
     );
 }
 
+/// Cauda do CSV de render: o que foi medido e quantas tentativas falharam.
+/// Sem nenhuma escala bem-sucedida, `pixels=` sai vazio e `failures=` diz por quê.
+fn render_extra(dims: &str, last_bytes: usize, mean_ms: f64, failed: usize) -> String {
+    let mbps = if mean_ms > 0.0 {
+        (last_bytes as f64 / 1_048_576.0) / (mean_ms / 1e3)
+    } else {
+        0.0
+    };
+    format!(
+        "pixels={dims} rgba_mib={:.1} mib_per_s={mbps:.1} failures={failed}",
+        last_bytes as f64 / 1_048_576.0
+    )
+}
+
 fn bench_render(name: &str, engine: &PdfiumEngine) {
     let total = engine.page_count();
     let picks = [0, total / 2, total.saturating_sub(1)];
@@ -192,19 +206,11 @@ fn bench_render(name: &str, engine: &PdfiumEngine) {
             }
         }
         let s = stats(&samples);
-        let mbps = if s.mean > 0.0 {
-            (last_bytes as f64 / 1_048_576.0) / (s.mean / 1e3)
-        } else {
-            0.0
-        };
         line_extra(
             name,
             &format!("render_{scale_factor}x"),
             s,
-            &format!(
-                "pixels={dims} rgba_mib={:.1} mib_per_s={mbps:.1} failures={failed}",
-                last_bytes as f64 / 1_048_576.0
-            ),
+            &render_extra(&dims, last_bytes, s.mean, failed),
         );
     }
 }
@@ -338,4 +344,16 @@ fn stats_of_empty_sample_reports_zero() {
     let s = stats(&[]);
     assert_eq!(s.n, 0);
     assert_eq!(s.max, 0.0);
+}
+
+#[test]
+fn render_line_names_the_failures_it_saw() {
+    assert_eq!(
+        render_extra("1280x720", 1_048_576, 1_000.0, 0),
+        "pixels=1280x720 rgba_mib=1.0 mib_per_s=1.0 failures=0"
+    );
+    assert_eq!(
+        render_extra("", 0, 0.0, 3),
+        "pixels= rgba_mib=0.0 mib_per_s=0.0 failures=3"
+    );
 }
