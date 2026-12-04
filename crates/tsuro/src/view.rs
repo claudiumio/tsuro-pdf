@@ -6419,6 +6419,26 @@ mod tests {
             search_count_text(&capped, true, Lang::Pt).as_deref(),
             Some("1 de 2000+…")
         );
+        let exact_plain = "a ".repeat(crate::search::MAX_SEARCH_HITS);
+        let exact_layer = TextLayer {
+            page: PageNo::first(),
+            glyphs: vec![Glyph::new(
+                &exact_plain,
+                Quad::from_rect(0.0, 0.0, 10.0, 10.0),
+            )],
+            plain: exact_plain,
+        };
+        let mut exact = Search::derive("a", &[Some(exact_layer)]);
+        assert_eq!(
+            search_count_text(&exact, false, Lang::Pt).as_deref(),
+            Some("2000"),
+            "teto exato não anuncia `+`"
+        );
+        exact.step(1);
+        assert_eq!(
+            search_count_text(&exact, false, Lang::Pt).as_deref(),
+            Some("1 de 2000")
+        );
     }
 
     /// Inventário das dicas: cada uma pendura o alvo no `ui::tooltip`, e nenhum

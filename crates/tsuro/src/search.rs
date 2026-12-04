@@ -78,7 +78,7 @@ impl Search {
         let mut stopped = false;
         for layer in pages.iter().flatten() {
             hits.extend(find_hits(query, layer));
-            if hits.len() >= cap {
+            if hits.len() > cap {
                 hits.truncate(cap);
                 stopped = true;
                 break;
@@ -499,6 +499,22 @@ mod tests {
         let none = Search::derive("zzz", &[Some(hits_layer(0, 3))]);
         assert!(none.hits().is_empty());
         assert!(!none.truncated());
+    }
+
+    #[test]
+    fn derive_exact_cap_is_not_truncated() {
+        // Teto exato não é truncamento: nada foi descartado. Com `>=` o `+`
+        // do contador aparecia mesmo sem hit de fora.
+        let spread: Vec<_> = (0..2)
+            .map(|index| Some(hits_layer(index, MAX_SEARCH_HITS / 2)))
+            .collect();
+        let search = Search::derive("a", &spread);
+        assert_eq!(search.hits().len(), MAX_SEARCH_HITS);
+        assert!(!search.truncated());
+
+        let single = Search::derive("a", &[Some(hits_layer(0, MAX_SEARCH_HITS))]);
+        assert_eq!(single.hits().len(), MAX_SEARCH_HITS);
+        assert!(!single.truncated());
     }
 
     #[test]
