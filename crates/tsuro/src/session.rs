@@ -2452,8 +2452,9 @@ pub enum Signatures {
         reason: String,
         /// Os bytes carregam `/ByteRange`, o marcador que os produtores comuns
         /// deixam em claro na assinatura: a cópia marcada pode invalidá-la, e o
-        /// aviso vale. `/ObjStm` foi recusado como gatilho porque quase todo PDF
-        /// moderno o tem, e o aviso afirmaria uma assinatura que talvez não exista.
+        /// aviso vale. `/ObjStm` não é gatilho do aviso porque quase todo PDF
+        /// moderno o tem, e o aviso afirmaria uma assinatura que talvez não
+        /// exista; ele é gatilho só do parse completo (`may_have_signatures`).
         /// Não cobre o arquivo assinado com dicionário em object stream e xref
         /// quebrado, que salva cópia sem aviso.
         maybe_signed: bool,
@@ -2471,13 +2472,12 @@ impl Signatures {
 
 /// Marcadores baratos de assinatura no arquivo bruto. `/ByteRange` é o
 /// marcador que `Signatures::unreadable` já usa; `/AcroForm` e `/Sig`
-/// cobrem formulários e dicionários de assinatura. Falso positivo só
-/// custa o parse completo. Falso negativo: assinatura com dicionário e
-/// `/AcroForm` dentro de object stream comprimido não é vista aqui,
-/// embora o lopdf a encontre ao descomprimir, e o painel dirá que não há
-/// assinatura.
+/// cobrem formulários e dicionários de assinatura. `/ObjStm` manda para o
+/// parse completo todo PDF com object stream: é onde uma assinatura pode
+/// estar comprimida, e o painel não pode afirmar que não há assinatura
+/// sem descomprimir. Falso positivo só custa o parse completo.
 fn may_have_signatures(bytes: &[u8]) -> bool {
-    const MARKERS: [&[u8]; 3] = [b"/ByteRange", b"/AcroForm", b"/Sig"];
+    const MARKERS: [&[u8]; 4] = [b"/ByteRange", b"/AcroForm", b"/Sig", b"/ObjStm"];
     let mut rest = bytes;
     while let Some(slash) = rest.iter().position(|&byte| byte == b'/') {
         rest = &rest[slash..];
@@ -9712,6 +9712,35 @@ mod tests {
         match &ready.signatures {
             Signatures::Read(analysis) => assert!(analysis.signatures.is_empty()),
             other => panic!("esperava assinaturas lidas, veio {other:?}"),
+        }
+    }
+
+    #[test]
+    fn objstm_marker_takes_the_full_parse_without_signature_markers() {
+        let Some(mut bytes) = broken_xref_bytes() else {
+            return;
+        };
+        assert!(analyze_pdf(&bytes).is_err());
+        assert!(!may_have_signatures(&bytes));
+        // `/ObjStm` sozinho manda para o parse completo: é o custo aceito
+        // para não afirmar "nenhuma assinatura" sobre object stream.
+        bytes.extend_from_slice(b"\n% /ObjStm\n");
+        assert!(may_have_signatures(&bytes));
+        let path =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../public/samples/guia-folio.pdf");
+        let ready = match Document::from_bytes(OpenSource::Path(path), Arc::<[u8]>::from(bytes)) {
+            Ok(ready) => ready,
+            // Só o motor depende da libpdfium; sem ela o resto não roda.
+            Err(OpenError::Engine(err)) if err.contains("Pdfium") => return,
+            Err(err) => panic!("o documento não abriu: {}", err.message(Lang::Pt)),
+        };
+        assert!(ready.pages.total > 0);
+        match &ready.signatures {
+            Signatures::Unreadable {
+                reason,
+                maybe_signed: false,
+            } => assert!(!reason.is_empty()),
+            other => panic!("esperava assinaturas não lidas, veio {other:?}"),
         }
     }
     use crate::page::Glyph;
@@ -17487,6 +17516,7 @@ mod tests {
         assert!(may_have_signatures(b"%PDF-1.7 /ByteRange [0 120 900 100]"));
         assert!(may_have_signatures(b"%PDF-1.7 /AcroForm << /Fields [] >>"));
         assert!(may_have_signatures(b"%PDF-1.7 << /Type /Sig >>"));
+        assert!(may_have_signatures(b"%PDF-1.7 /ObjStm 3 0 R"));
     }
 
     #[test]
