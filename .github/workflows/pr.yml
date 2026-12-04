@@ -43,11 +43,14 @@ jobs:
         shell: bash
         run: |
           choco install nsis -y --no-progress
+          # O choco não atualiza o PATH deste processo: chama pelo caminho.
+          MAKENSIS="/c/Program Files (x86)/NSIS/makensis.exe"
+          test -x "$MAKENSIS"
           mkdir -p dist/nsis-check
           printf 'x' > dist/nsis-check/TsuruPDF.exe
           printf 'x' > dist/nsis-check/pdfium.dll
           cp scripts/windows/TsuruPDF.ico LICENSE dist/nsis-check/
-          makensis /NOCD /DVERSION=0.0.0 /DSRC=dist/nsis-check \
+          "$MAKENSIS" /NOCD /DVERSION=0.0.0 /DSRC=dist/nsis-check \
             /DOUT=dist/nsis-check/setup.exe scripts/windows/tsuro.nsi
       - name: Pdfium
         shell: bash
