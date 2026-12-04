@@ -19,7 +19,7 @@ fn main() -> iced::Result {
 
 #[cfg(not(target_os = "macos"))]
 fn run(session: Session) -> iced::Result {
-    iced::application("TsuroPDF", Session::update, Session::view)
+    iced::application("TsuruPDF", Session::update, Session::view)
         .subscription(Session::subscription)
         .default_font(tsuro::font::INTER)
         .exit_on_close_request(false)
@@ -36,7 +36,7 @@ fn run(session: Session) -> iced::Result {
     let (bridge, events) = Bridge::install(main_thread);
     let (session, task) = boot(session);
     let menu = crate::macos_menu::install(main_thread, session.lang());
-    let result = iced::application("TsuroPDF", Desktop::update, Desktop::view)
+    let result = iced::application("TsuruPDF", Desktop::update, Desktop::view)
         .subscription(Desktop::subscription)
         .default_font(tsuro::font::INTER)
         .window(iced::window::Settings {

@@ -136,7 +136,10 @@ pub(crate) fn recovery_dir() -> PathBuf {
             return dir;
         }
     }
-    default_dir()
+    let dir = default_dir();
+    #[cfg(not(test))]
+    crate::legacy::adopt_dir(&dir);
+    dir
 }
 
 #[cfg(test)]
@@ -148,19 +151,19 @@ fn default_dir() -> PathBuf {
 fn default_dir() -> PathBuf {
     if cfg!(target_os = "macos") {
         if let Some(home) = std::env::var_os("HOME") {
-            return PathBuf::from(home).join("Library/Application Support/Tsuro/recovery");
+            return PathBuf::from(home).join("Library/Application Support/Tsuru/recovery");
         }
     }
     if cfg!(target_os = "windows") {
         if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-            return PathBuf::from(local).join("TsuroPDF").join("recovery");
+            return PathBuf::from(local).join("TsuruPDF").join("recovery");
         }
     }
     if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
-        return PathBuf::from(xdg).join("tsuro/recovery");
+        return PathBuf::from(xdg).join("tsuru/recovery");
     }
     if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
-        return PathBuf::from(home).join(".local/share/tsuro/recovery");
+        return PathBuf::from(home).join(".local/share/tsuru/recovery");
     }
     std::env::temp_dir().join("tsuro-recovery")
 }

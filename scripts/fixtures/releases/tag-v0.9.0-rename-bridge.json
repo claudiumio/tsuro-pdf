@@ -1,0 +1,25 @@
+{
+  "tag_name": "v0.9.0",
+  "assets": [
+    {
+      "name": "TsuruPDF-0.9.0-aarch64-apple-darwin.dmg",
+      "browser_download_url": "https://github.com/claudiumio/tsuro-pdf/releases/download/v0.9.0/TsuruPDF-0.9.0-aarch64-apple-darwin.dmg",
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "TsuroPDF-0.9.0-aarch64-apple-darwin.dmg",
+      "browser_download_url": "https://github.com/claudiumio/tsuro-pdf/releases/download/v0.9.0/TsuroPDF-0.9.0-aarch64-apple-darwin.dmg",
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "TsuruPDF-0.9.0-x86_64-pc-windows-msvc-setup.exe",
+      "browser_download_url": "https://github.com/claudiumio/tsuro-pdf/releases/download/v0.9.0/TsuruPDF-0.9.0-x86_64-pc-windows-msvc-setup.exe",
+      "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "name": "TsuroPDF-0.9.0-x86_64-pc-windows-msvc-setup.exe",
+      "browser_download_url": "https://github.com/claudiumio/tsuro-pdf/releases/download/v0.9.0/TsuroPDF-0.9.0-x86_64-pc-windows-msvc-setup.exe",
+      "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ]
+}

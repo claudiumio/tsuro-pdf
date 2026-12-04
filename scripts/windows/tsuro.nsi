@@ -1,8 +1,8 @@
 Unicode true
-; TsuroPDF — instalador CurrentUser (sem admin).
-; Flags: /S silencioso. Destino: %LOCALAPPDATA%\Programs\TsuroPDF
+; TsuruPDF — instalador CurrentUser (sem admin).
+; Flags: /S silencioso. Destino: %LOCALAPPDATA%\Programs\TsuruPDF
 ; Pdfium vai ao lado do exe (o motor procura pdfium.dll no mesmo diretório).
-; Compilar: makensis /DVERSION=0.1.0 /DSRC=dist\windows /DOUT=dist\TsuroPDF-0.1.0-x86_64-pc-windows-msvc-setup.exe scripts\windows\tsuro.nsi
+; Compilar: makensis /DVERSION=0.1.0 /DSRC=dist\windows /DOUT=dist\TsuruPDF-0.1.0-x86_64-pc-windows-msvc-setup.exe scripts\windows\tsuro.nsi
 
 !ifndef VERSION
   !define VERSION "0.1.0"
@@ -11,15 +11,15 @@ Unicode true
   !define SRC "..\..\dist\windows"
 !endif
 !ifndef OUT
-  !define OUT "..\..\dist\TsuroPDF-${VERSION}-x86_64-pc-windows-msvc-setup.exe"
+  !define OUT "..\..\dist\TsuruPDF-${VERSION}-x86_64-pc-windows-msvc-setup.exe"
 !endif
 
-Name "TsuroPDF ${VERSION}"
+Name "TsuruPDF ${VERSION}"
 OutFile "${OUT}"
-InstallDir "$LOCALAPPDATA\Programs\TsuroPDF"
-Icon "${SRC}\TsuroPDF.ico"
-!define MUI_ICON "${SRC}\TsuroPDF.ico"
-!define MUI_UNICON "${SRC}\TsuroPDF.ico"
+InstallDir "$LOCALAPPDATA\Programs\TsuruPDF"
+Icon "${SRC}\TsuruPDF.ico"
+!define MUI_ICON "${SRC}\TsuruPDF.ico"
+!define MUI_UNICON "${SRC}\TsuruPDF.ico"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 AllowRootDirInstall false
@@ -32,53 +32,72 @@ AllowRootDirInstall false
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "PortugueseBR"
 
-Section "TsuroPDF" SecApp
+Section "TsuruPDF" SecApp
   SetOutPath "$INSTDIR"
-  File "${SRC}\TsuroPDF.exe"
+  File "${SRC}\TsuruPDF.exe"
   File "${SRC}\pdfium.dll"
-  File "${SRC}\TsuroPDF.ico"
+  File "${SRC}\TsuruPDF.ico"
   File /oname=LICENSE.txt "${SRC}\LICENSE"
   CreateDirectory "$SMPROGRAMS"
-  CreateShortCut "$SMPROGRAMS\TsuroPDF.lnk" "$INSTDIR\TsuroPDF.exe" "" "$INSTDIR\TsuroPDF.ico"
+  CreateShortCut "$SMPROGRAMS\TsuruPDF.lnk" "$INSTDIR\TsuruPDF.exe" "" "$INSTDIR\TsuruPDF.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuroPDF" "DisplayName" "TsuroPDF"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuroPDF" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuroPDF" "Publisher" "TsuroPDF"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuroPDF" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuroPDF" "UninstallString" "$INSTDIR\Uninstall.exe"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuruPDF" "DisplayName" "TsuruPDF"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuruPDF" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuruPDF" "Publisher" "TsuruPDF"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuruPDF" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuruPDF" "UninstallString" "$INSTDIR\Uninstall.exe"
   ; Associação .pdf (CurrentUser, sem admin): registra a capacidade + Open With.
   ; O padrão efetivo o usuário escolhe em Abrir com / Configurações (hash do
   ; UserChoice impede troca silenciosa; o app abre essa tela pelo menu Ajuda).
-  WriteRegStr HKCU "Software\Classes\TsuroPDF.pdf" "" "Documento PDF"
-  WriteRegStr HKCU "Software\Classes\TsuroPDF.pdf\DefaultIcon" "" "$INSTDIR\TsuroPDF.ico"
-  WriteRegStr HKCU "Software\Classes\TsuroPDF.pdf\shell\open\command" "" '"$INSTDIR\TsuroPDF.exe" "%1"'
-  WriteRegStr HKCU "Software\Classes\.pdf\OpenWithProgids" "TsuroPDF.pdf" ""
-  WriteRegStr HKCU "Software\Classes\Applications\TsuroPDF.exe" "FriendlyAppName" "TsuroPDF"
-  WriteRegStr HKCU "Software\Classes\Applications\TsuroPDF.exe\shell\open\command" "" '"$INSTDIR\TsuroPDF.exe" "%1"'
-  WriteRegStr HKCU "Software\Classes\Applications\TsuroPDF.exe\SupportedTypes" ".pdf" ""
-  ; Capabilities + RegisteredApplications: sem isso o TsuroPDF não aparece em
+  WriteRegStr HKCU "Software\Classes\TsuruPDF.pdf" "" "Documento PDF"
+  WriteRegStr HKCU "Software\Classes\TsuruPDF.pdf\DefaultIcon" "" "$INSTDIR\TsuruPDF.ico"
+  WriteRegStr HKCU "Software\Classes\TsuruPDF.pdf\shell\open\command" "" '"$INSTDIR\TsuruPDF.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\.pdf\OpenWithProgids" "TsuruPDF.pdf" ""
+  WriteRegStr HKCU "Software\Classes\Applications\TsuruPDF.exe" "FriendlyAppName" "TsuruPDF"
+  WriteRegStr HKCU "Software\Classes\Applications\TsuruPDF.exe\shell\open\command" "" '"$INSTDIR\TsuruPDF.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\Applications\TsuruPDF.exe\SupportedTypes" ".pdf" ""
+  ; Capabilities + RegisteredApplications: sem isso o TsuruPDF não aparece em
   ; Configurações › Apps padrão (ms-settings:defaultapps).
-  WriteRegStr HKCU "Software\TsuroPDF\Capabilities" "ApplicationName" "TsuroPDF"
-  WriteRegStr HKCU "Software\TsuroPDF\Capabilities" "ApplicationDescription" "Leitor de PDF leve e rápido."
-  WriteRegStr HKCU "Software\TsuroPDF\Capabilities\FileAssociations" ".pdf" "TsuroPDF.pdf"
-  WriteRegStr HKCU "Software\RegisteredApplications" "TsuroPDF" "Software\TsuroPDF\Capabilities"
+  WriteRegStr HKCU "Software\TsuruPDF\Capabilities" "ApplicationName" "TsuruPDF"
+  WriteRegStr HKCU "Software\TsuruPDF\Capabilities" "ApplicationDescription" "Leitor de PDF leve e rápido."
+  WriteRegStr HKCU "Software\TsuruPDF\Capabilities\FileAssociations" ".pdf" "TsuruPDF.pdf"
+  WriteRegStr HKCU "Software\RegisteredApplications" "TsuruPDF" "Software\TsuruPDF\Capabilities"
   ; SHCNE_ASSOCCHANGED: o Explorer relê as associações sem logoff.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 
-Section "Uninstall"
+; Instalação anterior, do tempo em que o app se chamava TsuroPDF: sai junto,
+; senão a pessoa fica com dois leitores instalados (e duas entradas em Apps).
+Section "Limpeza do nome antigo" SecLegacy
+  Delete "$LOCALAPPDATA\Programs\TsuroPDF\TsuroPDF.exe"
+  Delete "$LOCALAPPDATA\Programs\TsuroPDF\pdfium.dll"
+  Delete "$LOCALAPPDATA\Programs\TsuroPDF\TsuroPDF.ico"
+  Delete "$LOCALAPPDATA\Programs\TsuroPDF\LICENSE.txt"
+  Delete "$LOCALAPPDATA\Programs\TsuroPDF\Uninstall.exe"
+  RMDir "$LOCALAPPDATA\Programs\TsuroPDF"
+  Delete "$SMPROGRAMS\TsuroPDF.lnk"
   DeleteRegKey HKCU "Software\Classes\TsuroPDF.pdf"
   DeleteRegValue HKCU "Software\Classes\.pdf\OpenWithProgids" "TsuroPDF.pdf"
   DeleteRegKey HKCU "Software\Classes\Applications\TsuroPDF.exe"
   DeleteRegValue HKCU "Software\RegisteredApplications" "TsuroPDF"
   DeleteRegKey HKCU "Software\TsuroPDF"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuroPDF"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
-  Delete "$INSTDIR\TsuroPDF.exe"
+SectionEnd
+
+Section "Uninstall"
+  DeleteRegKey HKCU "Software\Classes\TsuruPDF.pdf"
+  DeleteRegValue HKCU "Software\Classes\.pdf\OpenWithProgids" "TsuruPDF.pdf"
+  DeleteRegKey HKCU "Software\Classes\Applications\TsuruPDF.exe"
+  DeleteRegValue HKCU "Software\RegisteredApplications" "TsuruPDF"
+  DeleteRegKey HKCU "Software\TsuruPDF"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  Delete "$INSTDIR\TsuruPDF.exe"
   Delete "$INSTDIR\pdfium.dll"
-  Delete "$INSTDIR\TsuroPDF.ico"
+  Delete "$INSTDIR\TsuruPDF.ico"
   Delete "$INSTDIR\LICENSE.txt"
   Delete "$INSTDIR\Uninstall.exe"
-  Delete "$SMPROGRAMS\TsuroPDF.lnk"
+  Delete "$SMPROGRAMS\TsuruPDF.lnk"
   RMDir "$INSTDIR"
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuroPDF"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TsuruPDF"
 SectionEnd

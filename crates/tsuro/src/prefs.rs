@@ -1,7 +1,8 @@
-//! Preferências do Tsuro (`theme=system|dark|light`, `lang=pt|en`).
+//! Preferências do Tsuru (`theme=system|dark|light`, `lang=pt|en`).
 //!
 //! Mesmo padrão de `recents_file()` em `browse.rs`: `TSURO_PREFS` vence,
-//! depois macOS `~/Library/Application Support/Tsuro/prefs`, `$XDG_DATA_HOME`,
+//! depois macOS `~/Library/Application Support/Tsuru/prefs`, `$XDG_DATA_HOME`,
+//! e os caminhos antigos (`Tsuro`) são adotados uma vez por `crate::legacy`.
 //! `~/.local/share`, por fim o temp dir. Leitura cega: qualquer erro → padrão.
 //! Arquivo antigo só com `theme=` continua válido (`lang` cai para PT).
 //! `theme` ausente ou inválido cai em `system` (o padrão), não mais em `dark`.
@@ -62,14 +63,14 @@ pub fn prefs_file() -> PathBuf {
     {
         if cfg!(target_os = "macos") {
             if let Some(home) = std::env::var_os("HOME") {
-                return PathBuf::from(home).join("Library/Application Support/Tsuro/prefs");
+                return PathBuf::from(home).join("Library/Application Support/Tsuru/prefs");
             }
         }
         if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
-            return PathBuf::from(xdg).join("tsuro/prefs");
+            return PathBuf::from(xdg).join("tsuru/prefs");
         }
         if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
-            return PathBuf::from(home).join(".local/share/tsuro/prefs");
+            return PathBuf::from(home).join(".local/share/tsuru/prefs");
         }
         std::env::temp_dir().join("tsuro-prefs")
     }
@@ -128,7 +129,9 @@ pub fn clear_annot_color_pref() -> std::io::Result<()> {
 }
 
 fn pairs() -> Vec<(String, String)> {
-    let Ok(raw) = std::fs::read_to_string(prefs_file()) else {
+    let file = prefs_file();
+    crate::legacy::adopt_file(&file);
+    let Ok(raw) = std::fs::read_to_string(file) else {
         return Vec::new();
     };
     raw.lines()
