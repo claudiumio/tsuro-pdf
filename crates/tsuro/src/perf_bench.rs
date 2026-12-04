@@ -65,7 +65,7 @@ fn stats(samples: &[Duration]) -> Stats {
         mean: ms.iter().sum::<f64>() / n.max(1) as f64,
         p50: at(0.50),
         p95: at(0.95),
-        max: ms[n.saturating_sub(1)],
+        max: at(1.0),
     }
 }
 
@@ -171,16 +171,23 @@ fn bench_render(name: &str, engine: &PdfiumEngine) {
     for scale_factor in [1.0f32, 2.0, 3.0] {
         let scale = Scale::from_factor(scale_factor);
         let mut samples = Vec::new();
+        let mut failed = 0usize;
         let mut last_bytes = 0usize;
         let mut dims = String::new();
         for &index in &picks {
             for _ in 0..3 {
                 let start = Instant::now();
                 let result = engine.render(PageNo::from_index(index), scale, 0);
-                samples.push(start.elapsed());
-                if let Ok(surface) = result {
-                    last_bytes = surface.bitmap.rgba.len();
-                    dims = format!("{}x{}", surface.bitmap.width, surface.bitmap.height);
+                let elapsed = start.elapsed();
+                // Falha não entra na estatística: somá-la como sucesso
+                // esconderia que a escala não renderizou.
+                match result {
+                    Ok(surface) => {
+                        samples.push(elapsed);
+                        last_bytes = surface.bitmap.rgba.len();
+                        dims = format!("{}x{}", surface.bitmap.width, surface.bitmap.height);
+                    }
+                    Err(_) => failed += 1,
                 }
             }
         }
@@ -195,7 +202,7 @@ fn bench_render(name: &str, engine: &PdfiumEngine) {
             &format!("render_{scale_factor}x"),
             s,
             &format!(
-                "pixels={dims} rgba_mib={:.1} mib_per_s={mbps:.1}",
+                "pixels={dims} rgba_mib={:.1} mib_per_s={mbps:.1} failures={failed}",
                 last_bytes as f64 / 1_048_576.0
             ),
         );
@@ -324,4 +331,11 @@ fn perf_bench() {
         drop(engine);
         bench_thumbnail(&name, &path);
     }
+}
+
+#[test]
+fn stats_of_empty_sample_reports_zero() {
+    let s = stats(&[]);
+    assert_eq!(s.n, 0);
+    assert_eq!(s.max, 0.0);
 }

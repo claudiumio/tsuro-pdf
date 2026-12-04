@@ -29,15 +29,21 @@ if (-not (Test-Path $exePath)) {
     throw "não achei $exePath; rode 'cargo build --release -p tsuro' antes"
 }
 
+# Caminho dentro do sandbox: o repo é mapeado em C:\tsuro, então o exe
+# precisa estar dentro do repo para ter caminho lá dentro.
+$sandboxRepo = "C:\tsuro"
+$repoPrefix = $RepoRoot.TrimEnd('\') + '\'
+if (-not $exePath.StartsWith($repoPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "$exePath está fora de $RepoRoot; o sandbox só mapeia o repo em $sandboxRepo"
+}
+
 $exeDir = Split-Path -Parent $exePath
 $pdfium = Join-Path $exeDir "pdfium.dll"
 if (-not (Test-Path $pdfium)) {
     throw "não achei $pdfium; coloque o pdfium.dll ao lado do TsuruPDF.exe"
 }
 
-# Caminho dentro do sandbox: o repo é mapeado em C:\tsuro.
-$sandboxRepo = "C:\tsuro"
-$relative = $exePath.Substring($RepoRoot.Length).TrimStart('\')
+$relative = $exePath.Substring($repoPrefix.Length)
 $sandboxExe = Join-Path $sandboxRepo $relative
 $vgpu = if ($DisableVgpu) { "Disable" } else { "Enable" }
 
