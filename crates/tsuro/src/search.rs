@@ -651,6 +651,31 @@ mod tests {
         let (exact, more) = find_hits_capped("ação", &accented, 100);
         assert_eq!(exact.len(), 100);
         assert!(!more);
+        let (none, more) = find_hits_capped("ação", &accented, 0);
+        assert!(none.is_empty());
+        assert!(more, "teto zero no caminho Unicode enxerga que há hit");
+    }
+
+    #[test]
+    fn derive_capped_caps_accented_hits() {
+        let accented = |index: u32| {
+            let plain = "ação ".repeat(4);
+            TextLayer {
+                page: PageNo::from_index(index),
+                glyphs: vec![Glyph::new(&plain, Quad::from_rect(0.0, 0.0, 10.0, 10.0))],
+                plain,
+            }
+        };
+        let pages = vec![Some(accented(0)), Some(accented(1))];
+        let capped = Search::derive_capped("ação", &pages, 5);
+        assert_eq!(capped.hits().len(), 5);
+        assert!(
+            capped.truncated(),
+            "o teto para no meio da 2ª página, com hit de fora"
+        );
+        let exact = Search::derive_capped("ação", &pages, 8);
+        assert_eq!(exact.hits().len(), 8);
+        assert!(!exact.truncated(), "teto exato não é truncamento");
     }
 
     #[test]
