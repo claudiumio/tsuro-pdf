@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::engine::PdfiumEngine;
-use crate::page::{PageEngine, PageNo, Scale};
+use crate::page::{Bitmap, EngineError, PageEngine, PageNo, PageSurface, Scale};
 
 fn fixtures() -> Vec<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../public/samples");
@@ -165,18 +165,50 @@ fn bench_search(name: &str, layers: &[crate::page::TextLayer]) {
     );
 }
 
-/// Cauda do CSV de render: o que foi medido e quantas tentativas falharam.
-/// Sem nenhuma escala bem-sucedida, `pixels=` sai vazio e `failures=` diz por quê.
-fn render_extra(dims: &str, last_bytes: usize, mean_ms: f64, failed: usize) -> String {
-    let mbps = if mean_ms > 0.0 {
-        (last_bytes as f64 / 1_048_576.0) / (mean_ms / 1e3)
-    } else {
-        0.0
-    };
-    format!(
-        "pixels={dims} rgba_mib={:.1} mib_per_s={mbps:.1} failures={failed}",
-        last_bytes as f64 / 1_048_576.0
-    )
+/// O que uma escala de render produziu. É a única dona do contador de
+/// falhas: a linha do CSV sai do próprio acumulador, então não existe
+/// argumento solto para passar errado no futuro.
+#[derive(Default)]
+struct RenderTally {
+    samples: Vec<Duration>,
+    failed: usize,
+    last_bytes: usize,
+    dims: String,
+}
+
+impl RenderTally {
+    fn record(&mut self, result: Result<PageSurface, EngineError>, elapsed: Duration) {
+        match result {
+            // Falha não entra na estatística: somá-la como sucesso
+            // esconderia que a escala não renderizou.
+            Ok(surface) => {
+                self.samples.push(elapsed);
+                self.last_bytes = surface.bitmap.rgba.len();
+                self.dims = format!("{}x{}", surface.bitmap.width, surface.bitmap.height);
+            }
+            Err(_) => self.failed += 1,
+        }
+    }
+
+    fn stats(&self) -> Stats {
+        stats(&self.samples)
+    }
+
+    /// Cauda do CSV com o que foi medido e quantas tentativas falharam.
+    fn tail(&self) -> String {
+        let s = self.stats();
+        let mbps = if s.mean > 0.0 {
+            (self.last_bytes as f64 / 1_048_576.0) / (s.mean / 1e3)
+        } else {
+            0.0
+        };
+        format!(
+            "pixels={} rgba_mib={:.1} mib_per_s={mbps:.1} failures={}",
+            self.dims,
+            self.last_bytes as f64 / 1_048_576.0,
+            self.failed
+        )
+    }
 }
 
 fn bench_render(name: &str, engine: &PdfiumEngine) {
@@ -184,33 +216,19 @@ fn bench_render(name: &str, engine: &PdfiumEngine) {
     let picks = [0, total / 2, total.saturating_sub(1)];
     for scale_factor in [1.0f32, 2.0, 3.0] {
         let scale = Scale::from_factor(scale_factor);
-        let mut samples = Vec::new();
-        let mut failed = 0usize;
-        let mut last_bytes = 0usize;
-        let mut dims = String::new();
+        let mut tally = RenderTally::default();
         for &index in &picks {
             for _ in 0..3 {
                 let start = Instant::now();
                 let result = engine.render(PageNo::from_index(index), scale, 0);
-                let elapsed = start.elapsed();
-                // Falha não entra na estatística: somá-la como sucesso
-                // esconderia que a escala não renderizou.
-                match result {
-                    Ok(surface) => {
-                        samples.push(elapsed);
-                        last_bytes = surface.bitmap.rgba.len();
-                        dims = format!("{}x{}", surface.bitmap.width, surface.bitmap.height);
-                    }
-                    Err(_) => failed += 1,
-                }
+                tally.record(result, start.elapsed());
             }
         }
-        let s = stats(&samples);
         line_extra(
             name,
             &format!("render_{scale_factor}x"),
-            s,
-            &render_extra(&dims, last_bytes, s.mean, failed),
+            tally.stats(),
+            &tally.tail(),
         );
     }
 }
@@ -346,14 +364,42 @@ fn stats_of_empty_sample_reports_zero() {
     assert_eq!(s.max, 0.0);
 }
 
+fn surface(width: u32, height: u32) -> PageSurface {
+    PageSurface {
+        bitmap: Bitmap {
+            width,
+            height,
+            rgba: vec![0; (width * height * 4) as usize],
+        },
+        scale: Scale::from_factor(1.0),
+    }
+}
+
 #[test]
-fn render_line_names_the_failures_it_saw() {
+fn render_tally_counts_only_what_rendered() {
+    let mut tally = RenderTally::default();
+    let ms = Duration::from_millis(1);
+    tally.record(Ok(surface(1280, 720)), ms);
+    tally.record(Err(EngineError("sem pdfium".into())), ms);
+    tally.record(Err(EngineError("sem pdfium".into())), ms);
+    assert_eq!(tally.samples.len(), 1, "falha não entra na estatística");
+    assert_eq!(tally.stats().n, 1);
     assert_eq!(
-        render_extra("1280x720", 1_048_576, 1_000.0, 0),
-        "pixels=1280x720 rgba_mib=1.0 mib_per_s=1.0 failures=0"
+        tally.tail(),
+        "pixels=1280x720 rgba_mib=3.5 mib_per_s=3515.6 failures=2"
     );
+}
+
+#[test]
+fn render_tally_without_a_success_names_the_failures() {
+    // Nenhuma escala rendeu: a linha não mente com média zero, ela diz
+    // quantas tentativas falharam.
+    let mut tally = RenderTally::default();
+    for _ in 0..3 {
+        tally.record(Err(EngineError("sem pdfium".into())), Duration::ZERO);
+    }
     assert_eq!(
-        render_extra("", 0, 0.0, 3),
+        tally.tail(),
         "pixels= rgba_mib=0.0 mib_per_s=0.0 failures=3"
     );
 }
