@@ -58,14 +58,14 @@ bun run install:tsuro -- --install
 
 It queries the latest [GitHub Release](https://github.com/claudiumio/tsuro-pdf/releases), downloads the artifact for your OS, and verifies the SHA-256. Without `--install` it only downloads. `--check` reports whether a newer version exists; `--version v0.6.0` pins a tag. If there is no release for your OS yet, the script prints the clone path and exits with code 1.
 
-The app also checks on launch (Settings → About shows the state) and can install from there: on macOS the bundle is swapped in place and reopened; on Windows the NSIS installer runs silently after the app closes.
+The app also checks on launch (Settings → About shows the state) and can install from there: on macOS the bundle is swapped in place and reopened; on Windows the NSIS installer runs silently after the app closes and reopens it.
 
 Or grab the file from the release page:
 
 - **Mac Apple Silicon** — `TsuruPDF-{version}-aarch64-apple-darwin.dmg`. Open the DMG and drag TsuruPDF to Applications.
 - **Windows x64** — `TsuruPDF-{version}-x86_64-pc-windows-msvc-setup.exe`. Installs to `%LOCALAPPDATA%\Programs\TsuruPDF`, no admin needed. `/S` is the silent install.
 
-**Coming from TsuroPDF.** The name changed to TsuruPDF, and whoever comes from 0.8.x updates on their own in this release: the release ships both names, and the old updater downloads, verifies the checksum and installs. On macOS the app keeps the old folder (`TsuroPDF.app`) until you drag the new one from the DMG; on Windows it does not reopen on its own, so open it from the Start menu. Theme, recents, bookmarks, and reading positions are carried over automatically.
+**Coming from TsuroPDF.** The name changed to TsuruPDF, and whoever comes from 0.8.x updates on their own in this release: the release ships both names, and the old updater downloads, verifies the checksum and installs. On macOS the app keeps the old folder (`TsuroPDF.app`) until you drag the new one from the DMG; on Windows the installer removes the old install, fixes the shortcut and reopens TsuruPDF by itself. Theme, recents, bookmarks, and reading positions are carried over automatically.
 
 No builds for Intel Macs or Linux yet.
 

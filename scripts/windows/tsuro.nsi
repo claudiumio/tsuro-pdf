@@ -85,6 +85,14 @@ Section "Limpeza do nome antigo" SecLegacy
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 
+; Reabre o app no fim, inclusive em /S: é assim que o updater roda o
+; instalador (o helper do 0.8.x só relança o caminho antigo, que a seção
+; acima apaga). Seção separada e por último para o app já abrir na versão
+; nova, com o nome antigo fora do disco.
+Section "Abrir o TsuruPDF" SecOpen
+  Exec '"$INSTDIR\TsuruPDF.exe"'
+SectionEnd
+
 Section "Uninstall"
   DeleteRegKey HKCU "Software\Classes\TsuruPDF.pdf"
   DeleteRegValue HKCU "Software\Classes\.pdf\OpenWithProgids" "TsuruPDF.pdf"
