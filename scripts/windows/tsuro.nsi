@@ -31,6 +31,8 @@ AllowRootDirInstall false
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "PortugueseBR"
+!include "StrFunc.nsh"
+${Using:StrFunc} StrRep
 
 Section "TsuroPDF" SecApp
   SetOutPath "$INSTDIR"
@@ -71,8 +73,11 @@ SectionEnd
 ; este mesmo .exe depois que o instalador sai; abrir aqui na hora daria
 ; dois processos. Por isso a abertura é adiada e só acontece se ninguém
 ; abriu primeiro (o helper, numa atualização 0.8.7+, não abre mais nada).
+; O caminho vai entre aspas simples do PowerShell com o apóstrofo dobrado,
+; como no ps_quote do updater: espaço ou `'` no nome do usuário não quebram.
 Section "Abrir o TsuroPDF" SecOpen
-  Exec 'powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 5; if (-not (Get-Process TsuroPDF -ErrorAction SilentlyContinue)) { Start-Process -FilePath $\"$INSTDIR\TsuroPDF.exe$\" }"'
+  ${StrRep} $0 "$INSTDIR\TsuroPDF.exe" "'" "''"
+  Exec "powershell -NoProfile -WindowStyle Hidden -Command $\"Start-Sleep -Seconds 5; if (-not (Get-Process TsuroPDF -ErrorAction SilentlyContinue)) { Start-Process -FilePath '$0' }$\""
 SectionEnd
 
 Section "Uninstall"

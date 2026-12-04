@@ -29,6 +29,25 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - name: Testes do instalador Bun
+        run: bun test scripts/install-tsuro
+      # O .nsi só era compilado no release, no tag: um erro de sintaxe na
+      # seção que reabre o app só apareceria na publicação. Compila com
+      # arquivos de mentira; o instalador de verdade continua no release.
+      # pwsh, não bash: o bash do Windows converte `/NOCD` em caminho.
+      - name: Sintaxe do NSIS
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          New-Item -ItemType Directory -Force dist/nsis-check | Out-Null
+          Set-Content dist/nsis-check/TsuroPDF.exe 'x'
+          Set-Content dist/nsis-check/pdfium.dll 'x'
+          Copy-Item scripts/windows/TsuroPDF.ico, LICENSE dist/nsis-check/
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /NOCD /DVERSION=0.0.0 `
+            /DSRC=dist/nsis-check /DOUT=dist/nsis-check/setup.exe scripts/windows/tsuro.nsi
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Pdfium
         shell: bash
         env:

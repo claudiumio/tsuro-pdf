@@ -58,7 +58,7 @@ bun run install:tsuro -- --install
 
 Consulta a última [GitHub Release](https://github.com/claudiumio/tsuro-pdf/releases), baixa o artefato do seu sistema e confere o SHA-256. Sem `--install` só baixa. `--check` diz se há versão nova; `--version v0.6.0` pina uma tag. Se ainda não houver release para o seu sistema, o script imprime o caminho de clone e sai com código 1.
 
-O app também verifica na abertura (o estado fica em Configurações → Sobre) e pode instalar a partir de lá: no macOS o bundle é trocado no lugar e reaberto; no Windows o instalador NSIS roda em silêncio depois que o app fecha.
+O app também verifica na abertura (o estado fica em Configurações → Sobre) e pode instalar a partir de lá: no macOS o bundle é trocado no lugar e reaberto; no Windows o instalador NSIS roda em silêncio depois que o app fecha e reabre o app.
 
 Ou baixe o arquivo da release:
 

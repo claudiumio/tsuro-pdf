@@ -233,6 +233,11 @@ jobs:
           if [ "$SIGNED" = "true" ]; then
             WIN_NOTE="Assinado com certificado da SignPath Foundation — o editor aparece identificado."
           fi
+          # Nota da versão: docs/releases/$TAG.md quando existe (0.8.7 em
+          # diante); o texto abaixo é o fallback da 0.8.6.
+          if [ -f "$GITHUB_WORKSPACE/docs/releases/$TAG.md" ]; then
+            cat "$GITHUB_WORKSPACE/docs/releases/$TAG.md" >"$NOTES"
+          else
           cat >"$NOTES" <<EOF
           TsuroPDF ${TAG} — Set Ori v2 completo, barra no stack Kiri e destaque que sobrevive à exportação
 
@@ -249,6 +254,7 @@ jobs:
 
           ![Ori v2 — o conjunto a 16 px, antes e depois](https://raw.githubusercontent.com/claudiumio/tsuro-pdf/${TAG}/docs/release-v0.8.5/sd55-comp.png)
           EOF
+          fi
           # PRs mergeadas com @autores (visibilidade open-source; rodapé Full
           # Changelog próprio do template, então filtra o gerado). Falha aqui
           # não bloqueia a release: registra o aviso nas notas.
