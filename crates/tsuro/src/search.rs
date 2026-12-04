@@ -103,13 +103,15 @@ impl Search {
         let page_idx = layer.page.index();
         let cur = self.current_hit().map(|hit| (hit.page, hit.range));
         self.hits.retain(|hit| hit.page != layer.page);
-        let mut page_hits = find_hits(&self.query, layer);
+        // O teto vale também aqui: a página chega tarde e não pode materializar
+        // todos os hits só para o truncate abaixo descartá-los.
+        let (mut page_hits, more) = find_hits_capped(&self.query, layer, MAX_SEARCH_HITS);
         page_hits.sort_by_key(|hit| hit.range.start);
         let pos = self
             .hits
             .partition_point(|hit| (hit.page.index(), hit.range.start) < (page_idx, 0));
         self.hits.splice(pos..pos, page_hits);
-        if self.hits.len() > MAX_SEARCH_HITS {
+        if more || self.hits.len() > MAX_SEARCH_HITS {
             self.hits.truncate(MAX_SEARCH_HITS);
             self.truncated = true;
         }
@@ -245,12 +247,14 @@ fn case_insensitive_byte_ranges(
     (out, false)
 }
 
+/// Sem teto, só para os testes: o código de produção sempre passa um `cap`.
+#[cfg(test)]
 fn find_hits(query: &str, layer: &TextLayer) -> Vec<Hit> {
     find_hits_capped(query, layer, usize::MAX).0
 }
 
-/// Como `find_hits`, mas para em `cap` hits; o `bool` diz se a página tinha
-/// mais. O teto vale desde a varredura: nenhum range além dele é materializado.
+/// Varre a página e para em `cap` hits; o `bool` diz se ela tinha mais.
+/// O teto vale desde a varredura: nenhum range além dele é materializado.
 fn find_hits_capped(query: &str, layer: &TextLayer, cap: usize) -> (Vec<Hit>, bool) {
     let (ranges, more) = case_insensitive_byte_ranges(&layer.plain, query, cap);
     let mut hits = Vec::with_capacity(ranges.len());
@@ -676,6 +680,16 @@ mod tests {
         let exact = Search::derive_capped("ação", &pages, 8);
         assert_eq!(exact.hits().len(), 8);
         assert!(!exact.truncated(), "teto exato não é truncamento");
+    }
+
+    #[test]
+    fn extend_page_dense_page_stops_at_the_cap() {
+        // A página chega sozinha e é maior que o teto: a varredura para no
+        // limite e o que ficou de fora aparece no sinalizador.
+        let mut search = Search::derive("a", &[]);
+        search.extend_page(&hits_layer(0, MAX_SEARCH_HITS + 1));
+        assert_eq!(search.hits().len(), MAX_SEARCH_HITS);
+        assert!(search.truncated());
     }
 
     #[test]
