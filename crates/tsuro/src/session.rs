@@ -2472,8 +2472,10 @@ impl Signatures {
 /// Marcadores baratos de assinatura no arquivo bruto. `/ByteRange` é o
 /// marcador que `Signatures::unreadable` já usa; `/AcroForm` e `/Sig`
 /// cobrem formulários e dicionários de assinatura. Falso positivo só
-/// custa o parse completo; falso negativo exigiria uma assinatura sem
-/// esses bytes em claro, que o verificador também não localizaria.
+/// custa o parse completo. Falso negativo: assinatura com dicionário e
+/// `/AcroForm` dentro de object stream comprimido não é vista aqui,
+/// embora o lopdf a encontre ao descomprimir, e o painel dirá que não há
+/// assinatura.
 fn may_have_signatures(bytes: &[u8]) -> bool {
     const MARKERS: [&[u8]; 3] = [b"/ByteRange", b"/AcroForm", b"/Sig"];
     let mut rest = bytes;
@@ -9685,6 +9687,31 @@ mod tests {
                 maybe_signed: true,
             } => assert!(!reason.is_empty()),
             other => panic!("esperava assinaturas não lidas, veio {other:?}"),
+        }
+    }
+
+    #[test]
+    fn broken_xref_without_signature_markers_opens_with_empty_signatures() {
+        let Some(bytes) = broken_xref_bytes() else {
+            return;
+        };
+        assert!(
+            analyze_pdf(&bytes).is_err(),
+            "o lopdf aceitou o xref quebrado; a fixture do teste não reproduz o defeito"
+        );
+        assert!(!may_have_signatures(&bytes));
+        let path =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../public/samples/guia-folio.pdf");
+        let ready = match Document::from_bytes(OpenSource::Path(path), Arc::<[u8]>::from(bytes)) {
+            Ok(ready) => ready,
+            // Só o motor depende da libpdfium; sem ela o resto não roda.
+            Err(OpenError::Engine(err)) if err.contains("Pdfium") => return,
+            Err(err) => panic!("o documento não abriu: {}", err.message(Lang::Pt)),
+        };
+        assert!(ready.pages.total > 0);
+        match &ready.signatures {
+            Signatures::Read(analysis) => assert!(analysis.signatures.is_empty()),
+            other => panic!("esperava assinaturas lidas, veio {other:?}"),
         }
     }
     use crate::page::Glyph;
