@@ -35,6 +35,20 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
       - name: Testes do instalador Bun
         run: bun test scripts/install-tsuro
+      # O .nsi só era compilado no release, no tag: um erro de sintaxe na
+      # seção que reabre o app só apareceria na publicação. Compila com
+      # arquivos de mentira; o instalador de verdade continua no release.
+      - name: Sintaxe do NSIS
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          choco install nsis -y --no-progress
+          mkdir -p dist/nsis-check
+          printf 'x' > dist/nsis-check/TsuruPDF.exe
+          printf 'x' > dist/nsis-check/pdfium.dll
+          cp scripts/windows/TsuruPDF.ico LICENSE dist/nsis-check/
+          makensis /NOCD /DVERSION=0.0.0 /DSRC=dist/nsis-check \
+            /DOUT=dist/nsis-check/setup.exe scripts/windows/tsuro.nsi
       - name: Pdfium
         shell: bash
         env:

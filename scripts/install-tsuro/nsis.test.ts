@@ -17,6 +17,25 @@ describe("instalador NSIS", () => {
     expect(open).toBeGreaterThan(legacy);
   });
 
+  test("a abertura do app não é pulada nem desviada em /S", () => {
+    // O updater roda o instalador com /S: um IfSilent, um ${If} ou um Goto
+    // antes do Exec deixaria o app fechado justamente no caminho do update.
+    const start = nsi.indexOf(`Section "Abrir o TsuruPDF"`);
+    expect(start).toBeGreaterThan(-1);
+    const end = nsi.indexOf("SectionEnd", start);
+    expect(end).toBeGreaterThan(start);
+    const body = nsi.slice(start, end);
+    const exec = body.indexOf("Exec ");
+    expect(exec).toBeGreaterThan(-1);
+    const before = body.slice(0, exec);
+    for (const escape of ["IfSilent", "${If}", "Goto"]) {
+      expect(before).not.toContain(escape);
+    }
+    // Nada no script inteiro condiciona a instalação a não ser silenciosa:
+    // a única forma de instalar é a mesma em /S e na interface.
+    expect(nsi).not.toContain("IfSilent");
+  });
+
   test("não sobra atalho nem entrada do nome antigo", () => {
     expect(nsi).toContain(`Delete "$SMPROGRAMS\\TsuroPDF.lnk"`);
     expect(nsi).toContain(
