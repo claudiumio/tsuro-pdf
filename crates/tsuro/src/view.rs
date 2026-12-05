@@ -595,23 +595,40 @@ fn search_nav<'a>(ready: &'a Ready, t: Tokens) -> Element<'a, Message> {
         nav = nav.push(text(count).size(11).color(t.muted));
     }
     if !ready.search.hits().is_empty() {
+        // No teto o passo não dá a volta: na borda o chevron fica desabilitado
+        // e a dica diz por quê, em vez de parecer um botão que não responde.
+        let capped = ready.search.truncated();
+        let at_first = ready.search.current() == Some(0);
+        let at_last = ready.search.current() == Some(ready.search.hits().len() - 1);
+        let prev_tip = if capped && at_first {
+            t.lang
+                .pick("Início dos hits listados", "Start of the listed hits")
+        } else {
+            t.lang
+                .pick("Anterior (Shift+Enter)", "Previous (Shift+Enter)")
+        };
+        let next_tip = if capped && at_last {
+            t.lang
+                .pick("Fim dos hits listados", "End of the listed hits")
+        } else {
+            t.lang.pick("Próximo (Enter)", "Next (Enter)")
+        };
         nav = nav.push(tip(
             t,
             crate::ui::button::icon(t, "chevron-left")
                 .tone(Tone::Accent)
-                .on_press(Message::SearchPrev)
+                .on_press_maybe((!(capped && at_first)).then_some(Message::SearchPrev))
                 .view(),
-            t.lang
-                .pick("Anterior (Shift+Enter)", "Previous (Shift+Enter)"),
+            prev_tip,
             Position::Bottom,
         ));
         nav = nav.push(tip(
             t,
             crate::ui::button::icon(t, "chevron-right")
                 .tone(Tone::Accent)
-                .on_press(Message::SearchNext)
+                .on_press_maybe((!(capped && at_last)).then_some(Message::SearchNext))
                 .view(),
-            t.lang.pick("Próximo (Enter)", "Next (Enter)"),
+            next_tip,
             Position::Bottom,
         ));
     }

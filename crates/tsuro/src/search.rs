@@ -48,12 +48,11 @@ impl Search {
     ///
     /// Numa busca truncada o fim da lista não é o fim do documento: a borda
     /// para em vez de dar a volta, porque voltar ao primeiro hit em silêncio
-    /// faria o usuário achar que percorreu tudo. Devolve `false` quando o
-    /// passo bateu nessa borda.
-    pub(crate) fn step(&mut self, delta: i32) -> bool {
+    /// faria o usuário achar que percorreu tudo.
+    pub(crate) fn step(&mut self, delta: i32) {
         if self.hits.is_empty() {
             self.current = None;
-            return false;
+            return;
         }
         let len = self.hits.len() as i32;
         let next = match self.current {
@@ -68,9 +67,15 @@ impl Search {
                 }
             }
         };
-        let moved = self.current != Some(next as usize);
         self.current = Some(next as usize);
-        moved
+    }
+
+    /// Ancora o hit atual direto no índice (confirmação do `DocHit`), sem
+    /// caminhar de passo em passo.
+    pub(crate) fn select(&mut self, index: usize) {
+        if index < self.hits.len() {
+            self.current = Some(index);
+        }
     }
 
     pub(crate) fn derive(query: &str, pages: &[Option<TextLayer>]) -> Self {
@@ -712,18 +717,20 @@ mod tests {
         // o fim da lista não é o fim do documento.
         let mut search = Search::derive("a", &[Some(hits_layer(0, 3))]);
         search.truncated = true;
+        assert_eq!(search.current(), None);
         search.step(1);
         assert_eq!(search.current(), Some(0));
-        assert!(search.step(1), "0 -> 1 anda");
+        search.step(1);
         assert_eq!(search.current(), Some(1));
-        assert!(search.step(1), "1 -> 2 anda");
+        search.step(1);
         assert_eq!(search.current(), Some(2));
-        assert!(!search.step(1), "no último hit a borda segura");
+        search.step(1);
         assert_eq!(search.current(), Some(2), "não volta para o primeiro");
-        assert!(search.step(-1), "2 -> 1 volta a andar");
+        search.step(-1);
         assert_eq!(search.current(), Some(1));
         search.step(-1);
-        assert!(!search.step(-1), "no primeiro hit a borda segura");
+        assert_eq!(search.current(), Some(0));
+        search.step(-1);
         assert_eq!(search.current(), Some(0), "não pula para o último");
     }
 
@@ -734,10 +741,19 @@ mod tests {
         assert!(!search.truncated());
         search.step(-1);
         assert_eq!(search.current(), Some(2), "Shift+Enter abre no último");
-        assert!(search.step(1), "do último dá a volta no fim do documento");
-        assert_eq!(search.current(), Some(0));
-        assert!(search.step(-1), "do primeiro dá a volta");
-        assert_eq!(search.current(), Some(2));
+        search.step(1);
+        assert_eq!(search.current(), Some(0), "do último dá a volta");
+        search.step(-1);
+        assert_eq!(search.current(), Some(2), "do primeiro dá a volta");
+    }
+
+    #[test]
+    fn select_anchors_a_hit_without_stepping() {
+        let mut search = Search::derive("a", &[Some(hits_layer(0, 5))]);
+        search.select(3);
+        assert_eq!(search.current(), Some(3));
+        search.select(5);
+        assert_eq!(search.current(), Some(3), "fora da lista não muda nada");
     }
 
     #[test]
