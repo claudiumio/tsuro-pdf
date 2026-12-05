@@ -290,8 +290,11 @@ impl Roles {
     pub fn for_theme(theme: Theme) -> Self {
         match theme {
             Theme::Dark => Self {
-                label: Color::WHITE,                       // #FFF 100%
-                label_2: hex(0x9a, 0x9a, 0x9a),            // #FFF 55% over #1E1E1E
+                label: Color::WHITE, // #FFF 100%
+                // #FFF 56% over #1E1E1E. O 55% media 4,36:1 na `fill_1`
+                // #353535 do campo de busca, abaixo do piso de 4,5:1; 56%
+                // mede 4,52:1 ali e 6,15:1 sobre o `window_bg`.
+                label_2: hex(0x9d, 0x9d, 0x9d),
                 label_3: hex(0x56, 0x56, 0x56),            // #FFF 25%
                 fill_1: hex(0x35, 0x35, 0x35),             // #FFF 10%
                 fill_3: hex(0x29, 0x29, 0x29),             // #FFF 5%
@@ -649,6 +652,14 @@ impl Metrics {
         (self.control + 2.0).max(TAB_PILL_HEIGHT + 2.0 * TAB_STRIP_AIR)
     }
 
+    /// Faixa de comandos do leitor (`view::command_row`): o controle mais 8.
+    /// Ela não carrega identidade, então não precisa do respiro largo da barra
+    /// unificada — precisa de folga simétrica em volta de uma linha de
+    /// controles, e o controle já cresce com a plataforma (24/32/34 → 32/40/42).
+    pub fn command_row_height(self) -> f32 {
+        self.control + 8.0
+    }
+
     /// Ícone de barra ou segmento: o alvo menos 12 (28 → 16 no macOS).
     pub fn icon(self) -> f32 {
         self.button - 12.0
@@ -673,6 +684,11 @@ pub const MENU_ITEM_HEIGHT: f32 = 24.0;
 
 /// Altura da barra de progresso entre a toolbar e o conteúdo.
 pub const PROGRESS_HEIGHT: f32 = 6.0;
+
+/// Altura da barra de estado no rodapé (`view::status_bar`): 10/13 de texto
+/// mais 5 de respiro em cima e embaixo, a mesma dos pares de 24 da spec §5.
+/// Fixa nas três plataformas: o rodapé é texto, não controle.
+pub const STATUS_HEIGHT: f32 = 24.0;
 
 /// Respiro entre o chrome (barra e progresso) e o painel do documento, para a
 /// página não encostar na barra de progresso.
@@ -1361,7 +1377,7 @@ pub fn bar_input_style(
             radius: radius(Radius::Pill).into(),
         },
         icon: tokens.muted,
-        placeholder: tokens.faint,
+        placeholder: tokens.muted,
         value: tokens.ink,
         selection: Color {
             a: 0.4,
@@ -1623,20 +1639,39 @@ mod tests {
             "pílula com respiro"
         );
         assert_eq!((mac.icon(), mac.traffic_lights()), (16.0, 68.0));
+        assert_eq!(mac.command_row_height(), 32.0, "controle 24 + 8");
         assert!(mac.unified_title());
 
         let win = Metrics::for_platform(Platform::Windows);
         assert_eq!((win.control, win.button), (32.0, 32.0));
         assert_eq!((win.bar_height(), win.tab_strip_height()), (48.0, 34.0));
+        assert_eq!(win.command_row_height(), 40.0, "controle 32 + 8");
         assert_eq!((win.unified_title(), win.traffic_lights()), (false, 0.0));
 
         let linux = Metrics::for_platform(Platform::Linux);
         assert_eq!((linux.control, linux.button), (34.0, 34.0));
         assert_eq!((linux.bar_height(), linux.tab_strip_height()), (50.0, 36.0));
+        assert_eq!(linux.command_row_height(), 42.0, "controle 34 + 8");
         assert_eq!(
             (linux.unified_title(), linux.traffic_lights()),
             (false, 0.0)
         );
+    }
+
+    /// A faixa de comandos é o controle mais um respiro simétrico de 4 em cima
+    /// e embaixo: um valor que não acompanhe o controle da plataforma deixa o
+    /// ícone encostando na borda (ou sobra alto demais no Windows).
+    #[test]
+    fn command_row_keeps_four_pixels_around_the_control() {
+        for platform in [Platform::MacOs, Platform::Windows, Platform::Linux] {
+            let m = Metrics::for_platform(platform);
+            assert_eq!(m.command_row_height(), m.control + 8.0, "{platform:?}");
+            assert!(
+                m.command_row_height() > m.button,
+                "{platform:?}: a faixa precisa comportar o alvo do botão"
+            );
+        }
+        assert_eq!(STATUS_HEIGHT, 24.0, "rodapé de texto, fixo");
     }
 
     /// Nenhum ícone Ori carrega cor fixa: todos saem em `currentColor` com a
@@ -1710,6 +1745,30 @@ mod tests {
     #[test]
     fn current_metrics_match_the_build_platform() {
         assert_eq!(Metrics::current().platform, platform());
+    }
+
+    /// O placeholder da busca é texto que o usuário lê para saber o que o
+    /// campo faz: `muted`, não `faint` (1,84:1 no claro). No escuro o campo
+    /// tem superfície própria (`surface` #353535): `muted` mede 4,52:1 ali e
+    /// 6,15:1 sobre o `chrome`, os dois acima do piso de 4,5:1.
+    #[test]
+    fn bar_input_placeholder_is_muted_not_faint() {
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = Tokens::for_theme(theme, Lang::Pt);
+            let style = bar_input_style(t)(&iced::Theme::Dark, text_input::Status::Active);
+            assert_eq!(style.placeholder, t.muted, "{theme:?}");
+            assert_ne!(style.placeholder, t.faint, "{theme:?}");
+        }
+        let light = Tokens::for_theme(Theme::Light, Lang::Pt);
+        assert!(
+            ratio(luminance(light.muted), luminance(light.elevated)) >= 4.5,
+            "placeholder no claro tem que passar AA sobre o campo"
+        );
+        let dark = Tokens::for_theme(Theme::Dark, Lang::Pt);
+        assert!(
+            ratio(luminance(dark.muted), luminance(dark.surface)) >= 4.5,
+            "placeholder no escuro tem que passar AA sobre a superfície do campo"
+        );
     }
 
     #[test]
@@ -2042,7 +2101,7 @@ mod tests {
     fn semantic_roles_pin_spec_section_3() {
         let d = Roles::for_theme(Theme::Dark);
         assert_eq!(d.label, Color::WHITE);
-        assert_eq!(d.label_2, hex(0x9a, 0x9a, 0x9a));
+        assert_eq!(d.label_2, hex(0x9d, 0x9d, 0x9d));
         assert_eq!(d.label_3, hex(0x56, 0x56, 0x56));
         assert_eq!(d.fill_1, hex(0x35, 0x35, 0x35));
         assert_eq!(d.fill_3, hex(0x29, 0x29, 0x29));
@@ -2113,6 +2172,26 @@ mod tests {
         }
         // `sumi_2` fica de fora: o rodapé do Início senta sobre a arte de tinta
         // com véu de 88%, então o fundo varia e o token sozinho não garante.
+    }
+
+    /// O `label_2` escuro precisa de 4,5:1 nas superfícies em que o texto
+    /// secundário senta, incluindo a `fill_1` #353535 do campo de busca. O
+    /// valor de 55% media 4,36:1 ali; 56% (#9D9D9D) mede 4,52:1.
+    #[test]
+    fn secondary_text_clears_contrast_on_dark_surfaces() {
+        let dark = Roles::for_theme(Theme::Dark);
+        for surface in [
+            dark.window_bg,
+            dark.elevated,
+            dark.fill_1,
+            dark.fill_3,
+            dark.panel,
+            dark.rail,
+            dark.hover,
+        ] {
+            let on = ratio(luminance(dark.label_2), luminance(surface));
+            assert!(on >= 4.5, "label_2 sobre {surface:?}: {on:.2}:1");
+        }
     }
 
     #[test]

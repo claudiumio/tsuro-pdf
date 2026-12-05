@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>TsuruPDF · protótipo de aperfeiçoamento visual</title>
+<style>
+  @font-face { font-family:'Inter'; src:url('../../../crates/tsuro/assets/fonts/Inter-Regular.ttf'); font-weight:400; }
+  @font-face { font-family:'Inter'; src:url('../../../crates/tsuro/assets/fonts/Inter-Medium.ttf'); font-weight:500; }
+  @font-face { font-family:'Inter'; src:url('../../../crates/tsuro/assets/fonts/Inter-SemiBold.ttf'); font-weight:600; }
+  @font-face { font-family:'Inter'; src:url('../../../crates/tsuro/assets/fonts/Inter-Bold.ttf'); font-weight:700; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; }
+  body { font-family:'Inter',system-ui,sans-serif; background:#101312; color:#eceae2;
+    -webkit-font-smoothing:antialiased; overflow:hidden; }
+
+  /* ── tokens Kiri, copiados de kiri.rs (Roles::for_theme) ─────────────── */
+  :root{
+    --chrome-d:#1e1e1e; --under-d:#181818; --elev-d:#303030;
+    --label-d:#ffffff; --label2-d:#9a9a9a; --label3-d:#565656;
+    --fill1-d:#353535; --fill3-d:#292929; --sep-d:#353535; --hover-d:#2a2a2a;
+    --panel-d:#1c1f1f; --pop-d:#232828; --rail-d:#161919;
+    --accent-d:#4db8b0; --accentbg-d:#1e3331; --accent-contrast-d:#0b1514;
+    --red-d:#ff4747; --redink-d:#ff8f8f; --green-d:#3bdb63; --orange-d:#ff9e33;
+    --chrome-l:#ffffff; --under-l:#efefed; --elev-l:#ffffff;
+    --label-l:#262626; --label2-l:#6b6b6b; --label3-l:#bfbfbf;
+    --fill1-l:#e6e6e6; --fill3-l:#f2f2f2; --sep-l:#c6c6c8; --hover-l:#eeeeee;
+    --panel-l:#f8f7f3; --pop-l:#ffffff; --rail-l:#f5f3ec;
+    --accent-l:#1f7d76; --accentbg-l:#dfefef; --accent-contrast-l:#ffffff;
+    --red-l:#ff383c; --redink-l:#c81e1e; --green-l:#34c759; --orange-l:#ff8d28;
+    --chrome:var(--chrome-d); --under:var(--under-d); --elev:var(--elev-d);
+    --label:var(--label-d); --label2:var(--label2-d); --label3:var(--label3-d);
+    --fill1:var(--fill1-d); --fill3:var(--fill3-d); --sep:var(--sep-d); --hover:var(--hover-d);
+    --panel:var(--panel-d); --pop:var(--pop-d); --rail:var(--rail-d);
+    --accent:var(--accent-d); --accentbg:var(--accentbg-d); --accent-contrast:var(--accent-contrast-d);
+    --red:var(--red-d); --redink:var(--redink-d); --green:var(--green-d); --orange:var(--orange-d);
+  }
+  body.light{
+    --chrome:var(--chrome-l); --under:var(--under-l); --elev:var(--elev-l);
+    --label:var(--label-l); --label2:var(--label2-l); --label3:var(--label3-l);
+    --fill1:var(--fill1-l); --fill3:var(--fill3-l); --sep:var(--sep-l); --hover:var(--hover-l);
+    --panel:var(--panel-l); --pop:var(--pop-l); --rail:var(--rail-l);
+    --accent:var(--accent-l); --accentbg:var(--accentbg-l); --accent-contrast:var(--accent-contrast-l);
+    --red:var(--red-l); --redink:var(--redink-l); --green:var(--green-l); --orange:var(--orange-l);
+  }
+  .title2{font-size:17px;line-height:22px;font-weight:400}
+  .headline{font-size:13px;line-height:16px;font-weight:700}
+  .body{font-size:13px;line-height:16px;font-weight:400}
+  .body-s{font-size:13px;line-height:16px;font-weight:600}
+  .callout{font-size:12px;line-height:15px;font-weight:400}
+  .sub{font-size:11px;line-height:14px;font-weight:400}
+  .foot{font-size:10px;line-height:13px;font-weight:400}
+  .section{font-size:11px;line-height:14px;font-weight:700}
+  .section-caps{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.07em;text-transform:uppercase}
+
+  /* ── palco ─────────────────────────────────────────────────────────── */
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  .frame{width:1240px;height:800px;border-radius:16px;overflow:hidden;position:relative;
+    background:var(--chrome);color:var(--label);
+    box-shadow:0 0 0 1px rgba(0,0,0,.35),0 30px 70px rgba(0,0,0,.55);
+    display:flex;flex-direction:column}
+
+  /* barra unificada: Metrics::bar_height = button 28 + 8 + 10 = 46 */
+  .titlebar{height:46px;display:flex;align-items:flex-end;padding:0 8px 10px 68px;gap:6px;
+    background:var(--chrome);position:relative;flex:none}
+  .lights{position:absolute;left:16px;top:20px;display:flex;gap:8px}
+  .lights i{width:12px;height:12px;border-radius:50%;display:block}
+  .lights i:nth-child(1){background:#ff5f57}
+  .lights i:nth-child(2){background:#febc2e}
+  .lights i:nth-child(3){background:#28c840}
+
+  .iconbtn{width:28px;height:28px;border-radius:999px;display:flex;align-items:center;justify-content:center;
+    color:var(--label2);flex:none;transition:background .1s ease,color .1s ease}
+  .iconbtn:hover{background:var(--hover);color:var(--label)}
+  .iconbtn.on{background:var(--accentbg);color:var(--accent)}
+  .iconbtn.accent{color:var(--accent)}
+  .iconbtn svg{color:inherit}
+  svg{display:block;flex:none}
+
+  .docpill{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:4px;
+    background:var(--fill1);border:1px solid var(--sep);color:var(--label);flex:none;max-width:220px}
+  .docpill .name{font-size:13px;line-height:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+  .vsep{width:1px;height:18px;background:var(--sep);flex:none}
+  .spacer{flex:1}
+
+  .pill{display:flex;align-items:center;gap:2px;height:28px;padding:0 10px;border-radius:999px;
+    background:var(--fill1);flex:none}
+  .pill .num{font-size:13px;line-height:16px;color:var(--label2);padding:0 4px}
+  .seg{display:flex;align-items:center;background:var(--elev);border-radius:999px;padding:2px}
+  .seg .iconbtn{width:24px;height:24px;color:var(--accent)}
+
+  /* busca: campo próprio 24 na zona final, pílula */
+  .lookup{display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;
+    background:var(--fill1);flex:none}
+  .lookup .ph{font-size:13px;line-height:16px;color:var(--label3);white-space:nowrap}
+  .lookup.key{font-size:10px;line-height:13px;color:var(--label3);margin-left:2px}
+
+  .strip{height:26px;padding:4px 8px;display:flex;align-items:center;gap:4px;background:var(--chrome);flex:none}
+  .tab{display:flex;align-items:center;gap:2px;height:26px;padding:1px;border-radius:9px;background:transparent}
+  .tab.on{background:var(--fill1)}
+  .tab .label{font-size:13px;line-height:16px;padding:4px 8px;color:var(--label2);border-radius:8px}
+  .tab.on .label{font-weight:600;color:var(--label)}
+  .tab .x{width:22px;height:22px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    color:var(--label3);font-size:13px;line-height:16px}
+
+  .prog{height:6px;display:flex;align-items:center;background:var(--chrome);padding:0 8px;flex:none}
+  .prog .rail{height:6px;border-radius:999px;background:var(--fill3);width:100%;overflow:hidden;
+    outline:.5px solid var(--sep)}
+  .prog .fill{height:100%;width:32%;background:var(--accent);border-radius:999px}
+
+  .body-row{flex:1;display:flex;min-height:0;background:var(--under);padding:6px 8px 8px}
+  .side{width:256px;flex:none;background:var(--chrome);border:1px solid var(--fill1);border-radius:8px;
+    padding:14px 16px;display:flex;flex-direction:column;gap:10px;margin-right:10px;overflow:hidden}
+  .side .cap{font-size:11px;line-height:14px;font-weight:700;color:var(--label3)}
+  .track{display:flex;background:var(--fill3);border-radius:6px;padding:2px;gap:2px}
+  .track button{flex:1;height:20px;border:0;background:transparent;border-radius:4px;color:var(--label2);
+    font:inherit;font-size:13px;line-height:16px}
+  .track button.on{background:var(--elev);color:var(--label);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+  .thumbs{display:flex;flex-direction:column;gap:14px;overflow:hidden;padding-top:4px}
+  .thumb{display:flex;flex-direction:column;align-items:center;gap:5px}
+  .thumb .sheet{background:#fff;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.18);
+    width:130px;height:176px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .thumb .sheet img{width:108px;height:152px;object-fit:cover;object-position:top}
+  .thumb .n{font-size:10px;line-height:13px;color:var(--label2)}
+  .thumb.on .sheet{outline:2px solid var(--accent);outline-offset:1px}
+  .thumb.on .n{color:var(--label);font-weight:600}
+
+  .desk{flex:1;min-width:0;background:var(--under);display:flex;justify-content:center;align-items:flex-start;
+    padding:14px 20px;overflow:hidden;border-radius:8px}
+  .sheet-page{width:100%;max-width:730px;background:#fff;border-radius:2px;color:#1a1a1a;
+    box-shadow:0 4px 12px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.10);padding:48px 60px;overflow:hidden}
+  .sheet-page h1{font-size:24px;line-height:30px;font-weight:700;margin-bottom:14px;letter-spacing:-.01em}
+  .sheet-page .kicker{font-size:11px;line-height:14px;font-weight:700;letter-spacing:.06em;
+    text-transform:uppercase;color:#8a8a8a;margin-bottom:6px}
+  .sheet-page p{font-size:14px;line-height:22px;color:#2b2b2b;margin-bottom:12px}
+  .sheet-page .rule{height:1px;background:#e8e8e8;margin:18px 0}
+  .mark{background:#f6e7a8;padding:1px 2px;border-radius:2px}
+  .mark.b{background:#cbdff2}
+  .mark.g{background:#d3e8ce}
+
+  .footer{height:34px;flex:none;display:flex;align-items:center;gap:18px;padding:0 18px;
+    border-top:1px solid var(--sep);background:var(--chrome)}
+  .cap{display:flex;align-items:center;gap:6px}
+  .key{font-size:10px;line-height:13px;color:var(--label3);background:var(--rail);
+    border:1px solid var(--sep);border-radius:5px;padding:1px 5px}
+  .cap .lbl{font-size:11px;line-height:14px;color:var(--label2)}
+
+  /* ── menu ⋯ (raio 12, item 24) ────────────────────────────────────── */
+  .menu{position:absolute;top:52px;right:8px;width:300px;z-index:9;display:none;
+    background:var(--elev);border:1px solid var(--sep);border-radius:12px;
+    box-shadow:0 4px 24px rgba(0,0,0,.3);padding:6px}
+  .frame.menu-open .menu{display:block}
+  .menu .grp{font-size:12px;line-height:15px;font-weight:500;color:var(--label2);padding:6px 10px 2px}
+  .menu .row{display:flex;align-items:center;gap:8px;height:24px;padding:0 10px;border-radius:8px;
+    font-size:12px;line-height:15px;font-weight:500;color:var(--label)}
+  .menu .row svg{color:var(--label2)}
+  .menu .row .hint{margin-left:auto;font-weight:400;color:var(--label2)}
+  .menu .row:hover{background:var(--hover)}
+  .menu .row.danger,.menu .row.danger svg{color:var(--redink)}
+  .menu .row.sel{color:var(--accent)}
+  .menu .row.sel svg{color:var(--accent)}
+  .menu .row .hint svg{margin-left:3px}
+  .menu .sep{height:1px;background:var(--sep);margin:6px 10px}
+  .menu .theme{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;
+    background:var(--fill3);border-radius:6px;margin-top:2px}
+  .menu .theme .lbl{font-size:12px;line-height:15px;font-weight:500;color:var(--label2)}
+  .segsm{display:flex;background:var(--fill1);border-radius:5px;padding:2px;gap:2px}
+  .segsm button{border:0;background:transparent;font:inherit;font-size:10px;line-height:13px;
+    font-weight:500;color:var(--label2);padding:2px 7px;border-radius:4px}
+  .segsm button.on{background:var(--elev);color:var(--label);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+
+  /* ── B: chrome em duas faixas (ref v2) ────────────────────────────────
+     A faixa de cima carrega identidade (documento) e busca; a de baixo, só
+     comandos agrupados por fio. Cada grupo é uma família, e a escada é uma:
+     28 (barra) e 24 (dentro de grupo). */
+  .frame.v-b .iconbtn{width:28px;height:28px;border-radius:8px}
+  .frame.v-b .titlebar{height:44px;padding:0 10px 8px 68px;gap:8px;align-items:flex-end}
+  .frame.v-b .titlebar.v2{align-items:center;padding:6px 10px 6px 68px}
+  .tabs-row{display:flex;align-items:center;gap:3px;min-width:0}
+  .tabs-row .tab{height:26px}
+  .tabs-row .tab .label{font-size:13px;line-height:16px;padding:4px 8px}
+  .frame.v-b .lookup{height:26px;padding:0 8px 0 9px;gap:5px;border:1px solid var(--sep);
+    background:transparent;min-width:210px}
+  .frame.v-b .lookup .ph{color:var(--label2)}
+  .frame.v-b .lookup .key{background:transparent;border:0;padding:0 2px 0 6px}
+  .navrow{height:36px;flex:none;display:flex;align-items:center;gap:4px;padding:0 10px;
+    background:var(--chrome);border-bottom:1px solid var(--sep)}
+  .navrow .iconbtn{border-radius:6px}
+  .navrow .vsep{height:16px;margin:0 4px;background:var(--sep);opacity:.9}
+  .navrow .grp{display:flex;align-items:center;gap:1px}
+  .navnum{font-size:13px;line-height:16px;color:var(--label);padding:0 4px;white-space:nowrap}
+  .navnum .of{color:var(--label2)}
+  .navrow .grp .iconbtn{width:24px;height:24px}
+  .navrow .grp:first-child .iconbtn,.navrow .grp:nth-child(3) .iconbtn{width:28px;height:28px}
+  .ctxnote{font-size:11px;line-height:14px;color:var(--label3);padding-right:2px}
+  .iconbtn.dead{color:var(--label3);opacity:.75}
+  .iconbtn.dead svg{color:inherit}
+  .frame.v-b .swatches{display:flex;align-items:center;gap:5px;padding:0 6px 0 8px}
+  .frame.v-b .swatches i{width:12px;height:12px;border-radius:50%;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+  .frame.v-b .swatches i.on{box-shadow:0 0 0 1.5px var(--chrome),0 0 0 2.5px var(--label)}
+  .frame.v-b .strip{height:30px;padding:2px 10px;border-bottom:1px solid var(--sep)}
+  .frame.v-b .tab{height:26px}
+  .frame.v-b .side{border-color:var(--sep)}
+  .frame.v-b .side .cap{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.07em;
+    text-transform:uppercase;color:var(--label2)}
+  .frame.v-b .track button{height:24px}
+  .frame.v-b .menu .row:hover{background:var(--accentbg)}
+  .frame.v-b .menu{width:296px;padding:5px}
+
+  /* ── C: chrome que recua ─────────────────────────────────────────── */
+  .frame.v-c .titlebar{height:44px;padding:0 12px 6px 68px;gap:8px;align-items:center}
+  .frame.v-c .docpill{background:transparent;border-color:transparent;padding:0 4px;max-width:280px}
+  .frame.v-c .docpill .name{color:var(--label)}
+  .frame.v-c .strip{height:auto;padding:0;background:transparent}
+  .frame.v-c .body-row{padding:0}
+  .frame.v-c .desk{padding:0 0 60px;border-radius:0}
+  .floatbar{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;z-index:5;
+    display:flex;align-items:center;gap:3px;height:46px;padding:0 10px;border-radius:999px;
+    background:var(--pop);border:1px solid var(--sep);box-shadow:0 18px 46px rgba(0,0,0,.30)}
+  .floatbar .vsep{height:16px}
+  .floatbar .pill{background:transparent;padding:0 2px}
+  .floatbar .iconbtn{width:32px;height:32px}
+  .floatbar .seg.mark{background:var(--fill3);border-radius:999px;padding:2px;gap:1px}
+  .floatbar .seg.mark .iconbtn{width:28px;height:28px;border-radius:999px}
+  .swatches{display:flex;align-items:center;gap:4px;padding:0 6px 0 4px}
+  .swatches i{width:13px;height:13px;border-radius:50%;display:block;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.16)}
+  .swatches i.on{box-shadow:0 0 0 1.5px var(--pop),0 0 0 3px var(--label)}
+  .statusbar{height:24px;flex:none;display:flex;align-items:center;gap:14px;padding:0 12px;
+    background:var(--chrome);border-top:1px solid var(--sep)}
+  .statusbar .grp{display:flex;align-items:center;gap:5px}
+  .statusbar .t{font-size:10px;line-height:13px;color:var(--label2)}
+  .statusbar .t.s{font-weight:600;color:var(--label)}
+  .badge{font-size:10px;line-height:13px;font-weight:600;padding:1px 6px;border-radius:3px}
+  .badge.ok{color:var(--green);background:color-mix(in srgb,var(--green) 15%,transparent);
+    border:1px solid color-mix(in srgb,var(--green) 36%,transparent)}
+
+  /* ── Início: estado vazio, palco do logo, atalhos ──────────────────── */
+  .home{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--under);overflow:hidden}
+  .home .scroll{flex:1;min-height:0;overflow:hidden;display:flex;justify-content:center;padding:12px 16px}
+  .home .inner{width:100%;max-width:1000px;display:flex;flex-direction:column;gap:14px}
+  .dropbar{height:88px;border:1px dashed var(--sep);border-radius:10px;display:flex;align-items:center;
+    gap:16px;padding:0 18px;background:var(--chrome)}
+  .logo-stage{padding:6px;border-radius:10px;background:#181818;display:flex;align-items:center;flex:none}
+  .logo-stage img{width:120px;display:block}
+  .dropbar .t1{font-size:16px;line-height:20px;color:var(--label)}
+  .dropbar .t2{font-size:12px;line-height:15px;color:var(--label2);margin-top:4px}
+  .btn-primary{border:0;font:inherit;font-size:13px;font-weight:500;padding:6px 14px;border-radius:999px;
+    background:var(--accent);color:var(--accent-contrast)}
+  .sec{display:flex;align-items:center;gap:10px}
+  .sec .ico{color:var(--accent);display:flex}
+  .sec .lbl{font-size:15px;line-height:20px;font-weight:600;color:var(--label)}
+  .sec .count{font-size:12px;line-height:15px;color:var(--label2);background:var(--fill3);
+    border:1px solid var(--sep);border-radius:999px;padding:1px 6px}
+  .sec .rule{flex:1;height:1px;background:var(--sep)}
+  .cards{display:flex;gap:14px;flex-wrap:nowrap;overflow:hidden}
+  .card{width:184px;flex:none;border-radius:8px;background:var(--chrome);border:1px solid var(--sep);
+    padding:8px;display:flex;flex-direction:column;gap:6px}
+  .card .preview{height:108px;border-radius:4px;background:#fff;display:flex;align-items:center;
+    justify-content:center;overflow:hidden;border:1px solid var(--fill3)}
+  .card .preview img{width:144px;height:108px;object-fit:cover;object-position:top}
+  .card .fname{font-size:12px;line-height:15px;font-weight:500;color:var(--label);
+    overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .card .fmeta{font-size:10px;line-height:13px;color:var(--label2)}
+  .keyline{display:flex;align-items:center;gap:6px}
+
+  /* B: Início mais contido, cabeçalho em caixa alta, cartões sem moldura */
+  .frame.v-b .home .inner{max-width:880px;gap:16px}
+  .frame.v-b .dropbar{height:76px;border:1px solid var(--sep);background:transparent}
+  .frame.v-b .logo-stage{background:#181818;padding:5px;border-radius:8px}
+  .frame.v-b .logo-stage img{width:104px}
+  .frame.v-b .sec .lbl{font-size:11px;line-height:14px;font-weight:600;letter-spacing:.07em;
+    text-transform:uppercase;color:var(--label2)}
+  .frame.v-b .sec .ico{display:none}
+  .frame.v-b .sec .count{background:transparent;border:0;padding:0 2px;font-size:11px}
+  .frame.v-b .card{border:0;background:transparent;padding:0;gap:7px}
+  .frame.v-b .card .preview{border:1px solid var(--sep);border-radius:6px;height:112px;
+    box-shadow:0 1px 3px rgba(0,0,0,.18)}
+  .frame.v-b .card .preview img{width:148px;height:112px}
+
+  /* ── controles do protótipo ───────────────────────────────────────── */
+  #controls{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:100;
+    display:flex;align-items:center;gap:9px;background:#181c1b;border:1px solid #2c3231;
+    border-radius:999px;padding:6px 12px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  #controls .tag{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:#6f7a78;font-weight:700}
+  #controls button{border:1px solid #2c3231;background:#202524;color:#c9d2cf;font:inherit;
+    font-size:12px;font-weight:500;padding:4px 11px;border-radius:999px;cursor:pointer;
+    transition:all .12s ease}
+  #controls button.on{background:#4db8b0;border-color:#4db8b0;color:#08100f;font-weight:600}
+  #controls .kbd{font-size:10px;color:#6f7a78}
+  #label{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:100;
+    font-size:11px;line-height:15px;color:#8d9895;text-align:center;max-width:960px}
+  #label b{color:#dfe7e5;font-weight:600}
+  #label .why{color:#6f7a78}
+  body.narrow .frame{width:880px}
+  body.narrow .frame.v-a .lookup{display:none}
+  body.narrow .frame.v-a .pill:last-of-type{display:none}
+  body.narrow .frame.v-b .lookup .ph,body.narrow .frame.v-b .lookup .key{display:none}
+  body.narrow .frame.v-b .lookup{min-width:0!important;width:28px;padding:0;border:0;gap:0;
+    justify-content:center;background:transparent}
+</style>
+</head>
+<body>
+<div id="controls">
+  <span class="tag">variante</span>
+  <button data-v="a" class="on">A · atual</button>
+  <button data-v="b">B · refino</button>
+  <button data-v="c">C · recesso</button>
+  <button id="homebtn">início</button>
+  <button id="menubtn">menu</button>
+  <button id="narrowbtn">estreito</button>
+  <button id="themebtn">claro</button>
+  <span class="kbd">1 2 3 · I · M · N · T</span>
+</div>
+
+<div id="stage"><div class="frame v-a" id="frame"></div></div>
+<div id="label"></div>
+
+<script src="icons.js"></script>
+<script>
+const PAGE = 'guia-folio.pdf.png';
+function ori(name, size){
+  const body = ICONS[name] || ICONS['more'];
+  return `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="width:${size}px;height:${size}px">${body}</svg>`;
+}
+const ANNOT = ['#f6e7a8','#cbdff2','#d3e8ce','#f3d3cf','#f7e0c4'];
+
+const docBody = `
+  <div class="kicker">Documento de exemplo</div>
+  <h1>Como o Folio lê um PDF</h1>
+  <p>Um leitor abre o documento. O que importa é o texto, as figuras, as notas e o espaço. Tudo o mais é moldura e deve sair do caminho: a leitura anda mais depressa quando nada compete com o papel.</p>
+  <p>O chrome não disputa com o conteúdo. Ele recua: uma barra que informa onde você está, um painel que some quando você lê, e o atalho para tudo o que a barra não mostra.</p>
+  <div class="rule"></div>
+  <p>O caminho mais curto entre a vontade e a marca é uma tecla. <span class="mark">Destacar, sublinhar, riscar e anotar</span> vivem na mesma família, com o mesmo gesto e a mesma memória.</p>
+  <p>Ler é o trabalho. <span class="mark b">Marcar</span> é o que sobra dele. <span class="mark g">Imprimir</span> é o que sai daqui.</p>
+  <div class="rule"></div>
+  <p>Três frentes, um só gesto: abrir, ler, marcar. O resto é o que este protótipo tenta reduzir.</p>
+`;
+
+const lights = `<div class="lights"><i></i><i></i><i></i></div>`;
+
+/* ── A: o app de hoje, fiel ao código ──────────────────────────────── */
+function variantA(){
+  return `
+  <div class="titlebar">${lights}
+    <div class="iconbtn">${ori('home',16)}</div>
+    <div class="iconbtn accent">${ori('folder',16)}</div>
+    <div class="vsep"></div>
+    <div class="docpill"><span class="dot"></span><span class="name">guia-folio.pdf</span></div>
+    <div class="spacer"></div>
+    <div class="pill"><span class="num">1 / 16</span>
+      <div class="seg">
+        <div class="iconbtn accent">${ori('chevron-left',16)}</div>
+        <div class="iconbtn accent">${ori('chevron-right',16)}</div></div></div>
+    <div class="pill"><div class="seg">
+      <div class="iconbtn accent">${ori('minus',16)}</div>
+      <span class="num">163%</span>
+      <div class="iconbtn accent">${ori('plus',16)}</div>
+      <div class="iconbtn accent">${ori('fit-width',16)}</div></div></div>
+    <div class="lookup">${ori('search',16)}<span class="ph">Buscar no documento</span></div>
+    <div class="iconbtn">${ori('pages',16)}</div>
+    <div class="iconbtn">${ori('shield',16)}</div>
+    <div class="iconbtn on" id="dotsA">${ori('more',16)}</div>
+  </div>
+  <div class="strip">
+    <div class="tab on"><span class="label">guia-folio.pdf</span><span class="x">×</span></div>
+    <div class="tab"><span class="label">sumario-folio.pdf</span><span class="x">×</span></div>
+  </div>
+  <div class="prog"><div class="rail"><div class="fill"></div></div></div>
+  <div class="body-row">
+    <aside class="side">
+      <div class="cap">Navegação</div>
+      <div class="track"><button class="on">Páginas</button><button>Sumário</button><button>Marcações</button></div>
+      <div class="thumbs">
+        <div class="thumb on"><div class="sheet"><img src="${PAGE}"></div><div class="n">1</div></div>
+        <div class="thumb"><div class="sheet"><img src="${PAGE}"></div><div class="n">2</div></div>
+      </div>
+    </aside>
+    <div class="desk"><div class="sheet-page">${docBody}</div></div>
+  </div>
+  <div class="footer">
+    <div class="cap"><span class="key">⌘O</span><span class="lbl">Abrir</span></div>
+    <div class="cap"><span class="key">⌘F</span><span class="lbl">Buscar</span></div>
+    <div class="cap"><span class="key">⌘,</span><span class="lbl">Ajustes</span></div>
+    <div class="spacer"></div>
+    <div class="cap"><span class="key">?</span><span class="lbl">Atalhos</span></div>
+  </div>
+  ${menu()}`;
+}
+
+/* ── B: chrome em duas faixas, grupos separados por fio (ref v2) ───── */
+function variantB(){
+  return `
+  <div class="titlebar v2">${lights}
+    <div class="iconbtn">${ori('home',16)}</div>
+    <div class="iconbtn accent">${ori('folder',16)}</div>
+    <div class="vsep"></div>
+    <div class="docpill"><span class="name">guia-folio.pdf</span></div>
+    <div class="spacer"></div>
+    <div class="lookup">${ori('search',16)}<span class="ph">Buscar no documento</span><span class="key lookup.key">⌘F</span></div>
+    <div class="vsep"></div>
+    <div class="iconbtn on" id="dotsB">${ori('more',16)}</div>
+  </div>
+  <div class="strip">
+    <div class="tab on"><span class="label">guia-folio.pdf</span><span class="x">×</span></div>
+    <div class="tab"><span class="label">sumario-folio.pdf</span><span class="x">×</span></div>
+    <div class="iconbtn" style="width:24px;height:24px">${ori('plus',16)}</div>
+  </div>
+  <div class="navrow">
+    <div class="grp"><div class="iconbtn accent">${ori('chevron-left',16)}</div>
+      <span class="navnum">1 <span class="of">/ 16</span></span>
+      <div class="iconbtn accent">${ori('chevron-right',16)}</div></div>
+    <div class="vsep"></div>
+    <div class="grp"><div class="iconbtn accent">${ori('minus',16)}</div>
+      <span class="navnum">163%</span>
+      <div class="iconbtn accent">${ori('plus',16)}</div>
+      <div class="iconbtn">${ori('fit-width',16)}</div></div>
+    <div class="vsep"></div>
+    <div class="grp ctx"><div class="iconbtn dead">${ori('highlighter',16)}</div>
+      <div class="iconbtn dead">${ori('underline',16)}</div>
+      <div class="iconbtn dead">${ori('strike',16)}</div>
+      <div class="iconbtn dead">${ori('note',16)}</div></div>
+    <div class="grp"><span class="ctxnote">selecione um trecho para marcar</span>
+      <div class="swatches">
+        ${ANNOT.map((c,i)=>`<i class="${i===0?'on':''}" style="background:${c}"></i>`).join('')}
+      </div></div>
+    <div class="spacer"></div>
+    <div class="iconbtn">${ori('print',16)}</div>
+    <div class="iconbtn on">${ori('pages',16)}</div>
+    <div class="iconbtn">${ori('shield-check',16)}</div>
+  </div>
+  <div class="prog"><div class="rail"><div class="fill"></div></div></div>
+  <div class="body-row">
+    <aside class="side">
+      <div class="cap">Navegação</div>
+      <div class="track"><button class="on">Páginas</button><button>Sumário</button><button>Marcações</button></div>
+      <div class="thumbs">
+        <div class="thumb on"><div class="sheet"><img src="${PAGE}"></div><div class="n">1</div></div>
+        <div class="thumb"><div class="sheet"><img src="${PAGE}"></div><div class="n">2</div></div>
+      </div>
+    </aside>
+    <div class="desk"><div class="sheet-page">${docBody}</div></div>
+  </div>
+  <div class="statusbar">
+    <div class="grp"><span class="t s">Página 1 de 16</span><span class="t">· 163%</span></div>
+    <div class="grp"><span class="t">595 × 842 pt</span></div>
+    <div class="spacer"></div>
+    <div class="grp"><span class="badge ok">Assinatura válida</span></div>
+    <div class="grp"><span class="t">Seleção</span><span class="t s">nenhuma</span></div>
+  </div>
+  ${menu()}`;
+}
+
+/* ── C: o chrome recua ─────────────────────────────────────────────── */
+function variantC(){
+  return `
+  <div class="titlebar">${lights}
+    <div class="docpill"><span class="name">guia-folio.pdf</span></div>
+    <div class="spacer"></div>
+    <div class="strip">
+      <div class="tab on"><span class="label">guia-folio.pdf</span><span class="x">×</span></div>
+      <div class="tab"><span class="label">sumario-folio.pdf</span><span class="x">×</span></div>
+    </div>
+    <div class="iconbtn on" id="dotsC" style="margin-left:6px">${ori('more',16)}</div>
+  </div>
+  <div class="body-row">
+    <div class="desk"><div class="sheet-page" style="padding-bottom:0">${docBody}</div></div>
+  </div>
+  <div class="statusbar">
+    <div class="grp"><span class="t s">Página 1 de 16</span><span class="t">· 163%</span></div>
+    <div class="grp"><span class="t">800 × 1100 px</span></div>
+    <div class="spacer"></div>
+    <div class="grp"><span class="badge ok">Assinatura válida</span></div>
+    <div class="grp"><span class="t">Marcação</span><span class="t s">Nenhuma</span></div>
+  </div>
+  <div class="floatbar">
+    <div class="iconbtn">${ori('home',16)}</div>
+    <div class="iconbtn accent">${ori('folder',16)}</div>
+    <div class="vsep"></div>
+    <div class="pill"><span class="num">1 / 16</span>
+      <div class="seg"><div class="iconbtn accent">${ori('chevron-left',16)}</div>
+      <div class="iconbtn accent">${ori('chevron-right',16)}</div></div></div>
+    <div class="vsep"></div>
+    <div class="pill">
+      <div class="iconbtn accent">${ori('minus',16)}</div>
+      <span class="num">163%</span>
+      <div class="iconbtn accent">${ori('plus',16)}</div></div>
+    <div class="vsep"></div>
+    <div class="seg mark">
+      <div class="iconbtn on">${ori('highlighter',16)}</div>
+      <div class="iconbtn">${ori('underline',16)}</div>
+      <div class="iconbtn">${ori('strike',16)}</div>
+      <div class="iconbtn">${ori('note',16)}</div>
+    </div>
+    <div class="swatches">
+      <i class="on" style="background:${ANNOT[0]}"></i>
+      <i style="background:${ANNOT[1]}"></i>
+      <i style="background:${ANNOT[2]}"></i>
+      <i style="background:${ANNOT[3]}"></i>
+      <i style="background:${ANNOT[4]}"></i>
+    </div>
+    <div class="vsep"></div>
+    <div class="iconbtn">${ori('search',16)}</div>
+    <div class="iconbtn">${ori('pages',16)}</div>
+  </div>
+  ${menu()}`;
+}
+
+/* ── Início: o palco do logo oficial ────────────────────────────────── */
+function homeBody(){
+  const card=(n,sub)=>`<div class="card">
+      <div class="preview"><img src="${PAGE}"></div>
+      <div class="fname">${n}</div><div class="fmeta">${sub}</div></div>`;
+  return `
+  <div class="home"><div class="scroll"><div class="inner">
+    <div class="dropbar">
+      <div class="logo-stage"><img src="tsuru-horizontal-pdf.png"></div>
+      <div><div class="t1">Nenhum documento aberto</div>
+        <div class="t2">Arraste e solte um arquivo PDF aqui</div></div>
+      <div class="spacer"></div>
+      <button class="btn-primary">Abrir PDF</button>
+    </div>
+    <div class="sec"><span class="ico">${ori('pages',22)}</span>
+      <span class="lbl">Recentes</span><span class="count">3</span><span class="rule"></span></div>
+    <div class="cards">
+      ${card('guia-folio.pdf','Documentos')}
+      ${card('sumario-folio.pdf','Documentos')}
+      ${card('contrato-assinado.pdf','Assinados')}
+    </div>
+    <div class="sec"><span class="ico">${ori('folder',22)}</span>
+      <span class="lbl">Pastas</span><span class="rule"></span></div>
+    <div class="cards">
+      ${['Documentos','Downloads','Desktop','Projetos'].map(n=>`<div class="card" style="gap:7px">
+        <div class="preview" style="height:108px;background:var(--fill3);border-color:transparent">
+          ${ori('folder',40)}</div>
+        <div class="fname">${n}</div><div class="fmeta">2 PDFs</div></div>`).join('')}
+    </div>
+  </div></div></div>
+  <div class="footer">
+    <div class="cap"><span class="key">⌘O</span><span class="lbl">Abrir</span></div>
+    <div class="cap"><span class="key">⌘F</span><span class="lbl">Buscar</span></div>
+    <div class="cap"><span class="key">⌘,</span><span class="lbl">Ajustes</span></div>
+    <div class="spacer"></div>
+    <div class="cap"><span class="key">?</span><span class="lbl">Atalhos</span></div>
+  </div>`;
+}
+
+/* Menu ⋯: a lista real de `Ready::menu_entries` (session.rs), não um desenho.
+   Arquivo: Abrir, Recentes (submenu), Imprimir, Salvar cópia (só com marcas),
+   Fechar. Editar: só com o que editar. Ver: Ajustar página, Girar, Página
+   única / Rolagem contínua (selecionados), e o segmentado de Aparência.
+   Ajuda: Configurações, Definir como leitor padrão, Sobre. */
+function menu(){
+  return `
+  <div class="menu">
+    <div class="grp">Arquivo</div>
+    <div class="row">${ori('folder-open',16)}Abrir…<span class="hint">⌘O</span></div>
+    <div class="row">${ori('recent',16)}Recentes<span class="hint">${ori('chevron-right',16)}</span></div>
+    <div class="row">${ori('print',16)}Imprimir<span class="hint">⌘P</span></div>
+    <div class="row">${ori('save',16)}Salvar cópia com marcações…</div>
+    <div class="row danger">${ori('x',16)}Fechar documento<span class="hint">⌘W</span></div>
+    <div class="sep"></div>
+    <div class="grp">Editar</div>
+    <div class="row">${ori('copy',16)}Copiar seleção<span class="hint">⌘C</span></div>
+    <div class="row">${ori('copy',16)}Copiar destaques como Markdown</div>
+    <div class="row">${ori('file-text',16)}Exportar marcações…</div>
+    <div class="row">${ori('undo',16)}Desfazer marcação<span class="hint">⌘Z</span></div>
+    <div class="row">${ori('redo',16)}Refazer marcação<span class="hint">⇧⌘Z</span></div>
+    <div class="sep"></div>
+    <div class="grp">Ver</div>
+    <div class="row">${ori('fit-page',16)}Ajustar página inteira</div>
+    <div class="row">${ori('rotate-right',16)}Girar vista (90°)<span class="hint">R</span></div>
+    <div class="row sel">${ori('page-single',16)}Página única<span class="hint">✓</span></div>
+    <div class="row sel">${ori('continuous',16)}Rolagem contínua<span class="hint">✓</span></div>
+    <div class="theme"><span class="lbl">Aparência</span>
+      <div class="segsm"><button>Sistema</button><button class="on">Claro</button><button>Escuro</button></div></div>
+    <div class="sep"></div>
+    <div class="grp">Ajuda</div>
+    <div class="row">${ori('settings',16)}Configurações<span class="hint">⌘,</span></div>
+    <div class="row">${ori('home',16)}Definir como leitor padrão…</div>
+    <div class="row">${ori('info',16)}Sobre o TsuruPDF</div>
+  </div>`;
+}
+
+const COPY = {
+  a:{v:'A · atual', d:'o app de hoje: 18+ tokens, escada de controles 20/24/28/36 e busca sempre em campo de texto.',
+     why:'mantém tudo; é o controle da comparação.'},
+  b:{v:'B · refino', d:'chrome em duas faixas: documento e busca em cima, comandos agrupados por fio embaixo, anotar e cores na própria barra, estado sempre visível.',
+     why:'ganha hierarquia e cabe; perde 36 px de mesa.'},
+  c:{v:'C · recesso', d:'o chrome recua: uma linha de título, sem faixa de abas nem painel, barra de comandos flutuante, estado na barra inferior.',
+     why:'ganha papel; perde descoberta e painel.'}
+};
+
+let variant='a', light=false, menuOpen=false, narrow=false, home=false;
+function render(){
+  const f=document.getElementById('frame');
+  f.className='frame v-'+variant+(menuOpen?' menu-open':'');
+  f.innerHTML = home ? homeBody() : (variant==='a'?variantA():variant==='b'?variantB():variantC());
+  document.body.classList.toggle('light',light);
+  document.body.classList.toggle('narrow',narrow);
+  document.getElementById('narrowbtn').classList.toggle('on',narrow);
+  document.getElementById('themebtn').textContent = light?'escuro':'claro';
+  document.getElementById('menubtn').classList.toggle('on',menuOpen);
+  document.getElementById('homebtn').classList.toggle('on',home);
+  document.querySelectorAll('#controls button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===variant));
+  const c=COPY[variant];
+  document.getElementById('label').innerHTML =
+    `<b>${c.v}</b> — ${c.d} <span class="why">${c.why}</span>`;
+}
+document.querySelectorAll('#controls button[data-v]').forEach(b=>{
+  b.onclick=()=>{variant=b.dataset.v;render()};
+});
+document.getElementById('themebtn').onclick=()=>{light=!light;render()};
+document.getElementById('menubtn').onclick=()=>{menuOpen=!menuOpen;render()};
+document.getElementById('homebtn').onclick=()=>{home=!home;render()};
+document.getElementById('narrowbtn').onclick=()=>{narrow=!narrow;render()};
+addEventListener('keydown',e=>{
+  if(e.key==='1'){variant='a';render()}
+  if(e.key==='2'){variant='b';render()}
+  if(e.key==='3'){variant='c';render()}
+  if(e.key.toLowerCase()==='t'){light=!light;render()}
+  if(e.key.toLowerCase()==='m'){menuOpen=!menuOpen;render()}
+  if(e.key.toLowerCase()==='n'){narrow=!narrow;render()}
+  if(e.key.toLowerCase()==='i'){home=!home;render()}
+});
+render();
+</script>
+</body>
+</html>

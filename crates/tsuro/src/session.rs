@@ -2269,10 +2269,10 @@ impl Tabs {
         self.sync_chrome(before);
     }
 
-    /// Linhas do chrome que o estado desenha: progresso (só sem o Início) e
-    /// faixa de abas.
+    /// Linhas do chrome que o estado desenha: as do leitor (comando e estado),
+    /// o progresso e a faixa de abas.
     fn chrome_rows(&self) -> f32 {
-        crate::view::chrome_rows(self.home.is_none(), self.strip_visible())
+        crate::view::chrome_rows(self.home.is_none(), self.strip_visible()).height()
     }
 
     /// O painel perde a altura das linhas que entram e ganha a das que saem,
@@ -9783,8 +9783,9 @@ mod tests {
         }
     }
 
-    /// O chrome que a janela desconta do painel segue o estado: o progresso só
-    /// existe com documento na frente e a faixa só quando ela aparece.
+    /// O chrome que a janela desconta do painel segue o estado: a faixa de
+    /// comandos, o progresso e a barra de estado só existem com documento na
+    /// frente; a faixa de abas, só quando ela aparece.
     #[test]
     fn chrome_height_follows_the_state() {
         isolated(|| {
@@ -9794,16 +9795,25 @@ mod tests {
             let mut session = Session::Ready(Tabs::single(ready));
             let doc = crate::view::chrome_height(&session);
             let home_off = crate::view::chrome_height(&Session::empty());
-            assert_eq!(doc - home_off, crate::kiri::PROGRESS_HEIGHT);
+            assert_eq!(
+                doc - home_off,
+                crate::view::command_row_height()
+                    + crate::kiri::PROGRESS_HEIGHT
+                    + crate::kiri::STATUS_HEIGHT
+            );
 
-            // Com o Início por cima a faixa entra e o progresso sai.
+            // Com o Início por cima a faixa entra e as três linhas do leitor
+            // saem: o painel ganha a diferença.
             if let Session::Ready(tabs) = &mut session {
                 tabs.set_home(Some(EmptyState::default()));
             }
             let with_strip = crate::view::chrome_height(&session);
             assert_eq!(
                 with_strip - doc,
-                crate::view::tab_strip_height() - crate::kiri::PROGRESS_HEIGHT
+                crate::view::tab_strip_height()
+                    - (crate::view::command_row_height()
+                        + crate::kiri::PROGRESS_HEIGHT
+                        + crate::kiri::STATUS_HEIGHT)
             );
         });
     }
@@ -9829,13 +9839,17 @@ mod tests {
             });
             assert!(!tabs.strip_visible(), "um documento só não tem faixa");
 
-            // O Início por cima troca o progresso pela faixa: o painel perde a
-            // diferença, não a faixa inteira.
+            // O Início por cima troca as linhas do leitor (comando, progresso e
+            // estado) pela faixa: o painel ganha a diferença, não a faixa
+            // inteira. A relação é a mesma de antes, com as linhas novas.
             tabs.set_home(Some(EmptyState::default()));
             assert!(tabs.strip_visible(), "o Início abre a faixa");
             assert_eq!(
                 tabs.active().viewport.height,
-                600.0 - strip + crate::kiri::PROGRESS_HEIGHT
+                600.0 - strip
+                    + crate::view::command_row_height()
+                    + crate::kiri::PROGRESS_HEIGHT
+                    + crate::kiri::STATUS_HEIGHT
             );
 
             tabs.set_home(None);
@@ -10840,6 +10854,98 @@ mod tests {
             state(&session),
             (PageNo::from_index(last), Some(1)),
             "wrap reverso"
+        );
+    }
+
+    /// O rodapé anuncia a mesma página que os chevrons ‹ › e o `Search::select`
+    /// (confirmação de um hit da paleta) movem. A barra de status lê `visible`;
+    /// se a busca passar a guardar a página em outro estado, o rodapé e o hit
+    /// divergem e este teste pega.
+    #[test]
+    fn status_page_follows_the_search_hit() {
+        let Some(mut ready) = sample_ready() else {
+            return;
+        };
+        let last = ready.page_count().saturating_sub(1);
+        if last < 1 {
+            return;
+        }
+        for idx in [0, last] {
+            let page = PageNo::from_index(idx);
+            ready.pages.text[idx as usize] = Some(TextLayer {
+                page,
+                plain: "alvo".into(),
+                glyphs: vec![Glyph::new("alvo", Quad::from_rect(0.0, 0.0, 10.0, 10.0))],
+            });
+        }
+        let mut session = Session::Ready(Tabs::single(ready));
+        let t = Tokens::for_theme(Theme::Dark, Lang::Pt);
+        apply(&mut session, Message::SearchChanged("alvo".into()));
+        apply(&mut session, Message::SearchSubmit);
+        apply(&mut session, Message::SearchNext);
+
+        let Session::Ready(tabs) = &session else {
+            unreachable!()
+        };
+        let ready = tabs.active();
+        assert_eq!(ready.search.current(), Some(1), "o chevron andou um hit");
+        assert_eq!(ready.visible, PageNo::from_index(last));
+        assert_eq!(
+            crate::view::status_page_text(ready, t),
+            format!("Página {} de {}", last + 1, ready.page_count()),
+            "o rodapé tem que anunciar a página do hit"
+        );
+
+        // `select` ancora direto no índice: voltar ao primeiro hit tem que
+        // voltar também a página que o rodapé mostra.
+        let (page, range) = {
+            let hit = &tabs.active().search.hits()[0];
+            (hit.page, hit.range)
+        };
+        let _ = session.doc_hit_jump("alvo".into(), page, range);
+        let Session::Ready(tabs) = &session else {
+            unreachable!()
+        };
+        let ready = tabs.active();
+        assert_eq!(ready.search.current(), Some(0), "select ancorou no hit 0");
+        assert_eq!(ready.visible, page);
+        assert_eq!(
+            crate::view::status_page_text(ready, t),
+            format!("Página 1 de {}", ready.page_count()),
+            "o rodapé acompanha o select"
+        );
+    }
+
+    /// A dobra do anotar é comportamento, não só a constante: em 879 px a
+    /// faixa deixa de receber os dois widgets do segmento (fio + anotar); em
+    /// 880 ainda recebe. Mutar o `if` da dobra para sempre verdadeiro quebra
+    /// este teste.
+    #[test]
+    fn command_row_folds_annotation_below_the_breakpoint() {
+        let Some(mut ready) = sample_ready() else {
+            return;
+        };
+        let t = Tokens::for_theme(Theme::Dark, Lang::Pt);
+        ready.viewport = Viewport {
+            width: 966.0,
+            height: 700.0,
+        };
+        assert_eq!(
+            crate::view::command_row_left(&ready, t).len(),
+            5,
+            "966: pager, fio, zoom, fio, anotar"
+        );
+        ready.viewport.width = 880.0;
+        assert_eq!(
+            crate::view::command_row_left(&ready, t).len(),
+            5,
+            "880 ainda cabe"
+        );
+        ready.viewport.width = 879.0;
+        assert_eq!(
+            crate::view::command_row_left(&ready, t).len(),
+            3,
+            "abaixo de 880 o anotar escoa"
         );
     }
 
