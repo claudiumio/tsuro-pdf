@@ -320,12 +320,14 @@ impl Roles {
                 accent_contrast: hex(0x0b, 0x15, 0x14),
             },
             Theme::Light => Self {
-                label: hex(0x26, 0x26, 0x26),              // #000 85% over #FFF
-                label_2: hex(0x6b, 0x6b, 0x6b), // #000 58% over #FFF: 4,5:1 on every solid light surface
-                label_3: hex(0xbf, 0xbf, 0xbf), // #000 25%
-                fill_1: hex(0xe6, 0xe6, 0xe6),  // #000 10%
-                fill_3: hex(0xf2, 0xf2, 0xf2),  // #000 5%
-                separator: hex(0xc6, 0xc6, 0xc8), // #3C3C43 29%
+                label: hex(0x26, 0x26, 0x26), // #000 85% over #FFF
+                // #000 60% over #FFF. O 58% media 4,27:1 na `fill_1`
+                // #E6E6E6 do estado vazio, abaixo do piso; 60% mede 4,60:1.
+                label_2: hex(0x66, 0x66, 0x66),
+                label_3: hex(0xbf, 0xbf, 0xbf),            // #000 25%
+                fill_1: hex(0xe6, 0xe6, 0xe6),             // #000 10%
+                fill_3: hex(0xf2, 0xf2, 0xf2),             // #000 5%
+                separator: hex(0xc6, 0xc6, 0xc8),          // #3C3C43 29%
                 separator_elevated: hex(0xc6, 0xc6, 0xc8), // elevated is white: same value
                 window_bg: Color::WHITE,
                 under_page: hex(0xef, 0xef, 0xed),
@@ -2058,7 +2060,7 @@ mod tests {
 
         let l = Roles::for_theme(Theme::Light);
         assert_eq!(l.label, hex(0x26, 0x26, 0x26));
-        assert_eq!(l.label_2, hex(0x6b, 0x6b, 0x6b));
+        assert_eq!(l.label_2, hex(0x66, 0x66, 0x66));
         assert_eq!(l.label_3, hex(0xbf, 0xbf, 0xbf));
         assert_eq!(l.fill_1, hex(0xe6, 0xe6, 0xe6));
         assert_eq!(l.fill_3, hex(0xf2, 0xf2, 0xf2));
@@ -2096,8 +2098,10 @@ mod tests {
     }
 
     /// O `label_2` claro precisa de 4,5:1 nos fundos neutros em que o texto
-    /// secundário senta: janela, cartão, painel, trilho e mesa. O valor do kit
-    /// (#000 50%, #808080) media 3,95:1 no branco e 3,43:1 na mesa.
+    /// secundário senta: janela, cartão, painel, trilho, mesa e a `fill_1` do
+    /// estado vazio (o "Arraste e solte…" senta nela). O valor do kit (#000
+    /// 50%, #808080) media 3,95:1 no branco e 3,43:1 na mesa; o de 58% media
+    /// 4,27:1 na `fill_1`.
     #[test]
     fn secondary_text_clears_contrast_on_light_surfaces() {
         let light = Roles::for_theme(Theme::Light);
@@ -2107,6 +2111,7 @@ mod tests {
             light.panel,
             light.rail,
             light.under_page,
+            light.fill_1,
         ] {
             let on = ratio(luminance(light.label_2), luminance(surface));
             assert!(on >= 4.5, "label_2 sobre {surface:?}: {on:.2}:1");
