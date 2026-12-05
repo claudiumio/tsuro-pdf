@@ -50,6 +50,22 @@ fn frame_top() -> f32 {
     }
 }
 
+/// Largura mínima da janela, em pontos lógicos: abaixo dela a barra única
+/// (documento, busca e ⋯) começa a cortar o ⋯ e a faixa de comandos fica sem
+/// folga para a seleção viva. A mesma nas três plataformas: a régua é o
+/// chrome, não o sistema.
+pub const MIN_WINDOW_WIDTH: f32 = 700.0;
+
+/// Abaixo desta largura o segmento de anotar sai da faixa de comandos: com
+/// seleção viva ele é o maior bloco e a faixa passaria dos 700. A
+/// mini-toolbar flutuante da seleção continua anotando, então a função não
+/// se perde — só deixa de morar na faixa.
+const ANNOT_ROW_MIN_WIDTH: f32 = 880.0;
+
+fn annot_row_visible(width: f32) -> bool {
+    width >= ANNOT_ROW_MIN_WIDTH
+}
+
 /// As linhas do chrome que dependem do estado, não da plataforma. `above` fica
 /// entre a barra e o painel (comando, progresso, faixa de abas); `below` fica
 /// sob o painel (barra de estado). Separadas porque o painel começa depois de
@@ -999,33 +1015,33 @@ fn shield_toggle(ready: &Ready, t: Tokens) -> Element<'_, Message> {
 /// para fora da tela estreita; aqui não há identidade a proteger, então a faixa
 /// pode ser baixa (`command_row_height`).
 fn command_row(ready: &Ready, t: Tokens) -> Element<'_, Message> {
-    let left = row![
-        pager_pill(ready, t),
-        kiri::vsep(t),
-        zoom_segment(ready, t),
-        kiri::vsep(t),
-        annot_segment(ready, t),
-        Space::with_width(Length::Fill),
-        row![
-            tip(
-                t,
-                bar_button(t, "print", false, Message::OpenPrintDialog),
-                t.lang.pick("Imprimir (Cmd+P)", "Print (Cmd+P)"),
-                Position::Bottom,
-            ),
-            tip(
-                t,
-                bar_button(t, "pages", ready.pages_open, Message::TogglePages),
-                t.lang.pick("Páginas", "Pages"),
-                Position::Bottom,
-            ),
-            shield_toggle(ready, t),
-        ]
-        .spacing(4)
-        .align_y(Alignment::Center),
-    ]
-    .spacing(6)
-    .align_y(Alignment::Center);
+    let mut left = row![pager_pill(ready, t), kiri::vsep(t), zoom_segment(ready, t),];
+    if annot_row_visible(ready.viewport().width) {
+        left = left.push(kiri::vsep(t)).push(annot_segment(ready, t));
+    }
+    let left = left
+        .push(Space::with_width(Length::Fill))
+        .push(
+            row![
+                tip(
+                    t,
+                    bar_button(t, "print", false, Message::OpenPrintDialog),
+                    t.lang.pick("Imprimir (Cmd+P)", "Print (Cmd+P)"),
+                    Position::Bottom,
+                ),
+                tip(
+                    t,
+                    bar_button(t, "pages", ready.pages_open, Message::TogglePages),
+                    t.lang.pick("Páginas", "Pages"),
+                    Position::Bottom,
+                ),
+                shield_toggle(ready, t),
+            ]
+            .spacing(4)
+            .align_y(Alignment::Center),
+        )
+        .spacing(6)
+        .align_y(Alignment::Center);
     container(left)
         .width(Length::Fill)
         .height(Length::Fixed(command_row_height()))
@@ -1043,17 +1059,23 @@ fn command_row(ready: &Ready, t: Tokens) -> Element<'_, Message> {
 /// faixa de comandos não mostra página e zoom como texto e porque a assinatura
 /// não deve depender de abrir o painel: os fatos cabem numa linha de 10 px sob o
 /// painel, sem competir com o papel.
+/// Página do rodapé. A busca move `visible` (`search_step`), então o texto sai
+/// do mesmo estado que os chevrons ‹ › movem: o rodapé não pode anunciar uma
+/// página enquanto o hit atual está em outra.
+pub(crate) fn status_page_text(ready: &Ready, t: Tokens) -> String {
+    format!(
+        "{} {} {} {}",
+        t.lang.pick("Página", "Page"),
+        ready.visible.index() + 1,
+        t.lang.pick("de", "of"),
+        ready.page_count().max(1)
+    )
+}
+
 fn status_bar(ready: &Ready, t: Tokens) -> Element<'_, Message> {
     let muted = |content: String| styled(content, kiri::TextKind::Footnote, false, t.muted);
-    let n = ready.page_count().max(1);
     let page = styled(
-        format!(
-            "{} {} {} {}",
-            t.lang.pick("Página", "Page"),
-            ready.visible.index() + 1,
-            t.lang.pick("de", "of"),
-            n
-        ),
+        status_page_text(ready, t),
         kiri::TextKind::Subheadline,
         true,
         t.ink,
@@ -6138,14 +6160,15 @@ fn pager_widths(pages: u32) -> (f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::{
-        chrome_rows, command_row_height, dot_alpha, outline_title, pager_widths, print_layout,
-        settings_anchor, settings_column_width, settings_group_height, settings_groups, sweep_x,
-        sweep_x_eased, SettingsControl, SettingsRowSpec, LOADING_BAR_W, LOADING_SEG_W,
-        LOADING_STEPS, PRINT_CARD_MIN_W, PRINT_CARD_PAD, PRINT_CARD_W, PRINT_CHROME_H,
-        PRINT_CONTROLS_H, PRINT_CONTROLS_MIN_W, PRINT_GAP, PRINT_MARGIN, PRINT_PAGER_H,
-        PRINT_PAGE_MAX_H, PRINT_PREVIEW_INSET, PRINT_PREVIEW_MIN_W, SENDING_DOT_CYCLE,
-        SETTINGS_CONTENT_MIN_W, SETTINGS_CONTENT_W, SETTINGS_GROUP_GAP, SETTINGS_PAD,
-        SETTINGS_ROW_CONFIRM_H, SETTINGS_ROW_H, SETTINGS_ROW_HINT_H, SETTINGS_ROW_TALL_H,
+        annot_row_visible, chrome_rows, command_row_height, dot_alpha, outline_title, pager_widths,
+        print_layout, settings_anchor, settings_column_width, settings_group_height,
+        settings_groups, sweep_x, sweep_x_eased, SettingsControl, SettingsRowSpec,
+        ANNOT_ROW_MIN_WIDTH, LOADING_BAR_W, LOADING_SEG_W, LOADING_STEPS, MIN_WINDOW_WIDTH,
+        PRINT_CARD_MIN_W, PRINT_CARD_PAD, PRINT_CARD_W, PRINT_CHROME_H, PRINT_CONTROLS_H,
+        PRINT_CONTROLS_MIN_W, PRINT_GAP, PRINT_MARGIN, PRINT_PAGER_H, PRINT_PAGE_MAX_H,
+        PRINT_PREVIEW_INSET, PRINT_PREVIEW_MIN_W, SENDING_DOT_CYCLE, SETTINGS_CONTENT_MIN_W,
+        SETTINGS_CONTENT_W, SETTINGS_GROUP_GAP, SETTINGS_PAD, SETTINGS_ROW_CONFIRM_H,
+        SETTINGS_ROW_H, SETTINGS_ROW_HINT_H, SETTINGS_ROW_TALL_H,
     };
     use crate::i18n::Lang;
     use crate::kiri::{Theme, Tokens};
@@ -6162,7 +6185,22 @@ mod tests {
     /// tela inicial e o Início por cima não descontam nada disso.
     #[test]
     fn the_reader_rows_are_the_ones_the_window_discounts() {
-        assert_eq!(command_row_height(), 32.0, "macOS: controle 24 + 8");
+        // A faixa de comandos é o controle da plataforma mais 8 (32/40/42).
+        // A métrica vem de `Metrics`, não de um literal do macOS: o mesmo
+        // teste tem que passar no Windows e no Linux.
+        let metrics = crate::kiri::Metrics::for_platform(crate::kiri::Metrics::current().platform);
+        assert_eq!(
+            command_row_height(),
+            metrics.command_row_height(),
+            "{:?}",
+            metrics.platform
+        );
+        assert_eq!(
+            metrics.command_row_height(),
+            metrics.control + 8.0,
+            "{:?}: controle + 8",
+            metrics.platform
+        );
         assert_eq!(crate::kiri::STATUS_HEIGHT, 24.0);
         let reader = chrome_rows(true, false);
         assert_eq!(
@@ -6182,6 +6220,21 @@ mod tests {
         let home = chrome_rows(false, true);
         assert_eq!(home.above, crate::view::tab_strip_height());
         assert_eq!(home.below, 0.0, "o Início não ganha barra de estado");
+    }
+
+    /// A janela tem piso e a faixa de comandos escoa antes de cortar a ponta
+    /// direita (imprimir, páginas, escudo). A largura é em pontos lógicos, a
+    /// mesma nas três plataformas: quem muda com o sistema é a altura.
+    #[test]
+    fn the_window_floor_folds_annotation_before_the_row_can_clip() {
+        assert_eq!(MIN_WINDOW_WIDTH, 700.0);
+        assert!(
+            !annot_row_visible(MIN_WINDOW_WIDTH),
+            "no piso o segmento de anotar já saiu"
+        );
+        assert!(!annot_row_visible(ANNOT_ROW_MIN_WIDTH - 1.0));
+        assert!(annot_row_visible(ANNOT_ROW_MIN_WIDTH));
+        assert!(annot_row_visible(ANNOT_ROW_MIN_WIDTH + 1.0));
     }
 
     /// A coluna de leitura encolhe com a janela e para no piso: sem isso ela

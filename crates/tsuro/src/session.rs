@@ -10857,6 +10857,65 @@ mod tests {
         );
     }
 
+    /// O rodapé anuncia a mesma página que os chevrons ‹ › e o `Search::select`
+    /// (confirmação de um hit da paleta) movem. A barra de status lê `visible`;
+    /// se a busca passar a guardar a página em outro estado, o rodapé e o hit
+    /// divergem e este teste pega.
+    #[test]
+    fn status_page_follows_the_search_hit() {
+        let Some(mut ready) = sample_ready() else {
+            return;
+        };
+        let last = ready.page_count().saturating_sub(1);
+        if last < 1 {
+            return;
+        }
+        for idx in [0, last] {
+            let page = PageNo::from_index(idx);
+            ready.pages.text[idx as usize] = Some(TextLayer {
+                page,
+                plain: "alvo".into(),
+                glyphs: vec![Glyph::new("alvo", Quad::from_rect(0.0, 0.0, 10.0, 10.0))],
+            });
+        }
+        let mut session = Session::Ready(Tabs::single(ready));
+        let t = Tokens::for_theme(Theme::Dark, Lang::Pt);
+        apply(&mut session, Message::SearchChanged("alvo".into()));
+        apply(&mut session, Message::SearchSubmit);
+        apply(&mut session, Message::SearchNext);
+
+        let Session::Ready(tabs) = &session else {
+            unreachable!()
+        };
+        let ready = tabs.active();
+        assert_eq!(ready.search.current(), Some(1), "o chevron andou um hit");
+        assert_eq!(ready.visible, PageNo::from_index(last));
+        assert_eq!(
+            crate::view::status_page_text(ready, t),
+            format!("Página {} de {}", last + 1, ready.page_count()),
+            "o rodapé tem que anunciar a página do hit"
+        );
+
+        // `select` ancora direto no índice: voltar ao primeiro hit tem que
+        // voltar também a página que o rodapé mostra.
+        let (page, range) = {
+            let hit = &tabs.active().search.hits()[0];
+            (hit.page, hit.range)
+        };
+        let _ = session.doc_hit_jump("alvo".into(), page, range);
+        let Session::Ready(tabs) = &session else {
+            unreachable!()
+        };
+        let ready = tabs.active();
+        assert_eq!(ready.search.current(), Some(0), "select ancorou no hit 0");
+        assert_eq!(ready.visible, page);
+        assert_eq!(
+            crate::view::status_page_text(ready, t),
+            format!("Página 1 de {}", ready.page_count()),
+            "o rodapé acompanha o select"
+        );
+    }
+
     /// Faz o papel da worker: atende o que o agendador pediu (texto, render,
     /// caixas) até ele não pedir mais nada. Renders voltam como falha — os
     /// testes que usam isto só olham o texto.
