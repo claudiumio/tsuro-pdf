@@ -10916,6 +10916,39 @@ mod tests {
         );
     }
 
+    /// A dobra do anotar é comportamento, não só a constante: em 879 px a
+    /// faixa deixa de receber os dois widgets do segmento (fio + anotar); em
+    /// 880 ainda recebe. Mutar o `if` da dobra para sempre verdadeiro quebra
+    /// este teste.
+    #[test]
+    fn command_row_folds_annotation_below_the_breakpoint() {
+        let Some(mut ready) = sample_ready() else {
+            return;
+        };
+        let t = Tokens::for_theme(Theme::Dark, Lang::Pt);
+        ready.viewport = Viewport {
+            width: 966.0,
+            height: 700.0,
+        };
+        assert_eq!(
+            crate::view::command_row_left(&ready, t).len(),
+            5,
+            "966: pager, fio, zoom, fio, anotar"
+        );
+        ready.viewport.width = 880.0;
+        assert_eq!(
+            crate::view::command_row_left(&ready, t).len(),
+            5,
+            "880 ainda cabe"
+        );
+        ready.viewport.width = 879.0;
+        assert_eq!(
+            crate::view::command_row_left(&ready, t).len(),
+            3,
+            "abaixo de 880 o anotar escoa"
+        );
+    }
+
     /// Faz o papel da worker: atende o que o agendador pediu (texto, render,
     /// caixas) até ele não pedir mais nada. Renders voltam como falha — os
     /// testes que usam isto só olham o texto.

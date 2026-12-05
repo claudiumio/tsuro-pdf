@@ -1014,12 +1014,20 @@ fn shield_toggle(ready: &Ready, t: Tokens) -> Element<'_, Message> {
 /// pager e o zoom na barra de título empurravam a busca e o nome do arquivo
 /// para fora da tela estreita; aqui não há identidade a proteger, então a faixa
 /// pode ser baixa (`command_row_height`).
-fn command_row(ready: &Ready, t: Tokens) -> Element<'_, Message> {
-    let mut left = row![pager_pill(ready, t), kiri::vsep(t), zoom_segment(ready, t),];
+/// Lado esquerdo da faixa de comandos, antes do vão: pager, zoom e, quando a
+/// janela cabe, o segmento de anotar. Devolve os widgets para o teste medir a
+/// dobra sem renderizar a janela.
+pub(crate) fn command_row_left<'a>(ready: &'a Ready, t: Tokens) -> Vec<Element<'a, Message>> {
+    let mut left = vec![pager_pill(ready, t), kiri::vsep(t), zoom_segment(ready, t)];
     if annot_row_visible(ready.viewport().width) {
-        left = left.push(kiri::vsep(t)).push(annot_segment(ready, t));
+        left.push(kiri::vsep(t));
+        left.push(annot_segment(ready, t));
     }
-    let left = left
+    left
+}
+
+fn command_row(ready: &Ready, t: Tokens) -> Element<'_, Message> {
+    let left = row(command_row_left(ready, t))
         .push(Space::with_width(Length::Fill))
         .push(
             row![
@@ -1054,11 +1062,6 @@ fn command_row(ready: &Ready, t: Tokens) -> Element<'_, Message> {
         .into()
 }
 
-/// Barra de estado do rodapé: onde o leitor está (página, zoom, tamanho da
-/// folha), se o arquivo está assinado e o que está selecionado. Existe porque a
-/// faixa de comandos não mostra página e zoom como texto e porque a assinatura
-/// não deve depender de abrir o painel: os fatos cabem numa linha de 10 px sob o
-/// painel, sem competir com o papel.
 /// Página do rodapé. A busca move `visible` (`search_step`), então o texto sai
 /// do mesmo estado que os chevrons ‹ › movem: o rodapé não pode anunciar uma
 /// página enquanto o hit atual está em outra.
@@ -1072,6 +1075,11 @@ pub(crate) fn status_page_text(ready: &Ready, t: Tokens) -> String {
     )
 }
 
+/// Barra de estado do rodapé: onde o leitor está (página, zoom, tamanho da
+/// folha), se o arquivo está assinado e o que está selecionado. Existe porque a
+/// faixa de comandos não mostra página e zoom como texto e porque a assinatura
+/// não deve depender de abrir o painel: os fatos cabem numa linha de 10 px sob o
+/// painel, sem competir com o papel.
 fn status_bar(ready: &Ready, t: Tokens) -> Element<'_, Message> {
     let muted = |content: String| styled(content, kiri::TextKind::Footnote, false, t.muted);
     let page = styled(
