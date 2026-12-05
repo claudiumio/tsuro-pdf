@@ -1374,7 +1374,7 @@ pub fn bar_input_style(
             radius: radius(Radius::Pill).into(),
         },
         icon: tokens.muted,
-        placeholder: tokens.faint,
+        placeholder: tokens.muted,
         value: tokens.ink,
         selection: Color {
             a: 0.4,
@@ -1742,6 +1742,31 @@ mod tests {
     #[test]
     fn current_metrics_match_the_build_platform() {
         assert_eq!(Metrics::current().platform, platform());
+    }
+
+    /// O placeholder da busca é texto que o usuário lê para saber o que o
+    /// campo faz: `muted`, não `faint` (1,84:1 no claro). No escuro o campo
+    /// tem superfície própria (`surface` #353535): `muted` mede 4,36:1 ali e
+    /// 5,92:1 sobre o `chrome`, o teto que o papel alcança sem trocar a
+    /// superfície decidida do campo.
+    #[test]
+    fn bar_input_placeholder_is_muted_not_faint() {
+        for theme in [Theme::Light, Theme::Dark] {
+            let t = Tokens::for_theme(theme, Lang::Pt);
+            let style = bar_input_style(t)(&iced::Theme::Dark, text_input::Status::Active);
+            assert_eq!(style.placeholder, t.muted, "{theme:?}");
+            assert_ne!(style.placeholder, t.faint, "{theme:?}");
+        }
+        let light = Tokens::for_theme(Theme::Light, Lang::Pt);
+        assert!(
+            ratio(luminance(light.muted), luminance(light.elevated)) >= 4.5,
+            "placeholder no claro tem que passar AA sobre o campo"
+        );
+        let dark = Tokens::for_theme(Theme::Dark, Lang::Pt);
+        assert!(
+            ratio(luminance(dark.muted), luminance(dark.surface)) >= 4.3,
+            "placeholder no escuro não pode voltar ao 1,67:1 do faint"
+        );
     }
 
     #[test]
