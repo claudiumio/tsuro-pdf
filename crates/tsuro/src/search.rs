@@ -45,18 +45,32 @@ impl Search {
     }
 
     /// Passo com wrap: do vazio, +1 vai ao primeiro e −1 ao último.
-    pub(crate) fn step(&mut self, delta: i32) {
+    ///
+    /// Numa busca truncada o fim da lista não é o fim do documento: a borda
+    /// para em vez de dar a volta, porque voltar ao primeiro hit em silêncio
+    /// faria o usuário achar que percorreu tudo. Devolve `false` quando o
+    /// passo bateu nessa borda.
+    pub(crate) fn step(&mut self, delta: i32) -> bool {
         if self.hits.is_empty() {
             self.current = None;
-            return;
+            return false;
         }
         let len = self.hits.len() as i32;
         let next = match self.current {
             None if delta >= 0 => 0,
             None => len - 1,
-            Some(i) => (i as i32 + delta).rem_euclid(len),
+            Some(i) => {
+                let raw = i as i32 + delta;
+                if self.truncated && (raw < 0 || raw >= len) {
+                    i as i32
+                } else {
+                    raw.rem_euclid(len)
+                }
+            }
         };
+        let moved = self.current != Some(next as usize);
         self.current = Some(next as usize);
+        moved
     }
 
     pub(crate) fn derive(query: &str, pages: &[Option<TextLayer>]) -> Self {
@@ -690,6 +704,40 @@ mod tests {
         search.extend_page(&hits_layer(0, MAX_SEARCH_HITS + 1));
         assert_eq!(search.hits().len(), MAX_SEARCH_HITS);
         assert!(search.truncated());
+    }
+
+    #[test]
+    fn truncated_search_stops_at_the_last_hit_instead_of_wrapping() {
+        // "2000 de 2000+" com Enter não pode voltar ao primeiro em silêncio:
+        // o fim da lista não é o fim do documento.
+        let mut search = Search::derive("a", &[Some(hits_layer(0, 3))]);
+        search.truncated = true;
+        search.step(1);
+        assert_eq!(search.current(), Some(0));
+        assert!(search.step(1), "0 -> 1 anda");
+        assert_eq!(search.current(), Some(1));
+        assert!(search.step(1), "1 -> 2 anda");
+        assert_eq!(search.current(), Some(2));
+        assert!(!search.step(1), "no último hit a borda segura");
+        assert_eq!(search.current(), Some(2), "não volta para o primeiro");
+        assert!(search.step(-1), "2 -> 1 volta a andar");
+        assert_eq!(search.current(), Some(1));
+        search.step(-1);
+        assert!(!search.step(-1), "no primeiro hit a borda segura");
+        assert_eq!(search.current(), Some(0), "não pula para o último");
+    }
+
+    #[test]
+    fn untruncated_search_keeps_wrapping() {
+        // Documento inteiro percorrido: a volta é o comportamento certo.
+        let mut search = Search::derive("a", &[Some(hits_layer(0, 3))]);
+        assert!(!search.truncated());
+        search.step(-1);
+        assert_eq!(search.current(), Some(2), "Shift+Enter abre no último");
+        assert!(search.step(1), "do último dá a volta no fim do documento");
+        assert_eq!(search.current(), Some(0));
+        assert!(search.step(-1), "do primeiro dá a volta");
+        assert_eq!(search.current(), Some(2));
     }
 
     #[test]
