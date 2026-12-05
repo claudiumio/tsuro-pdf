@@ -290,8 +290,11 @@ impl Roles {
     pub fn for_theme(theme: Theme) -> Self {
         match theme {
             Theme::Dark => Self {
-                label: Color::WHITE,                       // #FFF 100%
-                label_2: hex(0x9a, 0x9a, 0x9a),            // #FFF 55% over #1E1E1E
+                label: Color::WHITE, // #FFF 100%
+                // #FFF 56% over #1E1E1E. O 55% media 4,36:1 na `fill_1`
+                // #353535 do campo de busca, abaixo do piso de 4,5:1; 56%
+                // mede 4,52:1 ali e 6,15:1 sobre o `window_bg`.
+                label_2: hex(0x9d, 0x9d, 0x9d),
                 label_3: hex(0x56, 0x56, 0x56),            // #FFF 25%
                 fill_1: hex(0x35, 0x35, 0x35),             // #FFF 10%
                 fill_3: hex(0x29, 0x29, 0x29),             // #FFF 5%
@@ -1746,9 +1749,8 @@ mod tests {
 
     /// O placeholder da busca é texto que o usuário lê para saber o que o
     /// campo faz: `muted`, não `faint` (1,84:1 no claro). No escuro o campo
-    /// tem superfície própria (`surface` #353535): `muted` mede 4,36:1 ali e
-    /// 5,92:1 sobre o `chrome`, o teto que o papel alcança sem trocar a
-    /// superfície decidida do campo.
+    /// tem superfície própria (`surface` #353535): `muted` mede 4,52:1 ali e
+    /// 6,15:1 sobre o `chrome`, os dois acima do piso de 4,5:1.
     #[test]
     fn bar_input_placeholder_is_muted_not_faint() {
         for theme in [Theme::Light, Theme::Dark] {
@@ -1764,8 +1766,8 @@ mod tests {
         );
         let dark = Tokens::for_theme(Theme::Dark, Lang::Pt);
         assert!(
-            ratio(luminance(dark.muted), luminance(dark.surface)) >= 4.3,
-            "placeholder no escuro não pode voltar ao 1,67:1 do faint"
+            ratio(luminance(dark.muted), luminance(dark.surface)) >= 4.5,
+            "placeholder no escuro tem que passar AA sobre a superfície do campo"
         );
     }
 
@@ -2099,7 +2101,7 @@ mod tests {
     fn semantic_roles_pin_spec_section_3() {
         let d = Roles::for_theme(Theme::Dark);
         assert_eq!(d.label, Color::WHITE);
-        assert_eq!(d.label_2, hex(0x9a, 0x9a, 0x9a));
+        assert_eq!(d.label_2, hex(0x9d, 0x9d, 0x9d));
         assert_eq!(d.label_3, hex(0x56, 0x56, 0x56));
         assert_eq!(d.fill_1, hex(0x35, 0x35, 0x35));
         assert_eq!(d.fill_3, hex(0x29, 0x29, 0x29));
@@ -2170,6 +2172,26 @@ mod tests {
         }
         // `sumi_2` fica de fora: o rodapé do Início senta sobre a arte de tinta
         // com véu de 88%, então o fundo varia e o token sozinho não garante.
+    }
+
+    /// O `label_2` escuro precisa de 4,5:1 nas superfícies em que o texto
+    /// secundário senta, incluindo a `fill_1` #353535 do campo de busca. O
+    /// valor de 55% media 4,36:1 ali; 56% (#9D9D9D) mede 4,52:1.
+    #[test]
+    fn secondary_text_clears_contrast_on_dark_surfaces() {
+        let dark = Roles::for_theme(Theme::Dark);
+        for surface in [
+            dark.window_bg,
+            dark.elevated,
+            dark.fill_1,
+            dark.fill_3,
+            dark.panel,
+            dark.rail,
+            dark.hover,
+        ] {
+            let on = ratio(luminance(dark.label_2), luminance(surface));
+            assert!(on >= 4.5, "label_2 sobre {surface:?}: {on:.2}:1");
+        }
     }
 
     #[test]

@@ -36,7 +36,7 @@ Papéis semânticos, não nomes de cor `[HIG]`. Valores do kit `[kit]`.
 | Papel | Claro | Escuro | Onde |
 |---|---|---|---|
 | `label` (texto primário) | #000 85% | #FFF 100% | todo texto |
-| `label_2` (secundário) | #000 58% | #FFF 55% | dica, subtítulo |
+| `label_2` (secundário) | #000 58% | #FFF 56% | dica, subtítulo |
 | `label_3` (terciário) | #000 25% | #FFF 25% | atalho, desabilitado, cabeçalho de sidebar |
 | `fill_1` (superfície de controle) | #000 10% | #FFF 10% | botão, campo, segmento |
 | `fill_3` | #000 5% | #FFF 5% | separador, trilho |
@@ -47,7 +47,7 @@ Papéis semânticos, não nomes de cor `[HIG]`. Valores do kit `[kit]`.
 | `red` / `green` / `orange` | #FF383C / #34C759 / #FF8D28 | #FF4747 / #3BDB63 / #FF9E33 | erro, ok, aviso |
 
 - **Exceção declarada:** o papel fica #FFFFFF nos dois temas (regra "folha sempre branca"). A HIG manda suavizar branco no escuro; resolvemos escurecendo só a mesa, nunca a folha.
-- **Contraste:** 4.5:1 até 17 pt, 3:1 acima disso ou em negrito, 7:1 desejável em texto pequeno `[HIG]`. O `warn` atual (#d4a017) dá ~2.4:1 sobre branco e reprova. O `label_2` claro saiu dos 50% do kit para 58%: o valor original media 3,95:1 no branco e 3,43:1 na mesa, abaixo do piso `[medido]`.
+- **Contraste:** 4.5:1 até 17 pt, 3:1 acima disso ou em negrito, 7:1 desejável em texto pequeno `[HIG]`. O `warn` atual (#d4a017) dá ~2.4:1 sobre branco e reprova. O `label_2` claro saiu dos 50% do kit para 58%: o valor original media 3,95:1 no branco e 3,43:1 na mesa, abaixo do piso `[medido]`. O `label_2` escuro subiu de 55% para 56% (#9D9D9D): sobre a `fill_1` #353535 do campo de busca o valor antigo media 4,36:1, abaixo do piso; o novo mede 4,52:1 `[medido]`.
 - Acento do sistema: quando o usuário escolhe outro acento no macOS, o sistema troca o nosso. Ler `NSColor.controlAccentColor` é possível, mas fica para depois (D-4).
 
 ## 4. Espaço, raio e elevação
