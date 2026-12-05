@@ -2269,10 +2269,10 @@ impl Tabs {
         self.sync_chrome(before);
     }
 
-    /// Linhas do chrome que o estado desenha: progresso (só sem o Início) e
-    /// faixa de abas.
+    /// Linhas do chrome que o estado desenha: as do leitor (comando e estado),
+    /// o progresso e a faixa de abas.
     fn chrome_rows(&self) -> f32 {
-        crate::view::chrome_rows(self.home.is_none(), self.strip_visible())
+        crate::view::chrome_rows(self.home.is_none(), self.strip_visible()).height()
     }
 
     /// O painel perde a altura das linhas que entram e ganha a das que saem,
@@ -9783,8 +9783,9 @@ mod tests {
         }
     }
 
-    /// O chrome que a janela desconta do painel segue o estado: o progresso só
-    /// existe com documento na frente e a faixa só quando ela aparece.
+    /// O chrome que a janela desconta do painel segue o estado: a faixa de
+    /// comandos, o progresso e a barra de estado só existem com documento na
+    /// frente; a faixa de abas, só quando ela aparece.
     #[test]
     fn chrome_height_follows_the_state() {
         isolated(|| {
@@ -9794,16 +9795,25 @@ mod tests {
             let mut session = Session::Ready(Tabs::single(ready));
             let doc = crate::view::chrome_height(&session);
             let home_off = crate::view::chrome_height(&Session::empty());
-            assert_eq!(doc - home_off, crate::kiri::PROGRESS_HEIGHT);
+            assert_eq!(
+                doc - home_off,
+                crate::view::command_row_height()
+                    + crate::kiri::PROGRESS_HEIGHT
+                    + crate::kiri::STATUS_HEIGHT
+            );
 
-            // Com o Início por cima a faixa entra e o progresso sai.
+            // Com o Início por cima a faixa entra e as três linhas do leitor
+            // saem: o painel ganha a diferença.
             if let Session::Ready(tabs) = &mut session {
                 tabs.set_home(Some(EmptyState::default()));
             }
             let with_strip = crate::view::chrome_height(&session);
             assert_eq!(
                 with_strip - doc,
-                crate::view::tab_strip_height() - crate::kiri::PROGRESS_HEIGHT
+                crate::view::tab_strip_height()
+                    - (crate::view::command_row_height()
+                        + crate::kiri::PROGRESS_HEIGHT
+                        + crate::kiri::STATUS_HEIGHT)
             );
         });
     }
@@ -9829,13 +9839,17 @@ mod tests {
             });
             assert!(!tabs.strip_visible(), "um documento só não tem faixa");
 
-            // O Início por cima troca o progresso pela faixa: o painel perde a
-            // diferença, não a faixa inteira.
+            // O Início por cima troca as linhas do leitor (comando, progresso e
+            // estado) pela faixa: o painel ganha a diferença, não a faixa
+            // inteira. A relação é a mesma de antes, com as linhas novas.
             tabs.set_home(Some(EmptyState::default()));
             assert!(tabs.strip_visible(), "o Início abre a faixa");
             assert_eq!(
                 tabs.active().viewport.height,
-                600.0 - strip + crate::kiri::PROGRESS_HEIGHT
+                600.0 - strip
+                    + crate::view::command_row_height()
+                    + crate::kiri::PROGRESS_HEIGHT
+                    + crate::kiri::STATUS_HEIGHT
             );
 
             tabs.set_home(None);

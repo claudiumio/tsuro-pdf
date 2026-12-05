@@ -50,32 +50,68 @@ fn frame_top() -> f32 {
     }
 }
 
-/// Onde o painel do documento começa: barra, progresso (só com documento na
-/// frente), faixa de abas (2+ documentos ou o Início por cima) e o respiro
+/// As linhas do chrome que dependem do estado, não da plataforma. `above` fica
+/// entre a barra e o painel (comando, progresso, faixa de abas); `below` fica
+/// sob o painel (barra de estado). Separadas porque o painel começa depois de
+/// `above` e a janela desconta `above + below`: uma conta para cada pergunta.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct ChromeRows {
+    pub above: f32,
+    pub below: f32,
+}
+
+impl ChromeRows {
+    /// O que a janela tem e não é painel.
+    pub fn height(self) -> f32 {
+        self.above + self.below
+    }
+}
+
+/// Onde o painel do documento começa: barra, linhas acima dele e o respiro
 /// antes do painel. Uma conta só, para o painel, o menu ⋯ e o viewport não
 /// divergirem.
-fn panel_top(progress: bool, strip: bool) -> f32 {
-    frame_top() + bar_height() + chrome_rows(progress, strip) + kiri::CHROME_GAP
+///
+/// `reader` é "documento na frente sem o Início por cima": é o que liga as
+/// linhas do leitor, não só o progresso.
+fn panel_top(reader: bool, strip: bool) -> f32 {
+    frame_top() + bar_height() + chrome_rows(reader, strip).above + kiri::CHROME_GAP
 }
 
-/// As linhas do chrome que dependem do estado, não da plataforma: o progresso
-/// (só com documento na frente) e a faixa de abas (quando ela aparece). Quem
-/// guarda a altura do painel ajusta por esta diferença quando elas entram ou
-/// saem sem resize.
-pub(crate) fn chrome_rows(progress: bool, strip: bool) -> f32 {
-    (if progress { kiri::PROGRESS_HEIGHT } else { 0.0 })
-        + if strip { tab_strip_height() } else { 0.0 }
+/// As linhas do chrome que dependem do estado: as do leitor (comando e estado,
+/// só com documento na frente), o progresso e a faixa de abas (quando ela
+/// aparece). Quem guarda a altura do painel ajusta por esta diferença quando
+/// elas entram ou saem sem resize.
+///
+/// Esta é a única aritmética das alturas de chrome variáveis: `panel_top` e
+/// `chrome_height` saem daqui, e ninguém soma uma faixa à mão.
+pub(crate) fn chrome_rows(reader: bool, strip: bool) -> ChromeRows {
+    let strip_rows = if strip { tab_strip_height() } else { 0.0 };
+    if !reader {
+        return ChromeRows {
+            above: strip_rows,
+            below: 0.0,
+        };
+    }
+    ChromeRows {
+        above: command_row_height() + kiri::PROGRESS_HEIGHT + strip_rows,
+        below: kiri::STATUS_HEIGHT,
+    }
 }
 
-/// Altura do chrome acima do painel, para o estado atual da sessão: o
-/// `panel_top` mais o respiro de 4 da moldura embaixo. É o que a janela tem
-/// que não é painel.
+/// Altura da faixa de comandos do leitor (pager, zoom, marcar, imprimir).
+pub fn command_row_height() -> f32 {
+    kiri::Metrics::current().command_row_height()
+}
+
+/// Altura do chrome, para o estado atual da sessão: as linhas acima do painel,
+/// as de baixo e o respiro de 4 da moldura. É o que a janela tem que não é
+/// painel.
 pub fn chrome_height(session: &Session) -> f32 {
-    let (progress, strip) = match session {
+    let (reader, strip) = match session {
         Session::Ready(tabs) => (tabs.home().is_none(), tabs.strip_visible()),
         _ => (false, false),
     };
-    panel_top(progress, strip) + 4.0
+    panel_top(reader, strip) + chrome_rows(reader, strip).below + 4.0
 }
 
 /// Altura da faixa de abas (issue #40), reservada só com 2+ documentos.
@@ -140,12 +176,15 @@ pub fn chrome(session: &Session, theme: Theme, lang: Lang) -> Element<'_, Messag
         Session::Ready(ready) => ready_body(ready, t),
     };
 
-    // Barra + progresso + respiro antes do painel: a altura que a janela tem
-    // e não é painel sai de `chrome_height(session)`, aqui ninguém soma à mão.
+    // Barra + faixa de comandos + progresso + respiro antes do painel: a altura
+    // que a janela tem e não é painel sai de `chrome_height(session)`, aqui
+    // ninguém soma à mão.
     let mut col = column![topbar(session, t)];
     if let Session::Ready(tabs) = session {
-        // Progresso de leitura é do documento: some com o Início na tela.
+        // Faixa de comandos e progresso são do documento: somem com o Início
+        // na tela, junto com a barra de estado do rodapé.
         if tabs.home().is_none() {
+            col = col.push(command_row(tabs, t));
             col = col.push(progress(tabs, t));
         }
         // Faixa de abas (issue #40): com um documento só a janela é a de
@@ -158,6 +197,12 @@ pub fn chrome(session: &Session, theme: Theme, lang: Lang) -> Element<'_, Messag
     // Respiro entre o chrome e o painel: a página não encosta no progresso.
     col = col.push(Space::with_height(Length::Fixed(kiri::CHROME_GAP)));
     col = col.push(body);
+    // Barra de estado sob o painel: página, folha, assinatura e seleção.
+    if let Session::Ready(tabs) = session {
+        if tabs.home().is_none() {
+            col = col.push(status_bar(tabs, t));
+        }
+    }
     let main: Element<'_, Message> = container(
         col.spacing(0)
             .padding(Padding {
@@ -635,8 +680,475 @@ fn search_nav<'a>(ready: &'a Ready, t: Tokens) -> Element<'a, Message> {
     nav.into()
 }
 
+/// Pager do leitor: campo de página, `/N` e as setas ‹ ›. As larguras saem do
+/// número de páginas do documento, então o par "N / M" fica centrado em
+/// qualquer contagem (1/2, 9/120).
+fn pager_pill(ready: &Ready, t: Tokens) -> Element<'_, Message> {
+    let n = ready.page_count().max(1);
+    let body = kiri::text_style(kiri::TextKind::Body, false);
+    let (field_w, total_w) = pager_widths(n);
+    container(
+        row![
+            tip(
+                t,
+                text_input(t.lang.pick("Página", "Page"), ready.page_input())
+                    .id(page_input_id())
+                    .on_input(Message::PageInput)
+                    .on_submit(Message::PageSubmit)
+                    .style(kiri::bar_input_style(t))
+                    .font(crate::font::inter(font::Weight::Normal))
+                    .size(body.size)
+                    .line_height(body.line_height)
+                    .align_x(Alignment::Center)
+                    .padding([4, 4])
+                    .width(Length::Fixed(field_w)),
+                t.lang.pick(
+                    "Ir para página (Enter confirma)",
+                    "Go to page (Enter confirms)"
+                ),
+                Position::Bottom
+            ),
+            container(
+                text(format!("/{n}"))
+                    .size(body.size)
+                    .line_height(body.line_height)
+                    .font(crate::font::inter(font::Weight::Normal))
+                    .color(t.muted),
+            )
+            .width(Length::Fixed(total_w))
+            .align_x(Alignment::Center),
+            Space::with_width(Length::Fixed(4.0)),
+            segmented(
+                t,
+                SegVariant::Pill,
+                vec![
+                    SegmentItem::icon("chevron-left")
+                        .tone(Tone::Accent)
+                        .tooltip(t.lang.pick("Página anterior", "Previous page"))
+                        .on_press_maybe(pager_message(n, ready.visible, false)),
+                    SegmentItem::icon("chevron-right")
+                        .tone(Tone::Accent)
+                        .tooltip(t.lang.pick("Próxima página", "Next page"))
+                        .on_press_maybe(pager_message(n, ready.visible, true)),
+                ],
+            )
+            .view(),
+        ]
+        .spacing(2)
+        .align_y(Alignment::Center),
+    )
+    // 24 do controle + 2 de padding em cima e embaixo do segmento ‹ ›.
+    .height(Length::Fixed(
+        kiri::control_height(kiri::ControlHeight::Regular) + 4.0,
+    ))
+    .padding(Padding::from([0, 10]))
+    .style(kiri::pill_style(t))
+    .into()
+}
+
+/// Zoom do leitor: −, o percentual, + e ajuste à largura.
+fn zoom_segment(ready: &Ready, t: Tokens) -> Element<'_, Message> {
+    let body = kiri::text_style(kiri::TextKind::Body, false);
+    let current = ready.zoom_step_factor();
+    let out = Zoom::Manual(ZoomFactor::new(current / 1.1));
+    let into = Zoom::Manual(ZoomFactor::new(current * 1.1));
+    segmented(
+        t,
+        SegVariant::Pill,
+        vec![
+            SegmentItem::icon("minus")
+                .tone(Tone::Accent)
+                .tooltip(t.lang.pick("Diminuir zoom (-)", "Zoom out (-)"))
+                .on_press(Message::SetZoom(out)),
+            SegmentItem::custom(
+                container(
+                    text(format!("{}%", ready.zoom_percent()))
+                        .size(body.size)
+                        .line_height(body.line_height)
+                        .font(crate::font::inter(font::Weight::Normal))
+                        .color(t.muted),
+                )
+                .padding(Padding::from([0, 6])),
+            )
+            .tooltip(t.lang.pick("Zoom atual", "Current zoom")),
+            SegmentItem::icon("plus")
+                .tone(Tone::Accent)
+                .tooltip(t.lang.pick("Aumentar zoom (+)", "Zoom in (+)"))
+                .on_press(Message::SetZoom(into)),
+            SegmentItem::icon("fit-width")
+                .tone(Tone::Accent)
+                .tooltip(t.lang.pick("Ajustar à largura", "Fit width"))
+                .on_press(Message::SetZoom(Zoom::Width)),
+        ],
+    )
+    .view()
+}
+
+/// Segmento de marcar. Os quatro verbos só existem com seleção viva:
+/// `Message::Annotate` é no-op sem ela (`annotate_selection` devolve `false`),
+/// então um botão aqui seria um controle morto. A tira de cores fica sempre —
+/// `Message::SetAnnotColor` só grava preferência, e o leitor escolhe a cor da
+/// próxima marcação antes de selecionar.
+///
+/// As cores nomeadas (#132, F-MARC-05): cinco swatches explícitos em vez de um
+/// botão que cicla, mais "padrão", que apaga a preferência e devolve o default
+/// de cada tipo. O anel marca a escolha — reconhecer sem distinguir matiz — e
+/// 0–5 escolhem pelo teclado. Sem preferência o anel fica em "padrão", então o
+/// indicador nunca mente sobre a cor que a próxima marcação vai receber.
+fn annot_segment(ready: &Ready, t: Tokens) -> Element<'_, Message> {
+    // Rótulo só com janela larga (Stitch: `hidden xl:inline`, 1280px); estreita
+    // fica ícone + tecla, que é o que cabe na faixa.
+    let wide = ready.viewport().width >= 1280.0;
+    let mut segments = row![].spacing(0).align_y(Alignment::Center);
+    if ready.selection_plain_text().is_some() {
+        let hint = |key: &'static str| {
+            text(key)
+                .size(10)
+                .font(crate::font::inter(font::Weight::Normal))
+                .color(t.muted)
+        };
+        let tool = |icon: Element<'static, Message>, label: &'static str, key: &'static str| {
+            let mut content = row![icon].spacing(4).align_y(Alignment::Center);
+            if wide {
+                content = content.push(text(label).size(12));
+            }
+            content.push(hint(key))
+        };
+        segments = segments
+            .push(tip(
+                t,
+                control_seg(
+                    t,
+                    button(tool(
+                        seg_icon("highlighter", t),
+                        t.lang.pick("Destacar", "Highlight"),
+                        "H",
+                    ))
+                    .on_press(Message::Annotate(AnnotKind::Highlight)),
+                ),
+                t.lang.pick("Destacar (H)", "Highlight (H)"),
+                Position::Bottom,
+            ))
+            .push(tip(
+                t,
+                control_seg(
+                    t,
+                    button(tool(
+                        seg_icon("underline", t),
+                        t.lang.pick("Sublinhar", "Underline"),
+                        "U",
+                    ))
+                    .on_press(Message::Annotate(AnnotKind::Underline)),
+                ),
+                t.lang.pick("Sublinhar (U)", "Underline (U)"),
+                Position::Bottom,
+            ))
+            .push(tip(
+                t,
+                control_seg(
+                    t,
+                    button(tool(
+                        seg_icon("strike", t),
+                        t.lang.pick("Riscar", "Strikeout"),
+                        "S",
+                    ))
+                    .on_press(Message::Annotate(AnnotKind::Strikeout)),
+                ),
+                t.lang.pick("Riscar (S)", "Strikeout (S)"),
+                Position::Bottom,
+            ))
+            .push(tip(
+                t,
+                control_seg(
+                    t,
+                    button(tool(seg_icon("note", t), t.lang.pick("Nota", "Note"), "N"))
+                        .on_press(Message::Annotate(AnnotKind::Note)),
+                ),
+                t.lang.pick("Nota (N)", "Note (N)"),
+                Position::Bottom,
+            ));
+    }
+    let ring = t.ink;
+    let is_default = ready.annot_color_pref.is_none();
+    let default_style = move |_: &iced::Theme, _: button::Status| button::Style {
+        background: None,
+        border: Border {
+            color: if is_default {
+                ring
+            } else {
+                Color::from_rgba(0.0, 0.0, 0.0, 0.25)
+            },
+            width: if is_default { 2.0 } else { 1.0 },
+            radius: 3.0.into(),
+        },
+        text_color: ring,
+        ..button::Style::default()
+    };
+    let mut swatches = row![].spacing(2).align_y(Alignment::Center);
+    swatches = swatches.push(tip(
+        t,
+        button(text(t.lang.pick("padrão", "default")).size(11))
+            .padding(Padding::from([1, 4]))
+            .style(default_style)
+            .on_press(Message::SetAnnotColor(None)),
+        format!("{} (0)", t.lang.pick("padrão do tipo", "type default")),
+        Position::Bottom,
+    ));
+    for (index, color) in AnnotColor::ALL.iter().copied().enumerate() {
+        let chosen = ready.annot_color_pref == Some(color);
+        let fill = kiri::annot_swatch(color);
+        let swatch_style = move |_: &iced::Theme, _: button::Status| button::Style {
+            background: Some(Background::Color(fill)),
+            border: Border {
+                color: if chosen {
+                    ring
+                } else {
+                    Color::from_rgba(0.0, 0.0, 0.0, 0.25)
+                },
+                width: if chosen { 2.0 } else { 1.0 },
+                radius: 3.0.into(),
+            },
+            ..button::Style::default()
+        };
+        swatches = swatches.push(tip(
+            t,
+            button(Space::with_width(Length::Fixed(14.0)))
+                .height(Length::Fixed(14.0))
+                .padding(0)
+                .style(swatch_style)
+                .on_press(Message::SetAnnotColor(Some(color))),
+            format!("{} ({})", color.label(t.lang), index + 1),
+            Position::Bottom,
+        ));
+    }
+    if wide {
+        let name = ready
+            .annot_color_pref
+            .map_or_else(|| t.lang.pick("padrão", "default"), |c| c.label(t.lang));
+        swatches = swatches.push(text(format!("  {name}")).size(11).color(t.muted));
+    }
+    segments = segments.push(container(swatches).padding(Padding::from([2, 4])));
+    seg_track(t, SegVariant::Mark, segments)
+}
+
+/// Escudo de assinaturas com o dot da pior verificação. O dot pinta a
+/// gravidade (`worst_check_color`) no canto do alvo, como um selo: é o que
+/// deixa o estado das assinaturas visível sem abrir o painel.
+fn shield_toggle(ready: &Ready, t: Tokens) -> Element<'_, Message> {
+    let shield = bar_button(
+        t,
+        "shield",
+        ready.signatures_open,
+        Message::ToggleSignatures,
+    );
+    let dot = match &ready.signatures {
+        Signatures::Read(analysis) => kiri::worst_check_color(
+            t,
+            analysis
+                .signatures
+                .iter()
+                .flat_map(|s| sig_rows(s, t.lang).map(|r| r.severity)),
+        ),
+        Signatures::Unreadable { .. } => None,
+    };
+    let Some(dot) = dot else {
+        return tip(
+            t,
+            shield,
+            t.lang.pick("Assinaturas", "Signatures"),
+            Position::Bottom,
+        );
+    };
+    tip(
+        t,
+        stack![
+            shield,
+            container(
+                container(Space::with_width(Length::Fixed(7.0)))
+                    .width(Length::Fixed(7.0))
+                    .height(Length::Fixed(7.0))
+                    .style(move |_| container::Style {
+                        background: Some(Background::Color(dot)),
+                        border: Border {
+                            color: t.chrome,
+                            width: 2.0,
+                            radius: 99.0.into(),
+                        },
+                        ..container::Style::default()
+                    })
+            )
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(Alignment::End)
+            .align_y(Alignment::Start)
+            .padding(Padding {
+                top: 6.0,
+                right: 6.0,
+                bottom: 0.0,
+                left: 0.0,
+            })
+        ],
+        t.lang.pick("Assinaturas", "Signatures"),
+        Position::Bottom,
+    )
+}
+
+/// Faixa de comandos do leitor (`Session::Ready` sem o Início): página, zoom e
+/// marcar à esquerda, imprimir e os dois painéis à direita. Existe porque o
+/// pager e o zoom na barra de título empurravam a busca e o nome do arquivo
+/// para fora da tela estreita; aqui não há identidade a proteger, então a faixa
+/// pode ser baixa (`command_row_height`).
+fn command_row(ready: &Ready, t: Tokens) -> Element<'_, Message> {
+    let left = row![
+        pager_pill(ready, t),
+        kiri::vsep(t),
+        zoom_segment(ready, t),
+        kiri::vsep(t),
+        annot_segment(ready, t),
+        Space::with_width(Length::Fill),
+        row![
+            tip(
+                t,
+                bar_button(t, "print", false, Message::OpenPrintDialog),
+                t.lang.pick("Imprimir (Cmd+P)", "Print (Cmd+P)"),
+                Position::Bottom,
+            ),
+            tip(
+                t,
+                bar_button(t, "pages", ready.pages_open, Message::TogglePages),
+                t.lang.pick("Páginas", "Pages"),
+                Position::Bottom,
+            ),
+            shield_toggle(ready, t),
+        ]
+        .spacing(4)
+        .align_y(Alignment::Center),
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center);
+    container(left)
+        .width(Length::Fill)
+        .height(Length::Fixed(command_row_height()))
+        .padding(Padding::from([0, 8]))
+        .align_y(Alignment::Center)
+        .style(move |_| container::Style {
+            background: Some(Background::Color(t.chrome)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// Barra de estado do rodapé: onde o leitor está (página, zoom, tamanho da
+/// folha), se o arquivo está assinado e o que está selecionado. Existe porque a
+/// faixa de comandos não mostra página e zoom como texto e porque a assinatura
+/// não deve depender de abrir o painel: os fatos cabem numa linha de 10 px sob o
+/// painel, sem competir com o papel.
+fn status_bar(ready: &Ready, t: Tokens) -> Element<'_, Message> {
+    let muted = |content: String| styled(content, kiri::TextKind::Footnote, false, t.muted);
+    let n = ready.page_count().max(1);
+    let page = styled(
+        format!(
+            "{} {} {} {}",
+            t.lang.pick("Página", "Page"),
+            ready.visible.index() + 1,
+            t.lang.pick("de", "of"),
+            n
+        ),
+        kiri::TextKind::Subheadline,
+        true,
+        t.ink,
+    );
+    let media = ready.media(ready.visible);
+    let left = row![
+        page,
+        muted(format!("· {}%", ready.zoom_percent())),
+        muted(format!(
+            "{} × {} pt",
+            media.width.round() as i32,
+            media.height.round() as i32
+        )),
+    ]
+    .spacing(5)
+    .align_y(Alignment::Center);
+    // Assinatura: a pior verificação vence, como no dot do escudo — a barra não
+    // pode dizer "válida" enquanto o painel mostra uma linha em atenção.
+    let (label, color) = match &ready.signatures {
+        Signatures::Unreadable { .. } => (t.lang.pick("ILEGÍVEL", "UNREADABLE"), t.warn),
+        Signatures::Read(analysis) if analysis.signatures.is_empty() => {
+            (t.lang.pick("SEM ASSINATURA", "UNSIGNED"), t.muted)
+        }
+        Signatures::Read(analysis) => {
+            let worst = analysis
+                .signatures
+                .iter()
+                .flat_map(|s| sig_rows(s, t.lang).map(|r| r.severity))
+                .max()
+                .unwrap_or(CheckSeverity::Passed);
+            let label = match worst {
+                CheckSeverity::Passed => t.lang.pick("VÁLIDA", "VALID"),
+                CheckSeverity::Attention => t.lang.pick("ATENÇÃO", "ATTENTION"),
+                CheckSeverity::Failure => t.lang.pick("FALHA", "FAILURE"),
+            };
+            (label, kiri::check_color(t, worst))
+        }
+    };
+    let badge = container(styled(
+        label.to_string(),
+        kiri::TextKind::Footnote,
+        true,
+        color,
+    ))
+    .padding(Padding::from([1, 6]))
+    .style(move |_| container::Style {
+        border: Border {
+            color,
+            width: 1.0,
+            radius: 3.0.into(),
+        },
+        ..container::Style::default()
+    });
+    // Seleção: o contador é o que `annotate_selection` exige. Sem seleção a
+    // barra diz que não há marcação, não "zero caracteres".
+    let selection = match ready.selection_plain_text() {
+        Some(text) => format!(
+            "{}: {} {}",
+            t.lang.pick("Seleção", "Selection"),
+            text.chars().count(),
+            t.lang.pick("caracteres", "characters")
+        ),
+        None => format!(
+            "{}: {}",
+            t.lang.pick("Marcação", "Markup"),
+            t.lang.pick("nenhuma", "none")
+        ),
+    };
+    let content = row![
+        left,
+        Space::with_width(Length::Fill),
+        row![
+            badge,
+            styled(selection, kiri::TextKind::Footnote, false, t.muted)
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center),
+    ]
+    .spacing(12)
+    .align_y(Alignment::Center);
+    container(content)
+        .width(Length::Fill)
+        .height(Length::Fixed(kiri::STATUS_HEIGHT))
+        .padding(Padding::from([0, 8]))
+        .align_y(Alignment::Center)
+        .style(move |_| container::Style {
+            background: Some(Background::Color(t.chrome)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
 /// Barra única Kiri (`Session::Ready`): abrir │ pílula do documento │ busca e
-/// página │ marcar │ zoom │ painéis │ ⋯. Uma linha só, em `bar_height()`.
+/// painéis │ ⋯. O pager, o zoom e o marcar vivem na faixa de comandos
+/// (`command_row`), logo abaixo.
 fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
     // Com o Início por cima das abas, a barra é a da tela inicial.
     let doc = match session {
@@ -644,7 +1156,6 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
         _ => None,
     };
     if let Some(ready) = doc {
-        let n = ready.page_count().max(1);
         let body = kiri::text_style(kiri::TextKind::Body, false);
         // Pílula do documento: dot (marcas da sessão ainda não salvas) + nome do
         // arquivo com elipse no meio. Nada de tamanho/data: só o que o estado tem.
@@ -722,169 +1233,9 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
         .padding(Padding::from([0, 10]))
         .style(kiri::search_field_style(t));
 
-        // Página + ‹ › (zona central): o campo, o total e o segmento na mesma
-        // pílula. As larguras saem do número de páginas do documento, então o
-        // par "N / M" fica centrado em qualquer contagem (1/2, 9/120).
-        let (field_w, total_w) = pager_widths(n);
-        let pager = container(
-            row![
-                tip(
-                    t,
-                    text_input(t.lang.pick("Página", "Page"), ready.page_input())
-                        .id(page_input_id())
-                        .on_input(Message::PageInput)
-                        .on_submit(Message::PageSubmit)
-                        .style(kiri::bar_input_style(t))
-                        .font(crate::font::inter(font::Weight::Normal))
-                        .size(body.size)
-                        .line_height(body.line_height)
-                        .align_x(Alignment::Center)
-                        .padding([4, 4])
-                        .width(Length::Fixed(field_w)),
-                    t.lang.pick(
-                        "Ir para página (Enter confirma)",
-                        "Go to page (Enter confirms)"
-                    ),
-                    Position::Bottom
-                ),
-                container(
-                    text(format!("/{n}"))
-                        .size(body.size)
-                        .line_height(body.line_height)
-                        .font(crate::font::inter(font::Weight::Normal))
-                        .color(t.muted),
-                )
-                .width(Length::Fixed(total_w))
-                .align_x(Alignment::Center),
-                Space::with_width(Length::Fixed(4.0)),
-                segmented(
-                    t,
-                    SegVariant::Pill,
-                    vec![
-                        SegmentItem::icon("chevron-left")
-                            .tone(Tone::Accent)
-                            .tooltip(t.lang.pick("Página anterior", "Previous page"))
-                            .on_press_maybe(pager_message(n, ready.visible, false)),
-                        SegmentItem::icon("chevron-right")
-                            .tone(Tone::Accent)
-                            .tooltip(t.lang.pick("Próxima página", "Next page"))
-                            .on_press_maybe(pager_message(n, ready.visible, true)),
-                    ],
-                )
-                .view(),
-            ]
-            .spacing(2)
-            .align_y(Alignment::Center),
-        )
-        // 24 do controle + 2 de padding em cima e embaixo do segmento ‹ ›.
-        .height(Length::Fixed(
-            kiri::control_height(kiri::ControlHeight::Regular) + 4.0,
-        ))
-        .padding(Padding::from([0, 10]))
-        .style(kiri::pill_style(t));
-        let current = ready.zoom_step_factor();
-        let out = Zoom::Manual(ZoomFactor::new(current / 1.1));
-        let into = Zoom::Manual(ZoomFactor::new(current * 1.1));
-
-        let zoom_seg = segmented(
-            t,
-            SegVariant::Pill,
-            vec![
-                SegmentItem::icon("minus")
-                    .tone(Tone::Accent)
-                    .tooltip(t.lang.pick("Diminuir zoom (-)", "Zoom out (-)"))
-                    .on_press(Message::SetZoom(out)),
-                SegmentItem::custom(
-                    container(
-                        text(format!("{}%", ready.zoom_percent()))
-                            .size(body.size)
-                            .line_height(body.line_height)
-                            .font(crate::font::inter(font::Weight::Normal))
-                            .color(t.muted),
-                    )
-                    .padding(Padding::from([0, 6])),
-                )
-                .tooltip(t.lang.pick("Zoom atual", "Current zoom")),
-                SegmentItem::icon("plus")
-                    .tone(Tone::Accent)
-                    .tooltip(t.lang.pick("Aumentar zoom (+)", "Zoom in (+)"))
-                    .on_press(Message::SetZoom(into)),
-                SegmentItem::icon("fit-width")
-                    .tone(Tone::Accent)
-                    .tooltip(t.lang.pick("Ajustar à largura", "Fit width"))
-                    .on_press(Message::SetZoom(Zoom::Width)),
-            ],
-        )
-        .view();
-
-        // Copiar/fechar/fit-page vivem no menu ⋯ (`overflow_menu`).
-        let shield = bar_button(
-            t,
-            "shield",
-            ready.signatures_open,
-            Message::ToggleSignatures,
-        );
-        let dot = match &ready.signatures {
-            Signatures::Read(analysis) => kiri::worst_check_color(
-                t,
-                analysis
-                    .signatures
-                    .iter()
-                    .flat_map(|s| sig_rows(s, t.lang).map(|r| r.severity)),
-            ),
-            Signatures::Unreadable { .. } => None,
-        };
-        let shield_el: Element<'_, Message> = match dot {
-            Some(dot) => tip(
-                t,
-                stack![
-                    shield,
-                    container(
-                        container(Space::with_width(Length::Fixed(7.0)))
-                            .width(Length::Fixed(7.0))
-                            .height(Length::Fixed(7.0))
-                            .style(move |_| container::Style {
-                                background: Some(Background::Color(dot)),
-                                border: Border {
-                                    color: t.chrome,
-                                    width: 2.0,
-                                    radius: 99.0.into(),
-                                },
-                                ..container::Style::default()
-                            })
-                    )
-                    .width(Length::Fill)
-                    .height(Length::Fill)
-                    .align_x(Alignment::End)
-                    .align_y(Alignment::Start)
-                    .padding(Padding {
-                        top: 6.0,
-                        right: 6.0,
-                        bottom: 0.0,
-                        left: 0.0,
-                    })
-                ],
-                t.lang.pick("Assinaturas", "Signatures"),
-                Position::Bottom,
-            ),
-            None => tip(
-                t,
-                shield,
-                t.lang.pick("Assinaturas", "Signatures"),
-                Position::Bottom,
-            ),
-        };
-        let mut right = row![
-            tip(
-                t,
-                bar_button(t, "pages", ready.pages_open, Message::TogglePages),
-                t.lang.pick("Páginas", "Pages"),
-                Position::Bottom
-            ),
-            shield_el,
-        ]
-        .spacing(4)
-        .align_y(Alignment::Center);
+        // O fim da barra é o que sobrou do chrome depois que os painéis
+        // desceram para a faixa de comandos: o aviso de versão e o ⋯.
+        let mut right = row![].spacing(4).align_y(Alignment::Center);
         if let Some(badge) = update_badge(t, &session.settings().update) {
             right = right.push(badge);
         }
@@ -901,180 +1252,21 @@ fn topbar(session: &Session, t: Tokens) -> Element<'_, Message> {
             Position::Bottom,
         ));
 
-        // Barra de anotar na cara (seleção viva): ⋯ é fuga, não casa. Os atalhos
-        // H/U/S/N já vivem em `keyboard_message`; aqui só o rótulo da tecla.
-        // Três zonas (spec §5): início (Início, Abrir, título), centro
-        // (página, zoom, anotar), fim (busca, painéis, ⋯).
-        let mut bar = row![
+        // Três zonas (spec §5): início (Início, Abrir, título), centro (o vão
+        // que arrasta a janela), fim (busca, versão, ⋯). Página, zoom, marcar e
+        // os dois painéis desceram para a faixa de comandos (`command_row`).
+        let bar = row![
             home_button(t, Message::GoHome),
             open_button(t),
             kiri::vsep(t),
             doc_pill,
             drag_band(),
-            pager,
-            zoom_seg,
+            search,
+            kiri::vsep(t),
+            right,
         ]
         .spacing(6)
         .align_y(Alignment::Center);
-        if ready.selection_plain_text().is_some() {
-            let hint = |key: &'static str| {
-                text(key)
-                    .size(10)
-                    .font(crate::font::inter(font::Weight::Normal))
-                    .color(t.muted)
-            };
-            // Rótulo só com janela larga (Stitch: `hidden xl:inline`, 1280px);
-            // estreita fica ícone + tecla, que é o que cabe na mesma linha.
-            let wide = ready.viewport().width >= 1280.0;
-            let tool = |icon: Element<'static, Message>, label: &'static str, key: &'static str| {
-                let mut content = row![icon].spacing(4).align_y(Alignment::Center);
-                if wide {
-                    content = content.push(text(label).size(12));
-                }
-                content.push(hint(key))
-            };
-            let mark_seg = seg_track(
-                t,
-                SegVariant::Mark,
-                row![
-                    tip(
-                        t,
-                        control_seg(
-                            t,
-                            button(tool(
-                                seg_icon("highlighter", t),
-                                t.lang.pick("Destacar", "Highlight"),
-                                "H"
-                            ))
-                            .on_press(Message::Annotate(AnnotKind::Highlight))
-                        ),
-                        t.lang.pick("Destacar (H)", "Highlight (H)"),
-                        Position::Bottom
-                    ),
-                    tip(
-                        t,
-                        control_seg(
-                            t,
-                            button(tool(
-                                seg_icon("underline", t),
-                                t.lang.pick("Sublinhar", "Underline"),
-                                "U"
-                            ))
-                            .on_press(Message::Annotate(AnnotKind::Underline))
-                        ),
-                        t.lang.pick("Sublinhar (U)", "Underline (U)"),
-                        Position::Bottom
-                    ),
-                    tip(
-                        t,
-                        control_seg(
-                            t,
-                            button(tool(
-                                seg_icon("strike", t),
-                                t.lang.pick("Riscar", "Strikeout"),
-                                "S"
-                            ))
-                            .on_press(Message::Annotate(AnnotKind::Strikeout))
-                        ),
-                        t.lang.pick("Riscar (S)", "Strikeout (S)"),
-                        Position::Bottom
-                    ),
-                    tip(
-                        t,
-                        control_seg(
-                            t,
-                            button(tool(seg_icon("note", t), t.lang.pick("Nota", "Note"), "N"))
-                                .on_press(Message::Annotate(AnnotKind::Note))
-                        ),
-                        t.lang.pick("Nota (N)", "Note (N)"),
-                        Position::Bottom
-                    ),
-                    // Cores nomeadas (#132, F-MARC-05): cinco swatches
-                    // explícitos em vez de um botão que cicla, mais "padrão",
-                    // que apaga a preferência e devolve o default de cada tipo.
-                    // O anel marca a escolha — reconhecer sem distinguir matiz
-                    // — e 0–5 escolhem pelo teclado. Sem preferência o anel
-                    // fica em "padrão", então o indicador nunca mente sobre a
-                    // cor que a próxima marcação vai receber.
-                    {
-                        let ring = t.ink;
-                        let is_default = ready.annot_color_pref.is_none();
-                        let default_style =
-                            move |_: &iced::Theme, _: button::Status| button::Style {
-                                background: None,
-                                border: Border {
-                                    color: if is_default {
-                                        ring
-                                    } else {
-                                        Color::from_rgba(0.0, 0.0, 0.0, 0.25)
-                                    },
-                                    width: if is_default { 2.0 } else { 1.0 },
-                                    radius: 3.0.into(),
-                                },
-                                text_color: ring,
-                                ..button::Style::default()
-                            };
-                        let mut swatches = row![].spacing(2).align_y(Alignment::Center);
-                        swatches = swatches.push(tip(
-                            t,
-                            button(text(t.lang.pick("padrão", "default")).size(11))
-                                .padding(Padding::from([1, 4]))
-                                .style(default_style)
-                                .on_press(Message::SetAnnotColor(None)),
-                            format!("{} (0)", t.lang.pick("padrão do tipo", "type default")),
-                            Position::Bottom,
-                        ));
-                        for (index, color) in AnnotColor::ALL.iter().copied().enumerate() {
-                            let chosen = ready.annot_color_pref == Some(color);
-                            let fill = kiri::annot_swatch(color);
-                            let swatch_style =
-                                move |_: &iced::Theme, _: button::Status| button::Style {
-                                    background: Some(Background::Color(fill)),
-                                    border: Border {
-                                        color: if chosen {
-                                            ring
-                                        } else {
-                                            Color::from_rgba(0.0, 0.0, 0.0, 0.25)
-                                        },
-                                        width: if chosen { 2.0 } else { 1.0 },
-                                        radius: 3.0.into(),
-                                    },
-                                    ..button::Style::default()
-                                };
-                            swatches = swatches.push(tip(
-                                t,
-                                button(Space::with_width(Length::Fixed(14.0)))
-                                    .height(Length::Fixed(14.0))
-                                    .padding(0)
-                                    .style(swatch_style)
-                                    .on_press(Message::SetAnnotColor(Some(color))),
-                                format!("{} ({})", color.label(t.lang), index + 1),
-                                Position::Bottom,
-                            ));
-                        }
-                        if wide {
-                            let name = ready.annot_color_pref.map_or_else(
-                                || t.lang.pick("padrão", "default"),
-                                |c| c.label(t.lang),
-                            );
-                            swatches =
-                                swatches.push(text(format!("  {name}")).size(11).color(t.muted));
-                        }
-                        container(swatches).padding(Padding::from([2, 4]))
-                    },
-                ]
-                .spacing(0)
-                .align_y(Alignment::Center),
-            );
-            bar = bar
-                .push(Space::with_width(Length::Fixed(6.0)))
-                .push(mark_seg);
-        }
-        bar = bar
-            .push(drag_band())
-            .push(search)
-            .push(kiri::vsep(t))
-            .push(right);
 
         return toolbar_frame(t, bar.into());
     }
@@ -5946,14 +6138,14 @@ fn pager_widths(pages: u32) -> (f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::{
-        dot_alpha, outline_title, pager_widths, print_layout, settings_anchor,
-        settings_column_width, settings_group_height, settings_groups, sweep_x, sweep_x_eased,
-        SettingsControl, SettingsRowSpec, LOADING_BAR_W, LOADING_SEG_W, LOADING_STEPS,
-        PRINT_CARD_MIN_W, PRINT_CARD_PAD, PRINT_CARD_W, PRINT_CHROME_H, PRINT_CONTROLS_H,
-        PRINT_CONTROLS_MIN_W, PRINT_GAP, PRINT_MARGIN, PRINT_PAGER_H, PRINT_PAGE_MAX_H,
-        PRINT_PREVIEW_INSET, PRINT_PREVIEW_MIN_W, SENDING_DOT_CYCLE, SETTINGS_CONTENT_MIN_W,
-        SETTINGS_CONTENT_W, SETTINGS_GROUP_GAP, SETTINGS_PAD, SETTINGS_ROW_CONFIRM_H,
-        SETTINGS_ROW_H, SETTINGS_ROW_HINT_H, SETTINGS_ROW_TALL_H,
+        chrome_rows, command_row_height, dot_alpha, outline_title, pager_widths, print_layout,
+        settings_anchor, settings_column_width, settings_group_height, settings_groups, sweep_x,
+        sweep_x_eased, SettingsControl, SettingsRowSpec, LOADING_BAR_W, LOADING_SEG_W,
+        LOADING_STEPS, PRINT_CARD_MIN_W, PRINT_CARD_PAD, PRINT_CARD_W, PRINT_CHROME_H,
+        PRINT_CONTROLS_H, PRINT_CONTROLS_MIN_W, PRINT_GAP, PRINT_MARGIN, PRINT_PAGER_H,
+        PRINT_PAGE_MAX_H, PRINT_PREVIEW_INSET, PRINT_PREVIEW_MIN_W, SENDING_DOT_CYCLE,
+        SETTINGS_CONTENT_MIN_W, SETTINGS_CONTENT_W, SETTINGS_GROUP_GAP, SETTINGS_PAD,
+        SETTINGS_ROW_CONFIRM_H, SETTINGS_ROW_H, SETTINGS_ROW_HINT_H, SETTINGS_ROW_TALL_H,
     };
     use crate::i18n::Lang;
     use crate::kiri::{Theme, Tokens};
@@ -5962,6 +6154,34 @@ mod tests {
 
     fn settings_tokens() -> Tokens {
         Tokens::for_theme(Theme::Dark, Lang::Pt)
+    }
+
+    /// O contrato de altura das faixas novas, por plataforma: a faixa de
+    /// comandos é o controle mais 8 (32/40/42) e a barra de estado é 24 nas
+    /// três. Um leitor com documento desconta as duas, mais o progresso; a
+    /// tela inicial e o Início por cima não descontam nada disso.
+    #[test]
+    fn the_reader_rows_are_the_ones_the_window_discounts() {
+        assert_eq!(command_row_height(), 32.0, "macOS: controle 24 + 8");
+        assert_eq!(crate::kiri::STATUS_HEIGHT, 24.0);
+        let reader = chrome_rows(true, false);
+        assert_eq!(
+            reader.above,
+            command_row_height() + crate::kiri::PROGRESS_HEIGHT
+        );
+        assert_eq!(reader.below, crate::kiri::STATUS_HEIGHT);
+        assert_eq!(
+            reader.height(),
+            command_row_height() + crate::kiri::PROGRESS_HEIGHT + crate::kiri::STATUS_HEIGHT
+        );
+        // Sem documento (Início, carregando, erro) nenhuma das duas aparece.
+        let bare = chrome_rows(false, false);
+        assert_eq!((bare.above, bare.below), (0.0, 0.0));
+        assert_eq!(bare.height(), 0.0);
+        // O Início por cima das abas soma só a faixa de abas.
+        let home = chrome_rows(false, true);
+        assert_eq!(home.above, crate::view::tab_strip_height());
+        assert_eq!(home.below, 0.0, "o Início não ganha barra de estado");
     }
 
     /// A coluna de leitura encolhe com a janela e para no piso: sem isso ela
@@ -6459,9 +6679,9 @@ mod tests {
     }
 
     /// Inventário das dicas: cada uma pendura o alvo no `ui::tooltip`, e nenhum
-    /// sítio volta a montar a pílula à mão. São 30 — 22 aqui e 8 nos itens de
-    /// segmentado (pager 2, zoom 4, tema 3), onde quem pendura é o componente
-    /// dono.
+    /// sítio volta a montar a pílula à mão. São 31 — 23 aqui (o imprimir da
+    /// faixa de comandos entrou na contagem) e 8 nos itens de segmentado
+    /// (pager 2, zoom 4, tema 3), onde quem pendura é o componente dono.
     #[test]
     fn every_dica_hangs_from_the_ui_tooltip_family() {
         const VIEW: &str = include_str!("view.rs");
@@ -6481,7 +6701,7 @@ mod tests {
         );
         assert_eq!(
             VIEW.matches(below).count(),
-            22,
+            23,
             "dicas penduradas em alvo, uma por sítio do `view.rs`"
         );
         assert_eq!(

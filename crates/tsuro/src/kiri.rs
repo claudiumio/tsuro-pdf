@@ -649,6 +649,14 @@ impl Metrics {
         (self.control + 2.0).max(TAB_PILL_HEIGHT + 2.0 * TAB_STRIP_AIR)
     }
 
+    /// Faixa de comandos do leitor (`view::command_row`): o controle mais 8.
+    /// Ela não carrega identidade, então não precisa do respiro largo da barra
+    /// unificada — precisa de folga simétrica em volta de uma linha de
+    /// controles, e o controle já cresce com a plataforma (24/32/34 → 32/40/42).
+    pub fn command_row_height(self) -> f32 {
+        self.control + 8.0
+    }
+
     /// Ícone de barra ou segmento: o alvo menos 12 (28 → 16 no macOS).
     pub fn icon(self) -> f32 {
         self.button - 12.0
@@ -673,6 +681,11 @@ pub const MENU_ITEM_HEIGHT: f32 = 24.0;
 
 /// Altura da barra de progresso entre a toolbar e o conteúdo.
 pub const PROGRESS_HEIGHT: f32 = 6.0;
+
+/// Altura da barra de estado no rodapé (`view::status_bar`): 10/13 de texto
+/// mais 5 de respiro em cima e embaixo, a mesma dos pares de 24 da spec §5.
+/// Fixa nas três plataformas: o rodapé é texto, não controle.
+pub const STATUS_HEIGHT: f32 = 24.0;
 
 /// Respiro entre o chrome (barra e progresso) e o painel do documento, para a
 /// página não encostar na barra de progresso.
@@ -1623,20 +1636,39 @@ mod tests {
             "pílula com respiro"
         );
         assert_eq!((mac.icon(), mac.traffic_lights()), (16.0, 68.0));
+        assert_eq!(mac.command_row_height(), 32.0, "controle 24 + 8");
         assert!(mac.unified_title());
 
         let win = Metrics::for_platform(Platform::Windows);
         assert_eq!((win.control, win.button), (32.0, 32.0));
         assert_eq!((win.bar_height(), win.tab_strip_height()), (48.0, 34.0));
+        assert_eq!(win.command_row_height(), 40.0, "controle 32 + 8");
         assert_eq!((win.unified_title(), win.traffic_lights()), (false, 0.0));
 
         let linux = Metrics::for_platform(Platform::Linux);
         assert_eq!((linux.control, linux.button), (34.0, 34.0));
         assert_eq!((linux.bar_height(), linux.tab_strip_height()), (50.0, 36.0));
+        assert_eq!(linux.command_row_height(), 42.0, "controle 34 + 8");
         assert_eq!(
             (linux.unified_title(), linux.traffic_lights()),
             (false, 0.0)
         );
+    }
+
+    /// A faixa de comandos é o controle mais um respiro simétrico de 4 em cima
+    /// e embaixo: um valor que não acompanhe o controle da plataforma deixa o
+    /// ícone encostando na borda (ou sobra alto demais no Windows).
+    #[test]
+    fn command_row_keeps_four_pixels_around_the_control() {
+        for platform in [Platform::MacOs, Platform::Windows, Platform::Linux] {
+            let m = Metrics::for_platform(platform);
+            assert_eq!(m.command_row_height(), m.control + 8.0, "{platform:?}");
+            assert!(
+                m.command_row_height() > m.button,
+                "{platform:?}: a faixa precisa comportar o alvo do botão"
+            );
+        }
+        assert_eq!(STATUS_HEIGHT, 24.0, "rodapé de texto, fixo");
     }
 
     /// Nenhum ícone Ori carrega cor fixa: todos saem em `currentColor` com a
