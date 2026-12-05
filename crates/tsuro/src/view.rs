@@ -558,17 +558,24 @@ fn middle_truncate(name: &str, max: usize) -> String {
 }
 
 /// Contador da busca (#43): `None` sem consulta, `"0"` sem hits, total puro
-/// digitando (`"12"`) e `"3 de 12"` navegando.
+/// digitando (`"12"`) e `"3 de 12"` navegando. O sufixo `+` marca total
+/// truncado pelo teto da busca.
 /// `scanning`: ainda há páginas sem texto na fila da busca — o "…" avisa
 /// que o total pode crescer.
 fn search_count_text(search: &Search, scanning: bool, lang: Lang) -> Option<String> {
     if search.query().is_empty() {
         return None;
     }
-    let total = search.hits().len();
+    let total = if search.truncated() {
+        format!("{}+", search.hits().len())
+    } else {
+        search.hits().len().to_string()
+    };
     let count = match search.current() {
-        Some(i) if total > 0 => format!("{} {} {}", i + 1, lang.pick("de", "of"), total),
-        _ => total.to_string(),
+        Some(i) if !search.hits().is_empty() => {
+            format!("{} {} {}", i + 1, lang.pick("de", "of"), total)
+        }
+        _ => total,
     };
     Some(if scanning {
         format!("{count}…")
@@ -588,23 +595,40 @@ fn search_nav<'a>(ready: &'a Ready, t: Tokens) -> Element<'a, Message> {
         nav = nav.push(text(count).size(11).color(t.muted));
     }
     if !ready.search.hits().is_empty() {
+        // No teto o passo não dá a volta: na borda o chevron fica desabilitado
+        // e a dica diz por quê, em vez de parecer um botão que não responde.
+        let capped = ready.search.truncated();
+        let at_first = ready.search.current() == Some(0);
+        let at_last = ready.search.current() == Some(ready.search.hits().len() - 1);
+        let prev_tip = if capped && at_first {
+            t.lang
+                .pick("Início dos hits listados", "Start of the listed hits")
+        } else {
+            t.lang
+                .pick("Anterior (Shift+Enter)", "Previous (Shift+Enter)")
+        };
+        let next_tip = if capped && at_last {
+            t.lang
+                .pick("Fim dos hits listados", "End of the listed hits")
+        } else {
+            t.lang.pick("Próximo (Enter)", "Next (Enter)")
+        };
         nav = nav.push(tip(
             t,
             crate::ui::button::icon(t, "chevron-left")
                 .tone(Tone::Accent)
-                .on_press(Message::SearchPrev)
+                .on_press_maybe((!(capped && at_first)).then_some(Message::SearchPrev))
                 .view(),
-            t.lang
-                .pick("Anterior (Shift+Enter)", "Previous (Shift+Enter)"),
+            prev_tip,
             Position::Bottom,
         ));
         nav = nav.push(tip(
             t,
             crate::ui::button::icon(t, "chevron-right")
                 .tone(Tone::Accent)
-                .on_press(Message::SearchNext)
+                .on_press_maybe((!(capped && at_last)).then_some(Message::SearchNext))
                 .view(),
-            t.lang.pick("Próximo (Enter)", "Next (Enter)"),
+            next_tip,
             Position::Bottom,
         ));
     }
@@ -6391,6 +6415,46 @@ mod tests {
         assert_eq!(
             search_count_text(&two, false, Lang::Pt).as_deref(),
             Some("2 de 2")
+        );
+        let plain = "a ".repeat(crate::search::MAX_SEARCH_HITS + 1);
+        let big = TextLayer {
+            page: PageNo::first(),
+            glyphs: vec![Glyph::new(&plain, Quad::from_rect(0.0, 0.0, 10.0, 10.0))],
+            plain,
+        };
+        let mut capped = Search::derive("a", &[Some(big)]);
+        assert_eq!(
+            search_count_text(&capped, false, Lang::Pt).as_deref(),
+            Some("2000+")
+        );
+        capped.step(1);
+        assert_eq!(
+            search_count_text(&capped, false, Lang::Pt).as_deref(),
+            Some("1 de 2000+")
+        );
+        assert_eq!(
+            search_count_text(&capped, true, Lang::Pt).as_deref(),
+            Some("1 de 2000+…")
+        );
+        let exact_plain = "a ".repeat(crate::search::MAX_SEARCH_HITS);
+        let exact_layer = TextLayer {
+            page: PageNo::first(),
+            glyphs: vec![Glyph::new(
+                &exact_plain,
+                Quad::from_rect(0.0, 0.0, 10.0, 10.0),
+            )],
+            plain: exact_plain,
+        };
+        let mut exact = Search::derive("a", &[Some(exact_layer)]);
+        assert_eq!(
+            search_count_text(&exact, false, Lang::Pt).as_deref(),
+            Some("2000"),
+            "teto exato não anuncia `+`"
+        );
+        exact.step(1);
+        assert_eq!(
+            search_count_text(&exact, false, Lang::Pt).as_deref(),
+            Some("1 de 2000")
         );
     }
 

@@ -6583,9 +6583,7 @@ impl Session {
                 .iter()
                 .position(|hit| hit.page == page && hit.range == range)
             {
-                while ready.search.current() != Some(index) {
-                    ready.search.step(1);
-                }
+                ready.search.select(index);
             }
             ready.navigate_to(
                 ready
