@@ -38,7 +38,9 @@ Isso não é ruído visível ao usuário. É a razão pela qual duas superfície
 | `label_3` claro `#BFBFBF` sobre branco | **1,84:1** | 4,5:1 | placeholder da busca (`bar_input_style` usa `faint`), rótulo de seção, atalho |
 | `label_3` escuro `#565656` sobre `#1E1E1E` | **2,27:1** | 4,5:1 | o mesmo, no tema escuro |
 
-O placeholder da busca é o único texto que o usuário lê para descobrir o que o campo faz, e ele reprova nos dois temas. A correção é trocar `placeholder: tokens.faint` por `tokens.muted` (5,33:1 no claro, 5,92:1 no escuro), que o `kiri.rs:2324` já faz em outro campo. É uma linha.
+No campo de busca, cuja superfície no escuro é `surface` #353535 e não o `chrome`, o `faint` mede **1,67:1** — o pior caso do placeholder.
+
+O placeholder da busca é o único texto que o usuário lê para descobrir o que o campo faz, e ele reprova nos dois temas. A correção é trocar `placeholder: tokens.faint` por `tokens.muted`, que o `kiri.rs:2324` já faz em outro campo. É uma linha. Medido sobre a superfície real do campo: **5,33:1 no claro** (`elevated` branco) e **4,36:1 no escuro** (`surface` #353535); o 5,92:1 do papel `muted` é contra o `chrome` #1E1E1E, não contra o campo.
 
 ## O que as referências ganham que o app não tem
 
@@ -65,7 +67,7 @@ Artefatos nesta pasta: `va-*.png`, `vb-*.png`, `vc-*.png`, `home-*.png`, `narrow
 
 ## Veredito
 
-**B, com uma ressalva.** Ganha hierarquia, põe anotar na barra e cabe na janela estreita sem inventar um modo de exibição. Custa 36 px de mesa e muda a posição de tudo que hoje está na primeira linha.
+**B, com uma ressalva.** Ganha hierarquia, põe anotar na barra e cabe na janela estreita sem inventar um modo de exibição. Custa **56 px de mesa no macOS** (faixa de comandos 32 + barra de estado 24), **64 px no Windows** (40 + 24) e **66 px no Linux** (42 + 24) — a barra de estado entra na conta, e é por isso que o número não é 36 — e muda a posição de tudo que hoje está na primeira linha.
 
 **Não recomendo C.** A tela fica bonita e o app fica pior: sem painel de páginas, sem faixa de abas, e a barra flutuante cobre a folha quando o documento rola até o fim. Bonito não é o critério da missão.
 
@@ -75,7 +77,7 @@ Artefatos nesta pasta: `va-*.png`, `vb-*.png`, `vc-*.png`, `home-*.png`, `narrow
 
 Ordem por custo crescente, cada uma verificável sozinha:
 
-1. `placeholder: tokens.muted` nos dois campos que usam `faint`. Uma linha, mede 5,33:1.
+1. `placeholder: tokens.muted` nos dois campos que usam `faint`. Uma linha, mede 5,33:1 no claro e 4,36:1 no escuro sobre o campo.
 2. Colapsar os raios literais para a escala de 8 degraus: 10 → 8 distintos. Troca de valor, sem mudança de layout.
 3. Faixa de comando nova entre a barra e o progresso, com os grupos já existentes (`ui::button`, `ui::segmented`). É a fase 2 da `01-fundacao-visual.md`, que já previa três zonas.
 4. Anotar e cores na barra, fora do estado de seleção. Depende de o `Message::Annotate` aceitar sem seleção; hoje ele exige.
